@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/*
+ * Tokens de diseño de Librería Blanco (fuente: docs/referencia/sitio-referencia-blanco-shelf.md,
+ * sección "Tokens exactos"). Este es el ÚNICO lugar donde se definen.
+ * Los colores van en convención shadcn/ui (se consumen como hsl(var(--token))).
+ */
+:root {
+  --background: 0 0% 99%;
+  --foreground: 0 0% 12%;
+  --card: 0 0% 100%;
+  --popover: 0 0% 100%;
+  --primary: 0 72% 51%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 96%;
+  --muted: 0 0% 95%;
+  --muted-foreground: 0 0% 45%;
+  --accent: 0 85% 96%;
+  --accent-foreground: 0 72% 41%;
+  --destructive: 0 84.2% 60.2%;
+  --border: 0 0% 90%;
+  --input: 0 0% 90%;
+  --ring: 0 72% 51%;
+  --radius: .5rem;
+  --hero-gradient: linear-gradient(135deg, hsl(0 72% 51%) 0%, hsl(0 80% 40%) 100%);
+  --card-shadow: 0 2px 12px -2px hsl(0 0% 0% / .08);
+  --card-shadow-hover: 0 8px 24px -4px hsl(0 0% 0% / .12);
+}
+
+/* Expone los tokens como utilidades de Tailwind (bg-primary, text-foreground, shadow-card, rounded-lg, font-heading...). */
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-popover: hsl(var(--popover));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-card: var(--card-shadow);
+  --shadow-card-hover: var(--card-shadow-hover);
+
+  --font-sans: var(--font-open-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+}
+
+@utility bg-hero-gradient {
+  background-image: var(--hero-gradient);
+}
+
+@layer base {
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-open-sans), ui-sans-serif, system-ui, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  }
+}
