@@ -1,7 +1,10 @@
 node_modules
 .next
-.env*.local
-.vercel
+test-results
+playwright-report
 *.tsbuildinfo
-next-env.d.ts
-coverage
+.env
+.env.*
+!.env.ejemplo
+.claude/settings.local.json
+.github/copilot/settings.local.json
