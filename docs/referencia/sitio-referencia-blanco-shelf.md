@@ -59,3 +59,27 @@ El panel en sí no se relevó.
 Cuadernos Rivadavia, Éxito Nº3, Ledesma espiral A4, Triunfante universitario · Lapicera BIC Cristal x10 · Resaltadores
 Stabilo x6 · Marcadores Filgo x10 · Resma Ledesma A4 · Sobres manila x25 · Acuarelas y lápices Faber Castell · Mochila
 escolar 18" · Cartuchera de lona · Agenda A5 · Carpeta Nº3 · Repuesto Rivadavia Nº3 · El Principito.
+
+## Tokens exactos (extraídos del CSS publicado del sitio, 2026-12-02)
+Tipografías (Google Fonts): **Montserrat** para títulos (`font-family: Montserrat, sans-serif`) y **Open Sans** para el
+texto (`body`). Variables en HSL (convención shadcn/ui, se usan como `hsl(var(--primary))`):
+
+| Token | HSL | Uso |
+|---|---|---|
+| `--background` | `0 0% 99%` | fondo general |
+| `--foreground` | `0 0% 12%` | texto |
+| `--card` / `--popover` | `0 0% 100%` | tarjetas |
+| `--primary` | `0 72% 51%` | rojo principal (botones, precios, franja) |
+| `--primary-foreground` | `0 0% 100%` | texto sobre rojo |
+| `--secondary` | `0 0% 96%` | fondos secundarios |
+| `--muted` / `--muted-foreground` | `0 0% 95%` / `0 0% 45%` | textos grises (marca del producto) |
+| `--accent` / `--accent-foreground` | `0 85% 96%` / `0 72% 41%` | rosado suave de secciones / rojo oscuro |
+| `--destructive` | `0 84.2% 60.2%` | errores |
+| `--border` / `--input` | `0 0% 90%` | bordes |
+| `--ring` | `0 72% 51%` | foco |
+| `--radius` | `.5rem` | esquinas |
+| `--hero-gradient` | `linear-gradient(135deg, hsl(0 72% 51%) 0%, hsl(0 80% 40%) 100%)` | hero |
+| `--card-shadow` | `0 2px 12px -2px hsl(0 0% 0% / .08)` | sombra de tarjeta |
+| `--card-shadow-hover` | `0 8px 24px -4px hsl(0 0% 0% / .12)` | sombra al pasar el mouse |
+
+El badge "NUEVO" es verde y el botón de WhatsApp verde (#25D366 de WhatsApp); no figuran como variables.
