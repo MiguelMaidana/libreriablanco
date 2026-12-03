@@ -15,6 +15,12 @@ set
   facebook_url = 'https://facebook.example/libreria-blanco-ejemplo',
   instagram_url = 'https://instagram.example/libreria-blanco-ejemplo',
   whatsapp_number = '541155550123',
+  -- Datos de transferencia de ejemplo (feature carrito-checkout): ficticios, el CBU/CVU es un número inventado.
+  transfer_alias = 'libreria.blanco.ejemplo',
+  transfer_cbu = '0000003100012345678901',
+  transfer_holder = 'Librería Blanco S.R.L. (ejemplo)',
+  transfer_bank = 'Banco Ejemplo (ejemplo)',
+  transfer_instructions = 'Indicá tu nombre y el número de pedido en el concepto de la transferencia (ejemplo).',
   updated_at = now()
 where id = 1;
 

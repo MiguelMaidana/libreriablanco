@@ -1,13 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { BotonProximamente } from "@/components/shared/BotonProximamente";
 import { BotonWhatsApp } from "@/components/shared/BotonWhatsApp";
+import { SelectorCantidad } from "@/components/shared/SelectorCantidad";
+import { almacenCarrito } from "@/lib/carrito/almacen";
 import type { Variante } from "@/types/catalogo";
-import { ajustarCantidad, CANTIDAD_MAXIMA, CANTIDAD_MINIMA } from "@/utils/cantidad";
+import { CANTIDAD_MINIMA } from "@/utils/cantidad";
 import { armarUrlWhatsApp, mensajeProducto } from "@/utils/whatsapp";
 
 type Props = {
+  productoId: string;
+  slug: string;
+  /** Precio vigente (`effective_price`) que ve el comprador: el servidor lo revalida al confirmar. */
+  precio: number;
   nombre: string;
   variantes: Variante[];
   /** Disponibilidad del producto cuando no tiene variantes. */
@@ -16,15 +21,12 @@ type Props = {
   numeroWhatsApp: string | null;
 };
 
-const CLASE_CANTIDAD =
-  "flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-lg font-bold disabled:cursor-not-allowed disabled:opacity-40";
-
 /**
  * Panel del detalle: variantes (botones con `aria-pressed`), disponibilidad de la variante elegida,
- * selector de cantidad (1 a 99), carrito inactivo y consulta por WhatsApp con producto y variante.
+ * selector de cantidad (1 a 99), "Agregar al carrito" y consulta por WhatsApp con producto y variante.
  * La cantidad es solo de pantalla: no modifica la URL ni el enlace de WhatsApp.
  */
-export function PanelCompra({ nombre, variantes, disponible, sku, numeroWhatsApp }: Props) {
+export function PanelCompra({ productoId, slug, precio, nombre, variantes, disponible, sku, numeroWhatsApp }: Props) {
   const indiceInicial = Math.max(
     0,
     variantes.findIndex((variante) => variante.is_available),
@@ -35,6 +37,19 @@ export function PanelCompra({ nombre, variantes, disponible, sku, numeroWhatsApp
   const elegida = variantes.length > 0 ? variantes[indice] : null;
   const hayDisponibilidad = elegida ? elegida.is_available : disponible;
   const urlWhatsApp = armarUrlWhatsApp(numeroWhatsApp, mensajeProducto(nombre, elegida?.value));
+
+  function agregarAlCarrito() {
+    if (!hayDisponibilidad) return;
+    almacenCarrito().agregar({
+      productoId,
+      varianteId: elegida ? elegida.id : null,
+      slug,
+      nombre,
+      variante: elegida ? `${elegida.attribute_name}: ${elegida.value}` : null,
+      precio,
+      cantidad,
+    });
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -67,37 +82,17 @@ export function PanelCompra({ nombre, variantes, disponible, sku, numeroWhatsApp
         {hayDisponibilidad ? "✓ Disponible" : "Sin disponibilidad"}
       </p>
 
-      <div role="group" aria-label="Cantidad" className="flex items-center gap-3">
-        <button
-          type="button"
-          aria-label="Disminuir cantidad"
-          disabled={cantidad <= CANTIDAD_MINIMA}
-          onClick={() => setCantidad((actual) => ajustarCantidad(actual, -1))}
-          className={CLASE_CANTIDAD}
-        >
-          −
-        </button>
-        <output aria-live="polite" data-testid="cantidad" className="min-w-8 text-center text-lg font-semibold">
-          {cantidad}
-        </output>
-        <button
-          type="button"
-          aria-label="Aumentar cantidad"
-          disabled={cantidad >= CANTIDAD_MAXIMA}
-          onClick={() => setCantidad((actual) => ajustarCantidad(actual, 1))}
-          className={CLASE_CANTIDAD}
-        >
-          +
-        </button>
-      </div>
+      <SelectorCantidad cantidad={cantidad} onCambiar={setCantidad} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <BotonProximamente
-          accion="Agregar al carrito"
-          className="w-full rounded-lg bg-primary px-6 py-2.5 font-semibold text-primary-foreground hover:opacity-90 sm:w-auto"
+        <button
+          type="button"
+          disabled={!hayDisponibilidad}
+          onClick={agregarAlCarrito}
+          className="w-full rounded-lg bg-primary px-6 py-2.5 font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
         >
           Agregar al carrito
-        </BotonProximamente>
+        </button>
         <BotonWhatsApp url={urlWhatsApp}>Consultar por WhatsApp</BotonWhatsApp>
       </div>
 

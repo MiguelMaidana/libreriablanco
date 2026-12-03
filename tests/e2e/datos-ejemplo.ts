@@ -108,6 +108,36 @@ export const RUTAS_TIENDA = [
   { ruta: "/faq", menu: "Preguntas frecuentes" },
 ] as const;
 
+/** Datos de transferencia de ejemplo del seed (`update public.settings`). */
+export const TRANSFERENCIA_EJEMPLO = {
+  alias: "libreria.blanco.ejemplo",
+  cbu: "0000003100012345678901",
+  holder: "Librería Blanco S.R.L. (ejemplo)",
+  bank: "Banco Ejemplo (ejemplo)",
+  instructions: "Indicá tu nombre y el número de pedido en el concepto de la transferencia (ejemplo).",
+} as const;
+
+/** Textos por defecto de la migración `carrito_checkout` (RF-09c). */
+export const TEXTOS_COMPRA = {
+  plantillaComprobante: "Hola, hice el pedido {pedido} por {total}. Te envío el comprobante de la transferencia.",
+  plantillaEnvio: "Hola, quisiera consultar si pueden enviar mi compra.",
+  textoRetiro: "Retirás en el local una vez confirmada la transferencia. Te avisamos por WhatsApp cuándo podés acercarte.",
+  compraNoDisponible: "La compra online no está disponible por el momento. Consultanos por teléfono o email.",
+  retiroYEnvio: "Retiro en el local. ¿Necesitás envío? Consultanos por WhatsApp.",
+  transferenciaPorWhatsApp: "Te enviamos los datos de transferencia por WhatsApp",
+  errorAmigable: "No pudimos completar la operación. Intentá nuevamente.",
+} as const;
+
+/** Formato de los pedidos y dominio de los emails de prueba (los helpers limpian por este dominio). */
+export const FORMATO_PEDIDO = /^LB-(\d+)$/;
+export const DOMINIO_EMAIL_PRUEBA = "e2e.example";
+
+/** Precios vigentes del seed (en pesos) usados por los specs del carrito. */
+export const PRECIOS = {
+  rivadavia: 8500,
+  ledesmaEspiral: 9800,
+} as const;
+
 export const ROJO_PRIMARIO = "rgb(220, 40, 40)";
 export const VERDE_WHATSAPP = "rgb(37, 211, 102)";
 

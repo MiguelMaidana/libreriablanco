@@ -73,6 +73,7 @@ for (const viewport of VIEWPORTS) {
           expect(url.startsWith("https://")).toBe(true);
           await expect(red).toHaveAttribute("rel", /noopener/);
         }
+        await expect(pie.getByRole("link", { name: "Botón de arrepentimiento" })).toHaveAttribute("href", "/arrepentimiento");
         await expect(pie).toContainText(
           `© ${new Date().getFullYear()} Librería Blanco — Sucursal Murguiondo. Todos los derechos reservados.`,
         );

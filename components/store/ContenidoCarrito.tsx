@@ -1,0 +1,134 @@
+"use client";
+
+import Link from "next/link";
+import { SelectorCantidad } from "@/components/shared/SelectorCantidad";
+import { almacenCarrito } from "@/lib/carrito/almacen";
+import { useCarrito } from "@/lib/carrito/useCarrito";
+import { MENSAJE_COMPRA_NO_DISPONIBLE, TEXTO_CONSULTA_ENVIO } from "@/lib/content/compra";
+import { claveDe, subtotalLinea } from "@/utils/carrito";
+import { formatearPrecio, textoUnidades } from "@/utils/formato";
+
+type Props = {
+  compraHabilitada: boolean;
+  /** Enlace de WhatsApp para consultar por envío, ya armado; `null` si no hay número configurado. */
+  urlConsultaEnvio: string | null;
+  contacto: { phone: string | null; email: string | null };
+};
+
+const CLASE_BOTON_PRIMARIO =
+  "inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:opacity-90";
+
+/** Contenido de `/carrito`: líneas editables, total (sin envío), retiro y "Finalizar compra". */
+export function ContenidoCarrito({ compraHabilitada, urlConsultaEnvio, contacto }: Props) {
+  const carrito = useCarrito();
+
+  if (!carrito.cargado) {
+    return (
+      <p role="status" className="py-10 text-muted-foreground">
+        Cargando carrito…
+      </p>
+    );
+  }
+
+  if (carrito.lineas.length === 0) {
+    return (
+      <div className="flex flex-col items-start gap-4 py-6">
+        <p data-testid="carrito-vacio" className="text-lg font-semibold">
+          Tu carrito está vacío.
+        </p>
+        <p className="text-muted-foreground">Agregá productos desde la tienda para armar tu pedido.</p>
+        <Link href="/tienda" className={CLASE_BOTON_PRIMARIO}>
+          Ir a la tienda
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
+      <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        {carrito.lineas.map((linea) => {
+          const clave = claveDe(linea);
+          return (
+            <li key={clave} data-testid="linea-carrito" className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <Link href={`/producto/${linea.slug}`} className="font-semibold hover:underline">
+                  {linea.nombre}
+                </Link>
+                {linea.variante ? <p className="text-sm text-muted-foreground">{linea.variante}</p> : null}
+                <p className="text-sm text-muted-foreground">
+                  Precio unitario: <span data-testid="precio-unitario">{formatearPrecio(linea.precio)}</span>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <SelectorCantidad
+                  cantidad={linea.cantidad}
+                  producto={linea.variante ? `${linea.nombre} (${linea.variante})` : linea.nombre}
+                  onCambiar={(cantidad) => almacenCarrito().cambiarCantidad(clave, cantidad)}
+                />
+                <p className="min-w-24 text-right font-bold" aria-label={`Subtotal de ${linea.nombre}`} data-testid="subtotal-linea">
+                  {formatearPrecio(subtotalLinea(linea))}
+                </p>
+                <button
+                  type="button"
+                  aria-label={`Eliminar ${linea.nombre}${linea.variante ? ` (${linea.variante})` : ""}`}
+                  onClick={() => almacenCarrito().quitar(clave)}
+                  className="rounded-md px-3 py-2 text-sm font-semibold text-accent-foreground underline hover:no-underline"
+                >
+                  Eliminar
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <aside aria-label="Resumen del carrito" className="h-fit rounded-lg border border-border bg-card p-4 shadow-card">
+        <p className="text-sm text-muted-foreground">{textoUnidades(carrito.unidades)}</p>
+        <p className="mt-1 flex justify-between text-xl font-bold">
+          <span>Total</span>
+          <span data-testid="total-carrito">{formatearPrecio(carrito.total)}</span>
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Retiro en el local.
+          {urlConsultaEnvio ? (
+            <>
+              {" "}
+              ¿Necesitás envío?{" "}
+              <a href={urlConsultaEnvio} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">
+                {TEXTO_CONSULTA_ENVIO}
+              </a>
+              .
+            </>
+          ) : null}
+        </p>
+
+        {compraHabilitada ? (
+          <Link href="/checkout" className={`${CLASE_BOTON_PRIMARIO} mt-4 w-full`}>
+            Finalizar compra
+          </Link>
+        ) : (
+          <div className="mt-4">
+            <button
+              type="button"
+              disabled
+              aria-describedby="compra-no-disponible"
+              className="w-full cursor-not-allowed rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground opacity-40"
+            >
+              Finalizar compra
+            </button>
+            <p id="compra-no-disponible" className="mt-2 text-sm text-accent-foreground">
+              {MENSAJE_COMPRA_NO_DISPONIBLE}
+              {contacto.phone ? ` Teléfono: ${contacto.phone}.` : ""}
+              {contacto.email ? ` Email: ${contacto.email}.` : ""}
+            </p>
+          </div>
+        )}
+
+        <Link href="/tienda" className="mt-4 block text-center text-sm font-semibold text-primary underline">
+          Seguir comprando
+        </Link>
+      </aside>
+    </div>
+  );
+}

@@ -45,6 +45,56 @@ test.describe("CA-11 lecturas con la clave anon", () => {
   });
 });
 
+// CA-15 (carrito-checkout): las tablas de la compra no se leen ni se escriben con la clave anónima.
+test.describe("CA-15 tablas de la compra con la clave anon", () => {
+  const tablasCompra = [
+    { nombre: "customers", cuerpo: { first_name: "x", last_name: "y", email: "intruso@e2e.example", phone: "1" } },
+    { nombre: "orders", cuerpo: { order_number: "LB-1", total: 1 } },
+    { nombre: "order_items", cuerpo: { product_name_snapshot: "x", unit_price: 1, quantity: 1 } },
+    { nombre: "withdrawal_requests", cuerpo: { confirmation_code: "ARR-AAAAAAAA", order_number_entered: "LB-1", email: "a@e2e.example" } },
+  ];
+
+  for (const tabla of tablasCompra) {
+    test(`${tabla.nombre}: ni se lee ni se escribe`, async () => {
+      const lectura = await rest("anon", "GET", `${tabla.nombre}?select=*`);
+      expect(lectura.status, "GET").toBeGreaterThanOrEqual(400);
+
+      const insercion = await rest("anon", "POST", tabla.nombre, tabla.cuerpo);
+      expect(insercion.status, "POST").toBeGreaterThanOrEqual(400);
+
+      const modificacion = await rest("anon", "PATCH", `${tabla.nombre}?id=not.is.null`, { updated_at: "2026-01-01T00:00:00Z" });
+      expect(modificacion.status, "PATCH").toBeGreaterThanOrEqual(400);
+
+      const borrado = await rest("anon", "DELETE", `${tabla.nombre}?id=not.is.null`);
+      expect(borrado.status, "DELETE").toBeGreaterThanOrEqual(400);
+    });
+  }
+
+  test("rpc/create_order está denegada para anon", async () => {
+    const respuesta = await rest("anon", "POST", "rpc/create_order", {
+      p_client_request_id: "00000000-0000-4000-8000-000000000000",
+      p_contact: {},
+      p_billing: null,
+      p_items: [],
+      p_subtotal: 1,
+      p_total: 1,
+    });
+    expect(respuesta.status).toBeGreaterThanOrEqual(400);
+  });
+
+  test("las columnas nuevas de settings se leen pero no se escriben", async () => {
+    const lectura = await rest("anon", "GET", "settings?select=transfer_alias,pickup_text,whatsapp_proof_template");
+    expect(lectura.status).toBe(200);
+    expect(filas(lectura.json)).toHaveLength(1);
+
+    const modificacion = await rest("anon", "PATCH", "settings?id=eq.1", { transfer_alias: "intruso" });
+    expect(modificacion.status, "PATCH").toBeGreaterThanOrEqual(400);
+
+    const despues = await rest("anon", "GET", "settings?select=transfer_alias");
+    expect(filas(despues.json)).toEqual([{ transfer_alias: "libreria.blanco.ejemplo" }]);
+  });
+});
+
 test.describe("CA-11 escrituras con la clave anon", () => {
   const tablas: Array<{ nombre: string; cuerpo: Record<string, unknown>; filtro: string; cambio: Record<string, unknown> }> = [
     { nombre: "categories", cuerpo: { slug: "intruso", name: "Intruso" }, filtro: "slug=eq.cuadernos", cambio: { name: "Hackeada" } },

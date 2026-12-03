@@ -119,35 +119,48 @@ test.describe("CA-03 tarjetas del inicio", () => {
   });
 });
 
-test.describe("CA-08 carrito 'Próximamente' en el inicio", () => {
-  test("el carrito del encabezado no hace nada y comunica 'Próximamente'", async ({ page }) => {
+test.describe("CA-02 carrito en el inicio (botón de la tarjeta y contador)", () => {
+  test("el carrito del encabezado es un enlace a /carrito, sin contador con el carrito vacío", async ({ page }) => {
     await page.goto("/");
-    const url = page.url();
-    const carrito = page.getByRole("banner").getByRole("button", { name: /carrito \(próximamente\)/i });
+    const carrito = page.getByRole("banner").getByRole("link", { name: "Carrito, vacío" });
     await expect(carrito).toBeVisible();
-
-    await carrito.focus();
-    await expect(carrito).toBeFocused();
-    // aria-disabled: Playwright lo trata como deshabilitado, por eso se fuerza el clic.
-    await carrito.click({ force: true });
-
-    expect(page.url()).toBe(url);
-    await expect(page.getByRole("banner").getByRole("status").filter({ hasText: "Próximamente" })).toBeVisible();
-    // Sin contador en el carrito
-    await expect(page.getByRole("banner").getByRole("button", { name: /carrito/i })).toHaveText("");
+    await expect(carrito).toHaveAttribute("href", "/carrito");
+    await expect(page.getByTestId("contador-carrito")).toHaveCount(0);
   });
 
-  test("el botón de carrito de una tarjeta no navega ni agrega nada y comunica 'Próximamente'", async ({ page }) => {
-    await page.goto("/");
-    const url = page.url();
-    const tarjeta = page.locator("article").first();
-    const boton = tarjeta.getByRole("button", { name: /próximamente/i });
-    await expect(boton).toHaveAccessibleName(/próximamente/i);
+  test("una tarjeta sin variantes agrega 1 unidad, muestra el aviso y actualiza el contador (también con teclado)", async ({
+    page,
+  }) => {
+    await page.goto("/tienda?q=espiral");
+    const tarjeta = page.locator("article").filter({ hasText: PRODUCTOS.ledesmaEspiral.nombre });
+    const boton = tarjeta.getByRole("button", { name: `Agregar ${PRODUCTOS.ledesmaEspiral.nombre} al carrito` });
+    await expect(boton).toBeEnabled();
 
     await boton.focus();
     await page.keyboard.press("Enter");
 
-    expect(page.url()).toBe(url);
-    await expect(tarjeta.getByRole("status").filter({ hasText: "Próximamente" })).toBeVisible();
+    await expect(page.getByTestId("aviso-carrito")).toContainText(`${PRODUCTOS.ledesmaEspiral.nombre} agregado al carrito`);
+    await expect(page.getByTestId("aviso-carrito").getByRole("link", { name: "Ver carrito" })).toHaveAttribute("href", "/carrito");
+    await expect(page.getByTestId("contador-carrito")).toHaveText("1");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Carrito, 1 unidad" })).toBeVisible();
+  });
+
+  test("una tarjeta con variantes lleva al detalle para elegir opciones", async ({ page }) => {
+    await page.goto("/tienda?q=rivadavia");
+    const tarjeta = page.locator("article").filter({ hasText: PRODUCTOS.rivadavia.nombre });
+    const enlace = tarjeta.getByRole("link", { name: `Elegir opciones de ${PRODUCTOS.rivadavia.nombre}` });
+    await expect(enlace).toHaveAttribute("href", `/producto/${PRODUCTOS.rivadavia.slug}`);
+    await enlace.click();
+    await expect(page).toHaveURL(new RegExp(`/producto/${PRODUCTOS.rivadavia.slug}$`));
+    await expect(page.getByTestId("contador-carrito")).toHaveCount(0);
+  });
+
+  test("una tarjeta sin disponibilidad tiene el botón deshabilitado y no cambia el contador", async ({ page }) => {
+    await page.goto("/tienda?q=sobres");
+    const tarjeta = page.locator("article").filter({ hasText: PRODUCTOS.sobres.nombre });
+    const boton = tarjeta.getByRole("button", { name: `Agregar ${PRODUCTOS.sobres.nombre} al carrito` });
+    await expect(boton).toBeDisabled();
+    await boton.click({ force: true });
+    await expect(page.getByTestId("contador-carrito")).toHaveCount(0);
   });
 });

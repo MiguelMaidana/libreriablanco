@@ -20,6 +20,11 @@ describe("leerParametrosTienda", () => {
     }
   });
 
+  it("filtra el byte nulo y otros caracteres de control de q (?q=%00 equivale a una búsqueda vacía)", () => {
+    expect(leerParametrosTienda({ q: "\u0000" }, categorias).q).toBe("");
+    expect(leerParametrosTienda({ q: " cua\u0000derno\u0007 " }, categorias).q).toBe("cuaderno");
+  });
+
   it("ignora un orden desconocido", () => {
     expect(leerParametrosTienda({ orden: "al-azar" }, categorias).orden).toBe("destacados");
   });

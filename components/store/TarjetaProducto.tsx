@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { BotonProximamente } from "@/components/shared/BotonProximamente";
-import { IconoCarrito } from "@/components/shared/Iconos";
 import type { ProductoTarjeta } from "@/types/catalogo";
 import { formatearPrecio } from "@/utils/formato";
 import { modeloTarjeta } from "@/utils/tarjeta-producto";
+import { BotonAgregarTarjeta } from "./BotonAgregarTarjeta";
 import { ImagenProducto } from "./ImagenProducto";
 
-/** Tarjeta de producto: el enlace lleva al detalle; el botón de carrito (inactivo) queda fuera del enlace. */
+/** Tarjeta de producto: el enlace lleva al detalle; el botón de carrito queda fuera del enlace. */
 export function TarjetaProducto({ producto }: { producto: ProductoTarjeta }) {
   const modelo = modeloTarjeta(producto);
 
@@ -47,12 +46,14 @@ export function TarjetaProducto({ producto }: { producto: ProductoTarjeta }) {
         ) : null}
       </Link>
       <div className="absolute bottom-3 right-3">
-        <BotonProximamente
-          accion={`Agregar ${modelo.nombre} al carrito`}
-          className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground hover:opacity-90"
-        >
-          <IconoCarrito />
-        </BotonProximamente>
+        <BotonAgregarTarjeta
+          productoId={modelo.id}
+          slug={modelo.slug}
+          nombre={modelo.nombre}
+          precio={modelo.precioVigente}
+          tieneVariantes={modelo.tieneVariantes}
+          agregable={modelo.agregable}
+        />
       </div>
     </article>
   );

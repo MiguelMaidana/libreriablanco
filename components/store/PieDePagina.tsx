@@ -8,6 +8,7 @@ const ENLACES = [
   { href: "/tienda", texto: "Tienda" },
   { href: "/contacto", texto: "Contacto" },
   { href: "/faq", texto: "Preguntas frecuentes" },
+  { href: "/arrepentimiento", texto: "Botón de arrepentimiento" },
 ] as const;
 
 const CLASE_ENLACE = "text-background/80 hover:text-background hover:underline";
@@ -27,7 +28,7 @@ export function PieDePagina({ config }: { config: ConfiguracionTienda | null }) 
 
   return (
     <footer className="mt-16 bg-foreground text-background">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <p className="font-heading text-lg font-bold">{config?.store_name ?? NOMBRE_MARCA}</p>
           {config?.branch_name ? <p className="text-sm text-background/80">{config.branch_name}</p> : null}

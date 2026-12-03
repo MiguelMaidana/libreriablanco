@@ -12,7 +12,7 @@ function IconoDe({ icono }: { icono: IconoBeneficio }) {
 export function FranjaBeneficios() {
   return (
     <section aria-label="Beneficios" className="bg-primary text-primary-foreground">
-      <ul className="mx-auto grid max-w-6xl gap-4 px-4 py-5 sm:grid-cols-3">
+      <ul className="mx-auto grid max-w-7xl gap-4 px-4 py-5 sm:grid-cols-3">
         {BENEFICIOS.map((beneficio) => (
           <li key={beneficio.titulo} className="flex items-center gap-3">
             <IconoDe icono={beneficio.icono} />

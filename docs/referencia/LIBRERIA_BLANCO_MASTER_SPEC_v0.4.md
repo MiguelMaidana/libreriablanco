@@ -387,6 +387,8 @@ es totalmente válido.
 
 Esto representa un cliente que compró como invitado.
 
+Nota (2026-12-03, feature carrito-checkout): `customers` suma la razón social (`business_name`) opcional; el email se guarda normalizado (minúsculas, sin espacios) y es único. No cambia ninguna decisión de esta spec.
+
 ---
 
 # 9. Cuenta de cliente — funcionalidad futura
@@ -971,6 +973,8 @@ El pedido sirve para:
 - Generar el mensaje de WhatsApp.
 - Consultar la venta desde el Admin.
 - Mantener historial comercial.
+
+Nota (2026-12-03, feature carrito-checkout): `orders` guarda además una copia de los datos de contacto y fiscales ingresados en cada compra, y el número de pedido es `LB-<n>`, correlativo desde `LB-1001`. No cambia ninguna decisión de esta spec.
 
 ---
 
@@ -1999,6 +2003,8 @@ Confirmación + datos de transferencia + acceso a WhatsApp.
 No existirá seguimiento público de pedidos en el MVP.
 
 Nota (2026-12-02, feature tienda-publica): rutas definidas por el IA Maker a partir del sitio de referencia.
+
+Nota (2026-12-03, feature carrito-checkout): se agrega la ruta `/arrepentimiento` (botón de arrepentimiento) y `/compra-exitosa` se abre con un enlace no adivinable (`/compra-exitosa?token=<uuid>`), sin vencimiento. No cambia ninguna decisión de esta spec.
 
 ---
 

@@ -8,7 +8,7 @@ export function BloqueListaUtiles({ numeroWhatsApp }: { numeroWhatsApp: string |
   if (!url) return null;
 
   return (
-    <section aria-labelledby="titulo-lista-utiles" className="mx-auto max-w-6xl px-4 py-10">
+    <section aria-labelledby="titulo-lista-utiles" className="mx-auto max-w-7xl px-4 py-10">
       <div className="flex flex-col items-start gap-4 rounded-lg border border-border bg-card p-6 shadow-card md:flex-row md:items-center md:justify-between">
         <div>
           <h2 id="titulo-lista-utiles" className="font-heading text-2xl font-bold">

@@ -25,6 +25,7 @@ export type ProductoTarjeta = {
   is_offer: boolean;
   is_new: boolean;
   is_available: boolean;
+  has_variants: boolean;
   category_name: string;
   category_icon: string | null;
 };
@@ -33,7 +34,6 @@ export type ProductoDetalle = ProductoTarjeta & {
   description: string | null;
   sku: string | null;
   category_slug: string;
-  has_variants: boolean;
 };
 
 export type Variante = {

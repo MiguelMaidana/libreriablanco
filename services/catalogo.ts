@@ -8,8 +8,8 @@ import type { ParametrosTienda } from "@/utils/tienda-params";
 
 // Solo las columnas necesarias: la tarjeta no pide `sku`.
 const COLUMNAS_TARJETA =
-  "id,slug,name,brand,image_path,price,promo_price,effective_price,is_offer,is_new,is_available,category_name,category_icon";
-const COLUMNAS_DETALLE = `${COLUMNAS_TARJETA},description,sku,category_slug,has_variants`;
+  "id,slug,name,brand,image_path,price,promo_price,effective_price,is_offer,is_new,is_available,has_variants,category_name,category_icon";
+const COLUMNAS_DETALLE = `${COLUMNAS_TARJETA},description,sku,category_slug`;
 const PRODUCTOS_POR_BLOQUE = 4;
 
 export type BloquesInicio = {

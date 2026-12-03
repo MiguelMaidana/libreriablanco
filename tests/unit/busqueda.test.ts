@@ -43,6 +43,11 @@ describe("palabrasDeBusqueda", () => {
     expect(palabras[0]).toHaveLength(100);
   });
 
+  it("elimina el byte nulo y otros caracteres de control", () => {
+    expect(palabrasDeBusqueda("\u0000")).toEqual([]);
+    expect(palabrasDeBusqueda("cua\u0000derno\u0001 \u007Frivadavia")).toEqual(["cuaderno", "rivadavia"]);
+  });
+
   it("toma como máximo 6 palabras", () => {
     expect(palabrasDeBusqueda("uno dos tres cuatro cinco seis siete ocho")).toEqual([
       "uno",

@@ -17,7 +17,7 @@ export function BloqueProductos({ id, titulo, productos, verTodoHref, resaltado 
 
   return (
     <section aria-labelledby={id} className={resaltado ? "bg-accent/60" : undefined}>
-      <div className="mx-auto max-w-6xl px-4 py-10">
+      <div className="mx-auto max-w-7xl px-4 py-10">
         <div className="flex items-baseline justify-between gap-4">
           <h2 id={id} className="font-heading text-2xl font-bold">
             {titulo}

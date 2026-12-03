@@ -59,7 +59,13 @@ export default defineConfig({
         {
           name: "chromium",
           use: { ...devices["Desktop Chrome"] },
-          testIgnore: ["**/cambios-en-base.spec.ts", "**/sin-configuracion.spec.ts"],
+          testIgnore: [
+            "**/cambios-en-base.spec.ts",
+            "**/pedidos.spec.ts",
+            "**/arrepentimiento.spec.ts",
+            "**/envio-forzado.spec.ts",
+            "**/sin-configuracion.spec.ts",
+          ],
         },
         {
           // Modifica datos de la base local y los restaura: corre al final y en serie.
@@ -68,6 +74,31 @@ export default defineConfig({
           testMatch: "**/cambios-en-base.spec.ts",
           fullyParallel: false,
           dependencies: ["chromium"],
+        },
+        // Los specs que escriben en la base (settings, productos, pedidos) no pueden correr a la vez entre archivos:
+        // con más de un worker, `fullyParallel: false` solo serializa dentro de cada archivo. Por eso van encadenados
+        // como proyectos con dependencias: cada uno empieza cuando termina el anterior.
+        {
+          name: "mutaciones-pedidos",
+          use: { ...devices["Desktop Chrome"] },
+          testMatch: "**/pedidos.spec.ts",
+          fullyParallel: false,
+          dependencies: ["mutaciones"],
+        },
+        {
+          name: "mutaciones-arrepentimiento",
+          use: { ...devices["Desktop Chrome"] },
+          testMatch: "**/arrepentimiento.spec.ts",
+          fullyParallel: false,
+          dependencies: ["mutaciones-pedidos"],
+        },
+        {
+          // QA: adultera el POST de las Server Actions (checkout y arrepentimiento); escribe en la base local.
+          name: "mutaciones-forzados",
+          use: { ...devices["Desktop Chrome"] },
+          testMatch: "**/envio-forzado.spec.ts",
+          fullyParallel: false,
+          dependencies: ["mutaciones-arrepentimiento"],
         },
       ],
   webServer: {

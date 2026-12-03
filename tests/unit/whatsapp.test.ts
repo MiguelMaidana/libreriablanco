@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   armarUrlWhatsApp,
   esNumeroWhatsApp,
+  mensajeArrepentimiento,
   mensajeConsultaGeneral,
   mensajeListaUtiles,
   mensajeProducto,
@@ -57,6 +58,12 @@ describe("mensajes", () => {
   it("producto con variante", () => {
     expect(mensajeProducto("Cuaderno Rivadavia A4", "Rayado")).toBe(
       "Hola, quería consultar por:\nCuaderno Rivadavia A4 — Rayado",
+    );
+  });
+
+  it("arrepentimiento con el código de constancia", () => {
+    expect(mensajeArrepentimiento("ARR-ABCD2345")).toBe(
+      "Hola, solicité el botón de arrepentimiento. Código de constancia: ARR-ABCD2345.",
     );
   });
 

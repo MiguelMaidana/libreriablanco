@@ -20,7 +20,7 @@ export function BarraInformativa({ numeroWhatsApp }: { numeroWhatsApp: string | 
 
   return (
     <div data-testid="barra-informativa" className="bg-accent text-accent-foreground">
-      <p className="mx-auto max-w-6xl px-4 py-2 text-center text-xs sm:text-sm">
+      <p className="mx-auto max-w-7xl px-4 py-2 text-center text-xs sm:text-sm">
         <span className="sm:hidden">
           {BARRA_INFORMATIVA.corto.texto} <Enlace texto={BARRA_INFORMATIVA.corto.enlace} />
         </span>

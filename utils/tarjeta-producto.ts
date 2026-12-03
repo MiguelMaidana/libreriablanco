@@ -3,6 +3,7 @@ import type { ProductoTarjeta } from "@/types/catalogo";
 export type BadgeTarjeta = "OFERTA" | "NUEVO";
 
 export type ModeloTarjeta = {
+  id: string;
   slug: string;
   nombre: string;
   marca: string | null;
@@ -13,6 +14,9 @@ export type ModeloTarjeta = {
   precioVigente: number;
   precioAnterior: number | null;
   textoDisponibilidad: string | null;
+  tieneVariantes: boolean;
+  /** Se puede agregar 1 unidad desde la tarjeta: sin variantes y con disponibilidad. */
+  agregable: boolean;
 };
 
 /**
@@ -25,6 +29,7 @@ export function modeloTarjeta(producto: ProductoTarjeta): ModeloTarjeta {
   else if (producto.is_new) badge = "NUEVO";
 
   return {
+    id: producto.id,
     slug: producto.slug,
     nombre: producto.name,
     marca: producto.brand,
@@ -35,5 +40,7 @@ export function modeloTarjeta(producto: ProductoTarjeta): ModeloTarjeta {
     precioVigente: producto.effective_price,
     precioAnterior: producto.is_offer ? producto.price : null,
     textoDisponibilidad: producto.is_available ? null : "Sin disponibilidad",
+    tieneVariantes: producto.has_variants,
+    agregable: !producto.has_variants && producto.is_available,
   };
 }

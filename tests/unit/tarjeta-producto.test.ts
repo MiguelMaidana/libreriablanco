@@ -15,6 +15,7 @@ function producto(cambios: Partial<ProductoTarjeta> = {}): ProductoTarjeta {
     is_offer: false,
     is_new: false,
     is_available: true,
+    has_variants: false,
     category_name: "Cuadernos",
     category_icon: "📓",
     ...cambios,
@@ -48,6 +49,20 @@ describe("modeloTarjeta", () => {
   it("no disponible: muestra Sin disponibilidad", () => {
     expect(modeloTarjeta(producto({ is_available: false })).textoDisponibilidad).toBe("Sin disponibilidad");
     expect(modeloTarjeta(producto({ is_available: true })).textoDisponibilidad).toBeNull();
+  });
+
+  it("agregable: sin variantes y con disponibilidad; con variantes lleva al detalle", () => {
+    const simple = modeloTarjeta(producto());
+    expect(simple.id).toBe("id-1");
+    expect(simple.tieneVariantes).toBe(false);
+    expect(simple.agregable).toBe(true);
+
+    const conVariantes = modeloTarjeta(producto({ has_variants: true }));
+    expect(conVariantes.tieneVariantes).toBe(true);
+    expect(conVariantes.agregable).toBe(false);
+
+    const sinDisponibilidad = modeloTarjeta(producto({ is_available: false }));
+    expect(sinDisponibilidad.agregable).toBe(false);
   });
 
   it("el modelo no contiene SKU ni stock", () => {

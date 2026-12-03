@@ -6,7 +6,17 @@ import { PRODUCTOS } from "./datos-ejemplo";
 // y sin las variables de Supabase (ver "Verificación de CA-13" en el design.md y docs/desarrollo.md).
 test.skip(process.env.E2E_SIN_CONFIG !== "1", "Solo con E2E_SIN_CONFIG=1 (copia limpia, servidor nuevo)");
 
-const RUTAS = ["/", "/tienda", `/producto/${PRODUCTOS.rivadavia.slug}`, "/contacto", "/faq"];
+const RUTAS = [
+  "/",
+  "/tienda",
+  `/producto/${PRODUCTOS.rivadavia.slug}`,
+  "/contacto",
+  "/faq",
+  "/carrito",
+  "/checkout",
+  "/arrepentimiento",
+  "/compra-exitosa",
+];
 
 test("precondición: no hay .env.local ni variables de Supabase en el entorno", () => {
   // existsSync no abre el archivo; las variables se comprueban por nombre, sin imprimir valores.

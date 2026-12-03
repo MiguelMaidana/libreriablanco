@@ -13,7 +13,7 @@ Feature: `tienda-publica` · Orden: 3 (depende de las migraciones 1 y 2 del mani
    1. `20261202120000_tienda_catalogo.sql`
    2. `20261202120100_storage_product_images.sql`
 2. Aplicar: `pnpm exec supabase db push`.
-3. **No** correr `supabase/seed.sql` ni `supabase db reset --linked`: el seed son datos de ejemplo ficticios y solo se carga en local (`pnpm supabase:reset`). `db push` no ejecuta el seed.
+3. **No** correr `supabase/seed.sql` ni `supabase db reset --linked`: el seed son datos de ejemplo ficticios y solo se carga en local (`pnpm supabase:reset`). **Nunca** `supabase db push --include-seed`: esa opción carga el seed en el ambiente remoto. `supabase db push` (sin esa opción) no ejecuta el seed.
 
 ## Resultado esperado
 

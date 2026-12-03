@@ -44,7 +44,7 @@ export default async function ProductoPage({ params }: Props) {
   const numeroWhatsApp = esNumeroWhatsApp(config.data.whatsapp_number) ? config.data.whatsapp_number : null;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-8">
       <Link href="/tienda" className="font-semibold text-primary hover:underline">
         ← Volver a la tienda
       </Link>
@@ -76,6 +76,9 @@ export default async function ProductoPage({ params }: Props) {
           {producto.description ? <p className="text-muted-foreground">{producto.description}</p> : null}
 
           <PanelCompra
+            productoId={producto.id}
+            slug={producto.slug}
+            precio={producto.effective_price}
             nombre={producto.name}
             variantes={variantes}
             disponible={producto.is_available}

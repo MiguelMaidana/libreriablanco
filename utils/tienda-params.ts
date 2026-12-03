@@ -1,5 +1,6 @@
 import type { OrdenTienda } from "@/types/catalogo";
 import { LARGO_MAXIMO_BUSQUEDA } from "./busqueda";
+import { eliminarCaracteresDeControl } from "./texto";
 
 export const ORDENES: readonly OrdenTienda[] = ["destacados", "precio-asc", "precio-desc", "nombre", "novedades"];
 export const ORDEN_POR_DEFECTO: OrdenTienda = "destacados";
@@ -33,7 +34,11 @@ export function leerParametrosTienda(
   searchParams: SearchParamsCrudos,
   categoriasValidas: readonly string[],
 ): ParametrosTienda {
-  const q = (primerValor(searchParams.q) ?? "").trim().slice(0, LARGO_MAXIMO_BUSQUEDA).trim();
+  // Sin caracteres de control (`?q=%00` equivale a una búsqueda vacía) antes de recortar.
+  const q = eliminarCaracteresDeControl(primerValor(searchParams.q) ?? "")
+    .trim()
+    .slice(0, LARGO_MAXIMO_BUSQUEDA)
+    .trim();
 
   const categoriaCruda = primerValor(searchParams.categoria);
   const categoria = categoriaCruda !== undefined && categoriasValidas.includes(categoriaCruda) ? categoriaCruda : null;

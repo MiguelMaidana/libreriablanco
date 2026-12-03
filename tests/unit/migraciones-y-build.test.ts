@@ -65,6 +65,52 @@ describe("migraciones: RLS y alcance (CA-11 estructural, RN-04, RN-14)", () => {
   });
 });
 
+describe("migración carrito-checkout: tablas de compra sin acceso público (CA-15)", () => {
+  const nombre = "20261203120000_carrito_checkout.sql";
+  const sql = leer("supabase", "migrations", nombre);
+  const tablas = ["customers", "orders", "order_items", "withdrawal_requests"];
+
+  it("existe y se aplica después de las migraciones de tienda-publica", () => {
+    expect(migraciones).toContain(nombre);
+    expect(migraciones.indexOf(nombre)).toBeGreaterThan(migraciones.indexOf("20261202120100_storage_product_images.sql"));
+  });
+
+  it("las 4 tablas nuevas tienen RLS y ninguna política", () => {
+    for (const tabla of tablas) {
+      expect(sql, tabla).toMatch(new RegExp(`alter\\s+table\\s+public\\.${tabla}\\s+enable\\s+row\\s+level\\s+security`, "i"));
+      expect(sql, `${tabla} no debe tener políticas`).not.toMatch(new RegExp(`create\\s+policy[^;]*on\\s+public\\.${tabla}\\b`, "i"));
+    }
+    expect(sql).not.toMatch(/create\s+policy/i);
+  });
+
+  it("revoke all a anon y authenticated para cada tabla y grant solo a service_role", () => {
+    for (const tabla of tablas) {
+      expect(sql, tabla).toMatch(new RegExp(`revoke\\s+all\\s+on\\s+public\\.${tabla}\\s+from\\s+anon,\\s*authenticated`, "i"));
+      expect(sql, tabla).toMatch(new RegExp(`grant\\s+[a-z, ]+\\s+on\\s+public\\.${tabla}\\s+to\\s+service_role;`, "i"));
+    }
+    expect(sql).not.toMatch(/grant[^;]*\bto\s+[^;]*\b(anon|authenticated|public)\b/i);
+  });
+
+  it("la secuencia del número de pedido arranca en 1001", () => {
+    expect(sql).toMatch(/create\s+sequence\s+public\.order_number_seq\s+start\s+1001/i);
+  });
+
+  it("create_order es security invoker, con search_path vacío y sin execute para anon ni authenticated", () => {
+    expect(sql).toMatch(/create\s+function\s+public\.create_order\(/i);
+    expect(sql).toMatch(/security\s+invoker/i);
+    expect(sql).not.toMatch(/security\s+definer/i);
+    expect(sql).toMatch(/set\s+search_path\s*=\s*''/i);
+    expect(sql).toMatch(/revoke\s+all\s+on\s+function\s+public\.create_order\([^)]*\)\s+from\s+public,\s*anon,\s*authenticated/i);
+    expect(sql).toMatch(/grant\s+execute\s+on\s+function\s+public\.create_order\([^)]*\)\s+to\s+service_role/i);
+  });
+
+  it("no carga datos de ejemplo ni pedidos (los insert de create_order van indentados dentro de la función)", () => {
+    expect(sql).not.toMatch(
+      /^insert\s+into\s+public\.(customers|orders|order_items|withdrawal_requests|products|categories)/im,
+    );
+  });
+});
+
 describe("seed local (CA-12, RN-14)", () => {
   const config = leer("supabase", "config.jsonc");
   const seed = leer("supabase", "seed.sql");
@@ -121,6 +167,32 @@ describe("paquete /build (CA-12, CA-20c)", () => {
     expect(manifest).toMatch(/Nunca ejecutar `supabase\/seed\.sql` fuera de local/);
   });
 
+  it("la sección carrito-checkout existe con propósito, design, rollback y los pasos 01 a 03 (CA-19)", () => {
+    expect(manifest).toMatch(/^## \d{4}-\d{2}-\d{2} · carrito-checkout/m);
+    expect(manifest).toMatch(/Design:\s*`tsoft-dev\/carrito-checkout\/design\.md`/);
+    const seccion = manifest.slice(manifest.search(/^## \d{4}-\d{2}-\d{2} · carrito-checkout/m));
+    expect(seccion).toMatch(/Propósito:/);
+    expect(seccion).toMatch(/Rollback:/);
+    for (const paso of [
+      "01-aplicar-migracion-carrito-checkout.md",
+      "02-cargar-datos-de-transferencia-y-textos.md",
+      "03-variable-service-role-vercel.md",
+    ]) {
+      expect(seccion, paso).toContain(`build/2026-12-03-carrito-checkout/${paso}`);
+      expect(existsSync(join(raiz, "build", "2026-12-03-carrito-checkout", paso)), paso).toBe(true);
+    }
+  });
+
+  it("nunca `supabase db push --include-seed`: regla general antes de la primera sección y en los dos pasos 01 (CA-17)", () => {
+    const regla = "supabase db push --include-seed";
+    const primeraSeccion = manifest.search(/^## \d{4}-\d{2}-\d{2} · /m);
+    const posicionRegla = manifest.indexOf(regla);
+    expect(posicionRegla).toBeGreaterThan(-1);
+    expect(posicionRegla).toBeLessThan(primeraSeccion);
+    expect(leer("build", "2026-12-02-tienda-publica", "01-aplicar-migraciones.md")).toContain(regla);
+    expect(leer("build", "2026-12-03-carrito-checkout", "01-aplicar-migracion-carrito-checkout.md")).toContain(regla);
+  });
+
   it("los pasos manuales no contienen secretos ni valores reales", () => {
     const todos = archivosDe(join(raiz, "build")).filter((ruta) => ruta.endsWith(".md"));
     for (const ruta of todos) {
@@ -141,10 +213,35 @@ describe("código de la tienda: restricciones de AGENTS.md", () => {
     expect(archivos.length).toBeGreaterThan(40);
   });
 
-  it("no usa la service role, NEXT_PUBLIC_WHATSAPP_NUMBER ni dangerouslySetInnerHTML", () => {
+  const rutaAdmin = join(raiz, "lib", "supabase", "admin.ts");
+  const esAdmin = (ruta: string) => resolve(ruta) === resolve(rutaAdmin);
+
+  it("la service role solo se nombra en lib/supabase/admin.ts (decisión 6A)", () => {
+    for (const ruta of archivos.filter((candidata) => !esAdmin(candidata))) {
+      expect(readFileSync(ruta, "utf8"), ruta).not.toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
+    }
+  });
+
+  it("NEXT_PUBLIC_WHATSAPP_NUMBER y dangerouslySetInnerHTML están prohibidos en todos los archivos, admin.ts incluido", () => {
+    for (const ruta of archivos) {
+      expect(readFileSync(ruta, "utf8"), ruta).not.toMatch(/NEXT_PUBLIC_WHATSAPP_NUMBER|dangerouslySetInnerHTML/);
+    }
+  });
+
+  it("admin.ts existe, importa server-only y es el único archivo que nombra la clave", () => {
+    expect(existsSync(rutaAdmin)).toBe(true);
+    const admin = readFileSync(rutaAdmin, "utf8");
+    expect(admin).toMatch(/^import\s+"server-only";/m);
+    expect(admin).toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
+    const quienes = archivos.filter((ruta) => /SUPABASE_SERVICE_ROLE_KEY/.test(readFileSync(ruta, "utf8")));
+    expect(quienes.map((ruta) => resolve(ruta))).toEqual([resolve(rutaAdmin)]);
+  });
+
+  it("ningún Client Component importa el cliente admin ni los servicios de escritura", () => {
+    const prohibidos = /from\s+["']@\/(lib\/supabase\/admin|services\/compra-datos|services\/pedidos)["']/;
     for (const ruta of archivos) {
       const contenido = readFileSync(ruta, "utf8");
-      expect(contenido, ruta).not.toMatch(/SUPABASE_SERVICE_ROLE_KEY|NEXT_PUBLIC_WHATSAPP_NUMBER|dangerouslySetInnerHTML/);
+      if (/^\s*["']use client["']/m.test(contenido)) expect(contenido, ruta).not.toMatch(prohibidos);
     }
   });
 

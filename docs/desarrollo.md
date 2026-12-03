@@ -27,7 +27,10 @@ Cómo levantar el proyecto en tu máquina. El contexto general del proyecto est�
    ```
 
 3. Copiá `.env.ejemplo` a `.env.local` y completá los valores con los de `pnpm exec supabase status` (API URL, clave anon,
-   clave service role). `SUPABASE_SERVICE_ROLE_KEY` es solo para servidor. `.env.local` está ignorado por git: no lo subas.
+   clave service role). `SUPABASE_SERVICE_ROLE_KEY` es solo para servidor: la usa la app (únicamente
+   `lib/supabase/admin.ts`) para crear pedidos y guardar solicitudes de arrepentimiento, así que **debe estar en `.env.local`
+   para poder comprar** (sin ella el checkout muestra un mensaje amigable y el detalle queda en el log del servidor).
+   `.env.local` está ignorado por git: no lo subas.
    `NEXT_PUBLIC_WHATSAPP_NUMBER` no la usa la tienda: el número de WhatsApp sale de la tabla `settings`.
 
 4. Cargá las migraciones y los datos de ejemplo (el seed solo se carga en local):
@@ -38,7 +41,8 @@ Cómo levantar el proyecto en tu máquina. El contexto general del proyecto est�
 
    `supabase:reset` (`supabase db reset`) recrea la base local, aplica las migraciones de `supabase/migrations/` y carga
    `supabase/seed.sql`: 8 categorías, 29 productos visibles (más 3 ocultos para las pruebas), variantes y la configuración de
-   ejemplo del comercio. **Nunca ejecutes el seed fuera de local** (ni `db reset --linked`): los datos son ficticios.
+   ejemplo del comercio (con datos de transferencia ficticios; sin clientes ni pedidos). **Nunca ejecutes el seed fuera de
+   local** (ni `db reset --linked` ni `db push --include-seed`): los datos son ficticios.
 
 5. Levantá la app y abrí <http://localhost:3000>:
 
@@ -63,7 +67,18 @@ Cómo levantar el proyecto en tu máquina. El contexto general del proyecto est�
    - `pnpm test`: unitarios (Vitest).
    - `pnpm supabase:test`: pruebas de base de datos (pgTAP, `supabase/tests/database/`); necesitan Supabase local arriba.
    - `pnpm test:e2e`: Playwright contra la app y Supabase local **con el seed cargado** (`pnpm supabase:reset`). El proyecto
-     `mutaciones` modifica datos con la service role local y los restaura; corre al final.
+     `mutaciones` (`cambios-en-base`, `pedidos` y `arrepentimiento`) escribe en la base local con la service role local y
+     limpia lo que crea (los pedidos, clientes y solicitudes de prueba usan emails `@e2e.example`) y restaura lo que
+     modifica; corre al final y en serie. Los e2e abortan si la base no es local.
+   - En PCs con poca memoria: `pnpm test:e2e --workers=2`.
+
+### Compra como invitado
+
+El carrito vive en `localStorage` (`lb-carrito-v1`). `/carrito` y `/checkout` leen la configuración de `settings`; al confirmar,
+una Server Action revalida los precios y la disponibilidad contra el catálogo y crea cliente, pedido e ítems con
+`create_order` (service role, solo servidor). `/compra-exitosa?token=<uuid>` muestra el pedido (datos de transferencia,
+retiro y WhatsApp) y `/arrepentimiento` guarda la solicitud y devuelve un código de constancia. Sin número de WhatsApp en
+`settings` la compra queda deshabilitada con un mensaje amigable.
 
 ## Variables de los e2e
 
@@ -103,13 +118,16 @@ Se hace en una copia limpia, sin `.env.local` ni las variables de Supabase en el
 
 ```text
 app/                  -> App Router: layout.tsx y globals.css (aquí viven los tokens de diseño)
-app/(store)/          -> portal público: layout común, inicio, tienda, producto/[slug], contacto y faq
-components/           -> shared (íconos, botones, mensajes) y store (encabezado, footer, tarjetas, filtros, panel de compra...)
-services/             -> acceso a datos (solo servidor): catalogo.ts y configuracion.ts
-types/                -> tipos del catálogo
-utils/                -> utilidades puras (búsqueda, parámetros, paginación, WhatsApp, formato, enlaces seguros...)
-lib/supabase/         -> env.ts (validación de variables), client.ts (navegador) y server.ts (servidor)
-lib/content/          -> contenido fijo de marca y preguntas frecuentes
+app/(store)/          -> portal público: layout común, inicio, tienda, producto/[slug], contacto, faq, carrito, checkout, compra-exitosa y arrepentimiento
+app/not-found.tsx     -> 404 global con la estructura de la tienda
+components/           -> shared (íconos, botones, campos de formulario, selector de cantidad) y store (encabezado, footer, tarjetas, filtros, panel de compra, carrito, checkout...)
+services/             -> acceso a datos (solo servidor): catalogo, configuracion, configuracion-compra, pedidos, arrepentimiento y compra-datos
+types/                -> tipos del catálogo y de la compra (pedidos.ts)
+utils/                -> utilidades puras (búsqueda, parámetros, paginación, WhatsApp, formato, carrito, pedido, plantillas...)
+lib/supabase/         -> env.ts (validación de variables), client.ts (navegador), server.ts (servidor) y admin.ts (service role, solo servidor)
+lib/carrito/          -> almacén del carrito en el navegador y su hook
+lib/validations/      -> esquemas de validación compartidos entre navegador y servidor
+lib/content/          -> contenido fijo de marca, preguntas frecuentes y textos de la compra
 supabase/             -> config.jsonc, migrations/ (única copia del SQL), seed.sql (solo local) y tests/database/ (pgTAP)
 build/                -> manifest.md y pasos manuales por ambiente
 tests/unit/           -> tests de Vitest

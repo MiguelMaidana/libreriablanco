@@ -11,7 +11,7 @@ Feature: `tienda-publica` · Orden: 5 (depende del paso 01) · Lo ejecuta el res
 
 No las usa esta feature (no hace falta cargarlas todavía):
 
-- `SUPABASE_SERVICE_ROLE_KEY`: la tienda no usa la service role. Cuando se cargue, es solo de servidor y nunca con prefijo `NEXT_PUBLIC_`.
+- `SUPABASE_SERVICE_ROLE_KEY`: esta feature (`tienda-publica`) no la usa. La usa la feature `carrito-checkout` (solo servidor, para crear pedidos y guardar solicitudes de arrepentimiento): se carga con el paso `build/2026-12-03-carrito-checkout/03-variable-service-role-vercel.md`, nunca con prefijo `NEXT_PUBLIC_`.
 - `NEXT_PUBLIC_WHATSAPP_NUMBER`: la tienda toma el número de la tabla `settings`; la variable queda declarada sin uso hasta que una feature posterior defina su rol.
 
 ## Pasos

@@ -18,6 +18,10 @@ export function mensajeProducto(nombre: string, variante?: string | null): strin
   return variante ? `${base} — ${variante}` : base;
 }
 
+export function mensajeArrepentimiento(codigo: string): string {
+  return `Hola, solicité el botón de arrepentimiento. Código de constancia: ${codigo}.`;
+}
+
 export function mensajeListaUtiles(): string {
   return "Hola, quiero mandarles mi lista de útiles para que me la armen.";
 }

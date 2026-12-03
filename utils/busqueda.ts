@@ -1,3 +1,5 @@
+import { eliminarCaracteresDeControl } from "./texto";
+
 export const LARGO_MAXIMO_BUSQUEDA = 100;
 export const PALABRAS_MAXIMAS_BUSQUEDA = 6;
 
@@ -14,9 +16,12 @@ export function escaparLike(texto: string): string {
   return texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`);
 }
 
-/** Palabras normalizadas de la búsqueda: `q` recortado a 100 caracteres y un máximo de 6 palabras. */
+/**
+ * Palabras normalizadas de la búsqueda: sin caracteres de control (defensa en profundidad: Postgres rechaza `\u0000`),
+ * `q` recortado a 100 caracteres y un máximo de 6 palabras.
+ */
 export function palabrasDeBusqueda(q: string): string[] {
-  const recortado = q.trim().slice(0, LARGO_MAXIMO_BUSQUEDA);
+  const recortado = eliminarCaracteresDeControl(q).trim().slice(0, LARGO_MAXIMO_BUSQUEDA);
   return normalizarTexto(recortado)
     .split(/\s+/)
     .filter((palabra) => palabra.length > 0)

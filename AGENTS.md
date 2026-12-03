@@ -51,7 +51,7 @@ clientes, usuarios/roles y configuracion). En el MVP el pago es por **transferen
 links), con retiro coordinado por WhatsApp; Mercado Pago Checkout Pro y facturacion ARCA son evolutivos. Los datos viven
 en Supabase (Postgres, Auth, Storage).
 
-**Estado:** proyecto que se rehace desde cero en la rama `rehacer`. Existe la base técnica de la aplicación (Next.js App Router, TypeScript, Tailwind v4, Supabase, pnpm); ver `package.json` y `docs/desarrollo.md`. La tienda pública (inicio, tienda, producto, contacto y preguntas frecuentes) existe sin carrito ni checkout; todavía no hay admin.
+**Estado:** proyecto que se rehace desde cero en la rama `rehacer`. Existe la base técnica de la aplicación (Next.js App Router, TypeScript, Tailwind v4, Supabase, pnpm); ver `package.json` y `docs/desarrollo.md`. La tienda pública (inicio, tienda, producto, contacto y preguntas frecuentes) y la compra como invitado (`/carrito`, `/checkout`, `/compra-exitosa` y `/arrepentimiento`, con pago por transferencia y comprobante por WhatsApp) existen; todavía no hay admin.
 La fuente de verdad funcional y de arquitectura es `docs/referencia/LIBRERIA_BLANCO_MASTER_SPEC_v0.4.md`; sus
 "Principios no negociables" (seccion 2) y "Qué NO hacer" (seccion 68) se respetan salvo decision explicita del IA Maker.
 
@@ -99,13 +99,14 @@ Decidido por el equipo (versiones exactas en `package.json` y `pnpm-lock.yaml`):
 Estructura de la aplicacion propuesta por la spec (seccion 4, orientativa; No verificado hasta crearla):
 
 ```text
-  /app/(store)                 -> portal publico (home, tienda, producto/[slug], contacto, faq; carrito, checkout y compra-exitosa llegan en features siguientes; el filtro por categoria es el parametro `?categoria=<slug>` de `/tienda`, no hay `/categoria/[slug]`)
+  /app/(store)                 -> portal publico (home, tienda, producto/[slug], contacto, faq, carrito, checkout, compra-exitosa?token=<uuid> y arrepentimiento; el filtro por categoria es el parametro `?categoria=<slug>` de `/tienda`, no hay `/categoria/[slug]`)
   /app/admin                   -> backoffice autenticado (login, dashboard, productos, categorias, pedidos, clientes, usuarios, configuracion, ...)
   /app/api                     -> route handlers (checkout, orders, ...)
   /components/store|admin|shared -> componentes por modulo
   /lib/supabase, /lib/auth, /lib/validations -> clientes de Supabase, autorizacion y esquemas
   /services, /types, /utils    -> logica de negocio, tipos compartidos y utilidades
   /supabase/migrations         -> migraciones SQL versionadas con Supabase CLI (unica copia del SQL)
+  /supabase/tests              -> pruebas de base de datos (pgTAP), `pnpm supabase:test`
 ```
 
 ---
@@ -153,7 +154,7 @@ pantallas), se declara con `mcp-kit.mjs declarar <nombre>` y se anota aca con el
 
 ### Configuracion y pipeline
 
-Configuración en `next.config.ts`, `tsconfig.json` (strict) y `postcss.config.mjs` (Tailwind v4). Tokens de diseño solo en `app/globals.css`. Clientes de Supabase en `lib/supabase/`.
+Configuración en `next.config.ts`, `tsconfig.json` (strict) y `postcss.config.mjs` (Tailwind v4). Tokens de diseño solo en `app/globals.css`. Clientes de Supabase en `lib/supabase/`. `SUPABASE_SERVICE_ROLE_KEY` se lee únicamente en `lib/supabase/admin.ts` (solo servidor, con `import "server-only"`); lo usa `services/compra-datos.ts` para crear pedidos y guardar solicitudes de arrepentimiento.
 
 ### Estado y manejo de errores
 
@@ -184,6 +185,8 @@ servidor. El MVP no maneja stock cuantitativo: antes de crear el pedido se valid
 - Base de datos: `pnpm exec supabase test db` (pgTAP). Los e2e necesitan Supabase local con el seed y abortan si
   `NEXT_PUBLIC_SUPABASE_URL` no apunta a `127.0.0.1` o `localhost`.
 
+Si `pnpm` no esta en el PATH, usar `corepack pnpm <script>` (por ejemplo `corepack pnpm test`).
+
 Validacion minima:
 
 ```powershell
@@ -198,7 +201,7 @@ Ademas, verificar en el navegador lo que toque la feature (portal publico en mob
 
 ## Quality gate
 
-No configurado (skill `tsoft-quality-gate-ts-js`). Conviene configurarlo cuando exista `package.json`.
+No configurado: pendiente de decision del IA Maker (skill `tsoft-quality-gate-ts-js`; ya existe `package.json`).
 
 ---
 
@@ -217,7 +220,7 @@ No configurado (skill `tsoft-quality-gate-ts-js`). Conviene configurarlo cuando 
 - No commitear ni documentar tokens, passwords, connection strings, hosts privados o datos reales.
 - No modificar contratos publicos de request/response como efecto secundario de otra feature.
 - No separar tienda y admin en dos aplicaciones, ni crear microservicios o un backend aparte.
-- No exponer `SUPABASE_SERVICE_ROLE_KEY` ni claves de Mercado Pago/ARCA en el cliente; no llamar a ARCA desde el navegador.
+- No exponer `SUPABASE_SERVICE_ROLE_KEY` ni claves de Mercado Pago/ARCA en el cliente; no llamar a ARCA desde el navegador. La service role solo se nombra en `lib/supabase/admin.ts` y nunca la importa un Client Component.
 - No tomar precios, totales, descuentos, disponibilidad ni roles enviados por el navegador como fuente de verdad.
 - No obligar al comprador a registrarse ni implementar autenticacion propia o guardar passwords a mano.
 - No implementar en el MVP stock cuantitativo ni Mercado Pago.

@@ -167,30 +167,51 @@ test.describe("CA-07 producto no encontrado", () => {
   }
 });
 
-test.describe("CA-08 'Agregar al carrito' en el detalle", () => {
-  test("no agrega nada, no cambia nada y comunica 'Próximamente' (también con teclado)", async ({ page }) => {
+test.describe("CA-01 'Agregar al carrito' en el detalle", () => {
+  test("agrega la variante elegida con la cantidad, muestra el aviso y suma al contador", async ({ page }) => {
     await page.goto(`/producto/${PRODUCTOS.rivadavia.slug}`);
     const url = page.url();
+    const boton = page.getByRole("main").getByRole("button", { name: "Agregar al carrito", exact: true });
+
+    await variante(page, "Cuadriculado").click();
     const hrefWhatsApp = await enlaceWhatsApp(page).getAttribute("href");
-    const cantidad = page.getByTestId("cantidad");
-    const boton = page.getByRole("main").getByRole("button", { name: "Agregar al carrito (próximamente)" });
-
-    await expect(boton).toHaveAccessibleName(/próximamente/i);
     await page.getByRole("button", { name: "Aumentar cantidad" }).click();
-    await expect(cantidad).toHaveText("2");
+    await expect(page.getByTestId("cantidad")).toHaveText("2");
+    await boton.click();
 
-    // El botón es aria-disabled (inactivo para la tecnología asistiva) pero recibe el clic: Playwright lo trata
-    // como deshabilitado, por eso se fuerza.
-    await boton.click({ force: true });
-    await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Próximamente" })).toBeVisible();
+    await expect(page.getByTestId("aviso-carrito")).toContainText(
+      `${PRODUCTOS.rivadavia.nombre} (Tipo: Cuadriculado) agregado al carrito`,
+    );
+    await expect(page.getByTestId("contador-carrito")).toHaveText("2");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Carrito, 2 unidades" })).toBeVisible();
+
+    // Agregar de nuevo la misma variante suma a la misma línea; la selección y el enlace de WhatsApp no cambian.
+    await boton.click();
+    await expect(page.getByTestId("contador-carrito")).toHaveText("4");
     expect(page.url()).toBe(url);
-    await expect(cantidad).toHaveText("2");
-    await expect(variante(page, "Rayado")).toHaveAttribute("aria-pressed", "true");
+    await expect(variante(page, "Cuadriculado")).toHaveAttribute("aria-pressed", "true");
     expect(await enlaceWhatsApp(page).getAttribute("href")).toBe(hrefWhatsApp);
+  });
 
+  test("una variante sin disponibilidad deja el botón deshabilitado y no agrega nada", async ({ page }) => {
+    await page.goto(`/producto/${PRODUCTOS.rivadavia.slug}`);
+    const boton = page.getByRole("main").getByRole("button", { name: "Agregar al carrito", exact: true });
+    await variante(page, "Liso").click();
+    await expect(page.getByTestId("disponibilidad")).toHaveText("Sin disponibilidad");
+    await expect(boton).toBeDisabled();
+    await expect(page.getByTestId("contador-carrito")).toHaveCount(0);
+
+    await page.goto(`/producto/${PRODUCTOS.triunfante.slug}`);
+    await expect(page.getByRole("main").getByRole("button", { name: "Agregar al carrito", exact: true })).toBeDisabled();
+  });
+
+  test("se puede agregar solo con el teclado", async ({ page }) => {
+    await page.goto(`/producto/${PRODUCTOS.rivadavia.slug}`);
+    const boton = page.getByRole("main").getByRole("button", { name: "Agregar al carrito", exact: true });
     await boton.focus();
     await expect(boton).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Próximamente" })).toBeVisible();
+    await expect(page.getByTestId("contador-carrito")).toHaveText("1");
+    await expect(page.getByRole("status").filter({ hasText: "agregado al carrito" })).toBeVisible();
   });
 });
