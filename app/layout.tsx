@@ -15,7 +15,7 @@ const openSans = Open_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Librería Blanco",
+  title: { default: "Librería Blanco", template: "%s | Librería Blanco" },
   description: "Librería Blanco: librería, papelería y artículos escolares.",
 };
 

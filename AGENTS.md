@@ -51,7 +51,7 @@ clientes, usuarios/roles y configuracion). En el MVP el pago es por **transferen
 links), con retiro coordinado por WhatsApp; Mercado Pago Checkout Pro y facturacion ARCA son evolutivos. Los datos viven
 en Supabase (Postgres, Auth, Storage).
 
-**Estado:** proyecto que se rehace desde cero en la rama `rehacer`. Existe la base técnica de la aplicación (Next.js App Router, TypeScript, Tailwind v4, Supabase, pnpm); ver `package.json` y `docs/desarrollo.md`. Todavía no hay tienda ni admin.
+**Estado:** proyecto que se rehace desde cero en la rama `rehacer`. Existe la base técnica de la aplicación (Next.js App Router, TypeScript, Tailwind v4, Supabase, pnpm); ver `package.json` y `docs/desarrollo.md`. La tienda pública (inicio, tienda, producto, contacto y preguntas frecuentes) existe sin carrito ni checkout; todavía no hay admin.
 La fuente de verdad funcional y de arquitectura es `docs/referencia/LIBRERIA_BLANCO_MASTER_SPEC_v0.4.md`; sus
 "Principios no negociables" (seccion 2) y "Qué NO hacer" (seccion 68) se respetan salvo decision explicita del IA Maker.
 
@@ -79,7 +79,7 @@ Decidido por el equipo (versiones exactas en `package.json` y `pnpm-lock.yaml`):
 - Deploy: Vercel (entornos local, preview por rama/PR y production)
 - Integraciones MVP: WhatsApp por enlaces directos (sin API)
 - Evolutivos (fuera del MVP): Mercado Pago Checkout Pro + webhooks, ARCA (facturacion electronica)
-- Logging, metricas, serializacion: No verificado (a definir en la primera feature)
+- Logging: `console.error` mediante `utils/errores.ts`, sin secretos ni datos personales. Metricas y serializacion: No verificado.
 
 ---
 
@@ -99,13 +99,13 @@ Decidido por el equipo (versiones exactas en `package.json` y `pnpm-lock.yaml`):
 Estructura de la aplicacion propuesta por la spec (seccion 4, orientativa; No verificado hasta crearla):
 
 ```text
-  /app/(store)                 -> portal publico (home, productos, producto, categorias, carrito, checkout, compra-exitosa, pedido)
+  /app/(store)                 -> portal publico (home, tienda, producto/[slug], contacto, faq; carrito, checkout y compra-exitosa llegan en features siguientes; el filtro por categoria es el parametro `?categoria=<slug>` de `/tienda`, no hay `/categoria/[slug]`)
   /app/admin                   -> backoffice autenticado (login, dashboard, productos, categorias, pedidos, clientes, usuarios, configuracion, ...)
   /app/api                     -> route handlers (checkout, orders, ...)
   /components/store|admin|shared -> componentes por modulo
   /lib/supabase, /lib/auth, /lib/validations -> clientes de Supabase, autorizacion y esquemas
   /services, /types, /utils    -> logica de negocio, tipos compartidos y utilidades
-  /supabase/migrations         -> migraciones SQL versionadas (ubicacion No verificada)
+  /supabase/migrations         -> migraciones SQL versionadas con Supabase CLI (unica copia del SQL)
 ```
 
 ---
@@ -115,12 +115,13 @@ Estructura de la aplicacion propuesta por la spec (seccion 4, orientativa; No ve
 Tomadas de la spec (seccion 65); se confirman con la primera feature:
 
 - TypeScript estricto, sin `any`. Componentes en PascalCase; funciones y variables en camelCase; rutas y slugs en kebab-case
-  en espanol (`/productos/cuaderno-rivadavia-a4`). Tablas y columnas en snake_case en ingles (`customers`, `is_published`).
+  en espanol (`/producto/cuaderno-rivadavia-a4`). Tablas y columnas en snake_case en ingles (`customers`, `is_published`).
 - Una sola app desplegable; tienda y admin separados por grupos de rutas, no por aplicaciones.
 - Server Components por defecto; Client Components solo donde hay interaccion.
 - Configuracion por variables de entorno (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
   `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_WHATSAPP_NUMBER`). `SUPABASE_SERVICE_ROLE_KEY` solo en servidor.
   Datos del comercio (CBU/alias, WhatsApp, textos) en configuracion administrable, no hardcodeados.
+  El numero de WhatsApp de la tienda sale de la tabla `settings`; `NEXT_PUBLIC_WHATSAPP_NUMBER` no se usa todavia.
 - Validacion: esquemas compartidos; la del navegador es UX, la del servidor es seguridad. Se validan ambas.
 - Fuente de verdad en servidor: precio, total, descuento, disponibilidad y rol se recalculan en servidor; nunca se aceptan del navegador.
 - Errores: el usuario nunca ve errores tecnicos crudos (mensaje amigable en espanol); el detalle tecnico va al log del servidor.
@@ -169,7 +170,8 @@ servidor. El MVP no maneja stock cuantitativo: antes de crear el pedido se valid
   precios publicos; productos, precios, pedidos, clientes, configuracion y usuarios solo se modifican desde servidor/admin.
 - Entidades iniciales: ver spec seccion 49 (customers, products, categories, orders, order_items, etc.). Tablas en snake_case plural.
 - Cliente != usuario: los compradores son `customers` sin login; Auth es para administradores.
-- Migraciones SQL versionadas en el repo (herramienta y carpeta No verificadas; probablemente Supabase CLI).
+- Migraciones SQL versionadas en `supabase/migrations/` (Supabase CLI). Datos de ejemplo solo en local con
+  `supabase/seed.sql` (`pnpm supabase:reset`); nunca en otros ambientes.
 - Restricciones: no borrar historial de pedidos al editar productos (los items guardan snapshot de precio/nombre); no
   probar contra la base productiva; no cambiar el esquema fuera de una migracion.
 
@@ -179,6 +181,8 @@ servidor. El MVP no maneja stock cuantitativo: antes de crear el pedido se valid
 
 - Unitarios: Vitest (`tests/unit`) -> `pnpm test`.
 - E2E: Playwright con Chromium (`tests/e2e`) -> `pnpm test:e2e`.
+- Base de datos: `pnpm exec supabase test db` (pgTAP). Los e2e necesitan Supabase local con el seed y abortan si
+  `NEXT_PUBLIC_SUPABASE_URL` no apunta a `127.0.0.1` o `localhost`.
 
 Validacion minima:
 
@@ -200,8 +204,9 @@ No configurado (skill `tsoft-quality-gate-ts-js`). Conviene configurarlo cuando 
 
 ## Paquete de build por ambiente
 
-- Mantener en `/build` la unica copia de artefactos ambientales (migraciones SQL a aplicar en Supabase, politicas RLS,
-  buckets de Storage, variables de entorno a cargar en Vercel, pasos manuales).
+- Mantener en `/build` los artefactos ambientales que no son migraciones (pasos manuales, variables de entorno a cargar en
+  Vercel, buckets y configuracion). Las migraciones SQL viven solo en `supabase/migrations/` (unica copia);
+  `/build/manifest.md` las referencia por nombre y orden, con su checklist.
 - Actualizar `/build/manifest.md` con fecha, orden, proposito y checklist.
 - Los agentes documentan pero nunca ejecutan artefactos de `/build`.
 

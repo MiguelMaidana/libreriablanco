@@ -1,17 +1,79 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Carga `.env.local` si existe (los valores nunca se imprimen). Si no existe, sigue.
+// Con E2E_SIN_CONFIG=1 las variables de Supabase deben estar ausentes: no se carga nada.
+const sinConfiguracion = process.env.E2E_SIN_CONFIG === "1";
+if (!sinConfiguracion) {
+  try {
+    process.loadEnvFile(".env.local");
+  } catch {
+    // No hay .env.local: se usan las variables del entorno del shell.
+  }
+}
+
+/**
+ * Guarda "solo base local": se ejecuta al evaluar la configuración, es decir, antes de levantar el
+ * `webServer` y antes de cualquier spec. Compara el hostname parseado de NEXT_PUBLIC_SUPABASE_URL por
+ * igualdad exacta (nunca por subcadena) y aborta si falta, no es una URL o no es local.
+ * El mensaje es genérico: no imprime la URL ni ningún valor.
+ */
+function exigirBaseLocal(): void {
+  let hostname = "";
+  try {
+    hostname = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").hostname;
+  } catch {
+    hostname = "";
+  }
+  if (hostname !== "127.0.0.1" && hostname !== "localhost") {
+    throw new Error(
+      "Los e2e solo corren contra Supabase local: NEXT_PUBLIC_SUPABASE_URL debe apuntar a 127.0.0.1 o localhost (ver docs/desarrollo.md).",
+    );
+  }
+}
+
+if (!sinConfiguracion) exigirBaseLocal();
+
+const puerto = Number(process.env.E2E_PORT ?? 3000);
+const baseURL = `http://localhost:${puerto}`;
+
 export default defineConfig({
   testDir: "tests/e2e",
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   fullyParallel: true,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL,
+    actionTimeout: 15_000,
+    navigationTimeout: 45_000,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: sinConfiguracion
+    ? [
+        {
+          name: "sin-configuracion",
+          use: { ...devices["Desktop Chrome"] },
+          testMatch: "**/sin-configuracion.spec.ts",
+        },
+      ]
+    : [
+        {
+          name: "chromium",
+          use: { ...devices["Desktop Chrome"] },
+          testIgnore: ["**/cambios-en-base.spec.ts", "**/sin-configuracion.spec.ts"],
+        },
+        {
+          // Modifica datos de la base local y los restaura: corre al final y en serie.
+          name: "mutaciones",
+          use: { ...devices["Desktop Chrome"] },
+          testMatch: "**/cambios-en-base.spec.ts",
+          fullyParallel: false,
+          dependencies: ["chromium"],
+        },
+      ],
   webServer: {
-    command: "npx next dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: true,
+    command: sinConfiguracion ? `npx next start -p ${puerto}` : `npx next dev -p ${puerto}`,
+    url: baseURL,
+    reuseExistingServer: process.env.E2E_FRESH_SERVER !== "1",
     timeout: 120_000,
   },
 });

@@ -25,6 +25,8 @@
   --hero-gradient: linear-gradient(135deg, hsl(0 72% 51%) 0%, hsl(0 80% 40%) 100%);
   --card-shadow: 0 2px 12px -2px hsl(0 0% 0% / .08);
   --card-shadow-hover: 0 8px 24px -4px hsl(0 0% 0% / .12);
+  --whatsapp: 142.4 70.2% 48.6%;
+  --badge-new: 142 76% 30%;
 }
 
 /* Expone los tokens como utilidades de Tailwind (bg-primary, text-foreground, shadow-card, rounded-lg, font-heading...). */
@@ -44,6 +46,8 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+  --color-whatsapp: hsl(var(--whatsapp));
+  --color-badge-new: hsl(var(--badge-new));
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

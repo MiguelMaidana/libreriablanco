@@ -1,0 +1,21 @@
+import { IconoWhatsApp } from "@/components/shared/Iconos";
+import { armarUrlWhatsApp, mensajeConsultaGeneral } from "@/utils/whatsapp";
+
+/** Botón flotante de WhatsApp (abajo a la derecha) con el mensaje de consulta general. Sin número válido, no se renderiza. */
+export function WhatsAppFlotante({ numeroWhatsApp }: { numeroWhatsApp: string | null }) {
+  const url = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaGeneral());
+  if (!url) return null;
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Consultanos por WhatsApp"
+      data-testid="whatsapp-flotante"
+      className="fixed bottom-4 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-whatsapp text-foreground shadow-card-hover hover:opacity-90"
+    >
+      <IconoWhatsApp className="h-8 w-8" />
+    </a>
+  );
+}

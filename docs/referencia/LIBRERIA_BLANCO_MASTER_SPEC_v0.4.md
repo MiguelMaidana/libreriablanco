@@ -51,7 +51,7 @@ Ejemplo conceptual:
 
 ```text
 https://libreria.com/
-https://libreria.com/productos
+https://libreria.com/tienda
 https://libreria.com/carrito
 https://libreria.com/checkout
 
@@ -1780,7 +1780,7 @@ Se deberá contemplar:
 Ejemplo:
 
 ```text
-/productos/cuaderno-rivadavia-a4
+/producto/cuaderno-rivadavia-a4
 ```
 
 preferible a:
@@ -1962,19 +1962,24 @@ ORDERS
 Home comercial.
 
 ```text
-/productos
+/tienda
 ```
-Catálogo.
+Catálogo con búsqueda (`?q=`), filtro por categoría (`?categoria=<slug>`), orden (`?orden=`) y paginación (`?pagina=`). Reemplaza a `/productos` y a `/categoria/[slug]`.
 
 ```text
-/productos/[slug]
+/producto/[slug]
 ```
 Detalle.
 
 ```text
-/categoria/[slug]
+/contacto
 ```
-Categoría.
+Contacto.
+
+```text
+/faq
+```
+Preguntas frecuentes.
 
 ```text
 /carrito
@@ -1992,6 +1997,8 @@ Checkout invitado.
 Confirmación + datos de transferencia + acceso a WhatsApp.
 
 No existirá seguimiento público de pedidos en el MVP.
+
+Nota (2026-12-02, feature tienda-publica): rutas definidas por el IA Maker a partir del sitio de referencia.
 
 ---
 

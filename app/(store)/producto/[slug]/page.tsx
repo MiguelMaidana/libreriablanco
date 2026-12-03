@@ -1,0 +1,89 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { DatosNoDisponibles } from "@/components/shared/DatosNoDisponibles";
+import { ImagenProducto } from "@/components/store/ImagenProducto";
+import { PanelCompra } from "@/components/store/PanelCompra";
+import { obtenerProductoPorSlug, obtenerVariantes } from "@/services/catalogo";
+import { obtenerConfiguracion } from "@/services/configuracion";
+import type { Variante } from "@/types/catalogo";
+import { formatearPrecio } from "@/utils/formato";
+import { esNumeroWhatsApp } from "@/utils/whatsapp";
+
+// Sin `loading.tsx` ni `Suspense` en esta ruta: un fallback inicia el streaming y el 404 pasaría a 200.
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const resultado = await obtenerProductoPorSlug(slug);
+  if (resultado.ok) {
+    if (!resultado.data) notFound();
+    return {
+      title: resultado.data.name,
+      description: resultado.data.description ?? `${resultado.data.name} en Librería Blanco.`,
+    };
+  }
+  return { title: "Producto" };
+}
+
+export default async function ProductoPage({ params }: Props) {
+  const { slug } = await params;
+  const [config, resultado] = await Promise.all([obtenerConfiguracion(), obtenerProductoPorSlug(slug)]);
+  if (!resultado.ok || !config.ok) return <DatosNoDisponibles href={`/producto/${encodeURIComponent(slug)}`} />;
+  const producto = resultado.data;
+  if (!producto) notFound();
+
+  let variantes: Variante[] = [];
+  if (producto.has_variants) {
+    const respuesta = await obtenerVariantes(producto.id);
+    if (!respuesta.ok) return <DatosNoDisponibles href={`/producto/${encodeURIComponent(slug)}`} />;
+    variantes = respuesta.data;
+  }
+
+  const numeroWhatsApp = esNumeroWhatsApp(config.data.whatsapp_number) ? config.data.whatsapp_number : null;
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8">
+      <Link href="/tienda" className="font-semibold text-primary hover:underline">
+        ← Volver a la tienda
+      </Link>
+
+      <div className="mt-6 grid gap-8 md:grid-cols-2">
+        <ImagenProducto
+          imagePath={producto.image_path}
+          nombre={producto.name}
+          icono={producto.category_icon}
+          sizes="(min-width: 768px) 50vw, 100vw"
+          priority
+        />
+
+        <div className="flex flex-col gap-4">
+          {producto.brand ? (
+            <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{producto.brand}</p>
+          ) : null}
+          <h1 className="font-heading text-3xl font-bold">{producto.name}</h1>
+          <p className="flex flex-wrap items-baseline gap-x-3">
+            <span data-testid="precio" className="text-3xl font-bold text-primary">
+              {formatearPrecio(producto.effective_price)}
+            </span>
+            {producto.is_offer ? (
+              <s data-testid="precio-anterior" className="text-lg text-muted-foreground">
+                {formatearPrecio(producto.price)}
+              </s>
+            ) : null}
+          </p>
+          {producto.description ? <p className="text-muted-foreground">{producto.description}</p> : null}
+
+          <PanelCompra
+            nombre={producto.name}
+            variantes={variantes}
+            disponible={producto.is_available}
+            sku={producto.sku}
+            numeroWhatsApp={numeroWhatsApp}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
