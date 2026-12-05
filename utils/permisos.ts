@@ -9,6 +9,7 @@ export const MODULOS: readonly ModuloPermiso[] = [
   "CUSTOMERS",
   "SETTINGS",
   "USERS_ROLES",
+  "INVOICES",
 ];
 
 /** Acciones de la matriz, en el orden en que se muestran. */
@@ -18,12 +19,12 @@ export function codigoPermiso(modulo: ModuloPermiso, accion: AccionPermiso): Cod
   return `${modulo}:${accion}`;
 }
 
-/** Las 28 celdas de la matriz. */
+/** Las celdas válidas de la matriz: 28 generales y dos de Facturación. */
 export const TODOS_LOS_PERMISOS: readonly CodigoPermiso[] = MODULOS.flatMap((modulo) =>
-  ACCIONES.map((accion) => codigoPermiso(modulo, accion)),
+  (modulo === "INVOICES" ? (["VIEW", "CREATE"] as const) : ACCIONES).map((accion) => codigoPermiso(modulo, accion)),
 );
 
-/** Los permisos del Superadministrador: las 28 celdas. */
+/** Todos los permisos conocidos, incluidos Ver y Emitir de Facturación. */
 export const PERMISOS_SUPERADMIN: ReadonlySet<CodigoPermiso> = new Set(TODOS_LOS_PERMISOS);
 
 export function esCodigoPermiso(valor: unknown): valor is CodigoPermiso {
@@ -46,7 +47,7 @@ export function normalizarPermisos(permisos: Iterable<unknown>): Set<CodigoPermi
 }
 
 /**
- * ¿Todo lo de `a` está en `b`? Se evalúa sobre la matriz completa (los 7 módulos, incluido "Usuarios y roles").
+ * ¿Todo lo de `a` está en `b`? Se evalúa sobre la matriz completa.
  * Un conjunto vacío es subconjunto de cualquiera y uno igual también lo es.
  */
 export function esSubconjunto(a: Iterable<string>, b: ReadonlySet<string> | Iterable<string>): boolean {

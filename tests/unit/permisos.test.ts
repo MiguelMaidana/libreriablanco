@@ -12,16 +12,20 @@ import {
 } from "@/utils/permisos";
 
 describe("catálogo de permisos", () => {
-  it("tiene 7 módulos x 4 acciones = 28 celdas, en el orden de la matriz", () => {
-    expect(MODULOS).toEqual(["PRODUCTS", "PRICES", "CATEGORIES", "ORDERS", "CUSTOMERS", "SETTINGS", "USERS_ROLES"]);
+  it("tiene 7 módulos con cuatro acciones y Facturación con Ver y Emitir", () => {
+    expect(MODULOS).toEqual(["PRODUCTS", "PRICES", "CATEGORIES", "ORDERS", "CUSTOMERS", "SETTINGS", "USERS_ROLES", "INVOICES"]);
     expect(ACCIONES).toEqual(["VIEW", "CREATE", "EDIT", "DELETE"]);
-    expect(TODOS_LOS_PERMISOS).toHaveLength(28);
-    expect(new Set(TODOS_LOS_PERMISOS).size).toBe(28);
-    expect(PERMISOS_SUPERADMIN.size).toBe(28);
+    expect(TODOS_LOS_PERMISOS).toHaveLength(30);
+    expect(new Set(TODOS_LOS_PERMISOS).size).toBe(30);
+    expect(PERMISOS_SUPERADMIN.size).toBe(30);
+    expect(TODOS_LOS_PERMISOS.filter((permiso) => permiso.startsWith("INVOICES:"))).toEqual(["INVOICES:VIEW", "INVOICES:CREATE"]);
   });
 
-  it("no hay módulos de Stock ni de Facturación (la matriz es la de la spec ajustada)", () => {
-    expect(MODULOS.some((modulo) => /STOCK|BILLING|INVOICE/.test(modulo))).toBe(false);
+  it("Facturación no ofrece acciones fuera de Ver y Emitir", () => {
+    expect(esCodigoPermiso("INVOICES:VIEW")).toBe(true);
+    expect(esCodigoPermiso("INVOICES:CREATE")).toBe(true);
+    expect(esCodigoPermiso("INVOICES:EDIT")).toBe(false);
+    expect(esCodigoPermiso("INVOICES:DELETE")).toBe(false);
     expect(MODULOS).toContain("PRICES");
     expect(MODULOS).toContain("CATEGORIES");
   });
@@ -74,7 +78,7 @@ describe("esSubconjunto (sobre la matriz completa)", () => {
     expect(esSubconjunto(["USERS_ROLES:VIEW"], rolA)).toBe(true);
   });
 
-  it("los 28 permisos solo son subconjunto de un conjunto con los 28", () => {
+  it("los 30 permisos solo son subconjunto de un conjunto con los 30", () => {
     expect(esSubconjunto(TODOS_LOS_PERMISOS, PERMISOS_SUPERADMIN)).toBe(true);
     expect(esSubconjunto(TODOS_LOS_PERMISOS, TODOS_LOS_PERMISOS.slice(1))).toBe(false);
   });
