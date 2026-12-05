@@ -95,6 +95,28 @@ test.describe("CA-15 tablas de la compra con la clave anon", () => {
   });
 });
 
+test.describe("CA-20 tablas administrativas sin acceso público", () => {
+  const tablasAdmin = ["roles", "permissions", "role_permissions", "admin_profiles", "audit_logs"];
+
+  for (const tabla of tablasAdmin) {
+    test(`${tabla}: anon no puede leer ni modificar`, async () => {
+      const lectura = await rest("anon", "GET", `${tabla}?select=*`);
+      expect(lectura.status).toBeGreaterThanOrEqual(400);
+      const escritura = await rest("anon", "POST", tabla, {});
+      expect(escritura.status).toBeGreaterThanOrEqual(400);
+      const cambio = await rest("anon", "PATCH", `${tabla}?id=not.is.null`, {});
+      expect(cambio.status).toBeGreaterThanOrEqual(400);
+      const borrado = await rest("anon", "DELETE", `${tabla}?id=not.is.null`);
+      expect(borrado.status).toBeGreaterThanOrEqual(400);
+    });
+  }
+
+  test("rpc/admin_create_role está denegada para anon", async () => {
+    const respuesta = await rest("anon", "POST", "rpc/admin_create_role", { p_actor: null, p_name: "x", p_permissions: [] });
+    expect(respuesta.status).toBeGreaterThanOrEqual(400);
+  });
+});
+
 test.describe("CA-11 escrituras con la clave anon", () => {
   const tablas: Array<{ nombre: string; cuerpo: Record<string, unknown>; filtro: string; cambio: Record<string, unknown> }> = [
     { nombre: "categories", cuerpo: { slug: "intruso", name: "Intruso" }, filtro: "slug=eq.cuadernos", cambio: { name: "Hackeada" } },

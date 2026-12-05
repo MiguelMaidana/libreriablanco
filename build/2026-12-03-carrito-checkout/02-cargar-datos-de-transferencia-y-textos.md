@@ -49,7 +49,7 @@ Mientras los datos de transferencia estén vacíos, `/compra-exitosa` muestra "T
 ## Validación
 
 - `select transfer_alias, transfer_holder, transfer_bank from public.settings where id = 1;` devuelve los datos cargados.
-- Hacer una compra de prueba en DEV o QA (ver paso 03) y abrir `/compra-exitosa`: se ven las filas cargadas y el botón de WhatsApp abre `wa.me/<número>` con el mensaje esperado.
+- Después de completar el paso 03 de esta feature (cargar `SUPABASE_SERVICE_ROLE_KEY` en el ambiente), hacer una compra de prueba en DEV o QA y abrir `/compra-exitosa`: se ven las filas cargadas y el botón de WhatsApp abre `wa.me/<número>` con el mensaje esperado.
 
 ## Rollback
 

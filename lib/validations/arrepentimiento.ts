@@ -6,7 +6,7 @@ import {
   LARGOS_MAXIMOS,
   validarEmail,
   validarTexto,
-  validarTextoOpcional,
+  validarTextoOpcionalMultilinea,
 } from "./campos";
 
 export type ResultadoValidacionArrepentimiento =
@@ -28,7 +28,7 @@ export function validarArrepentimiento(entrada: unknown): ResultadoValidacionArr
   if (!numeroPedido.ok) errores.numeroPedido = numeroPedido.mensaje;
   const email = validarEmail(entrada.email);
   if (!email.ok) errores.email = email.mensaje;
-  const motivo = validarTextoOpcional(entrada.motivo, LARGOS_MAXIMOS.motivo);
+  const motivo = validarTextoOpcionalMultilinea(entrada.motivo, LARGOS_MAXIMOS.motivo);
   if (!motivo.ok) errores.motivo = motivo.mensaje;
 
   if (!numeroPedido.ok || !email.ok || !motivo.ok) return { ok: false, esBot: false, errores };

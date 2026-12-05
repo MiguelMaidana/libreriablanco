@@ -27,6 +27,23 @@ describe("validarArrepentimiento", () => {
     }
   });
 
+  it("el motivo en dos renglones conserva el salto de línea y CRLF se normaliza", () => {
+    const resultado = validarArrepentimiento(entrada({ motivo: "Primera línea\r\nSegunda línea" }));
+    expect(resultado.ok && resultado.datos.motivo).toBe("Primera línea\nSegunda línea");
+    const simple = validarArrepentimiento(entrada({ motivo: "Primera\nSegunda" }));
+    expect(simple.ok && simple.datos.motivo).toBe("Primera\nSegunda");
+  });
+
+  it("los 1000 caracteres del motivo cuentan los saltos de línea", () => {
+    expect(validarArrepentimiento(entrada({ motivo: `${"m".repeat(499)}\n${"m".repeat(500)}` })).ok).toBe(true);
+    expect(errores({ motivo: `${"m".repeat(500)}\n${"m".repeat(500)}` }).motivo).toMatch(/máximo 1000/);
+  });
+
+  it("los demás campos no se vuelven multilínea: el número de pedido pierde los saltos de línea", () => {
+    const resultado = validarArrepentimiento(entrada({ numeroPedido: "LB\n1001" }));
+    expect(resultado.ok && resultado.datos.numeroPedido).toBe("LB1001");
+  });
+
   it("exige número de pedido y email", () => {
     expect(Object.keys(errores({ numeroPedido: "", email: "" })).sort()).toEqual(["email", "numeroPedido"]);
   });

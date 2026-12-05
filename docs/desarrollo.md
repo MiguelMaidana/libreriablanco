@@ -27,9 +27,9 @@ Cómo levantar el proyecto en tu máquina. El contexto general del proyecto est�
    ```
 
 3. Copiá `.env.ejemplo` a `.env.local` y completá los valores con los de `pnpm exec supabase status` (API URL, clave anon,
-   clave service role). `SUPABASE_SERVICE_ROLE_KEY` es solo para servidor: la usa la app (únicamente
-   `lib/supabase/admin.ts`) para crear pedidos y guardar solicitudes de arrepentimiento, así que **debe estar en `.env.local`
-   para poder comprar** (sin ella el checkout muestra un mensaje amigable y el detalle queda en el log del servidor).
+   clave service role). `SUPABASE_SERVICE_ROLE_KEY` es solo para servidor: la usa `lib/supabase/admin.ts` para crear pedidos,
+   guardar solicitudes de arrepentimiento y gestionar usuarios y roles administrativos; **debe estar en `.env.local` para comprar
+   y operar el panel** (sin ella las funciones afectadas muestran un mensaje amigable y el detalle queda en el log del servidor).
    `.env.local` está ignorado por git: no lo subas.
    `NEXT_PUBLIC_WHATSAPP_NUMBER` no la usa la tienda: el número de WhatsApp sale de la tabla `settings`.
 
@@ -80,13 +80,25 @@ una Server Action revalida los precios y la disponibilidad contra el catálogo y
 retiro y WhatsApp) y `/arrepentimiento` guarda la solicitud y devuelve un código de constancia. Sin número de WhatsApp en
 `settings` la compra queda deshabilitada con un mensaje amigable.
 
+### Panel de administración
+
+El acceso administrativo vive en `/admin`. El primer superadministrador se crea manualmente en Supabase local: abrí Studio,
+agregá un usuario desde Authentication con una contraseña elegida en ese momento y ejecutá el bloque SQL del paso
+[`03-crear-primer-superadministrador.md`](../build/2026-12-04-admin-acceso/03-crear-primer-superadministrador.md) con su nombre y email.
+La contraseña no se copia a código ni a documentación. `pnpm supabase:reset` recrea Auth y elimina ese usuario local; repetí el
+procedimiento después de cada reset. Para actualizar la configuración local de Auth, reiniciá Supabase con `pnpm supabase:stop`
+y `pnpm exec supabase start`.
+
+El panel incluye login, cambio obligatorio de contraseña, usuarios y roles. La autorización se comprueba en el servidor en cada
+página y acción. `services/admin-datos.ts` usa la service role exclusivamente desde el servidor.
+
 ## Variables de los e2e
 
 | Variable | Qué hace |
 |---|---|
 | `E2E_PORT` | Puerto del servidor de los e2e (por defecto 3000). |
 | `E2E_FRESH_SERVER=1` | No reutiliza un servidor ya levantado: arranca uno nuevo. |
-| `E2E_SIN_CONFIG=1` | Modo CA-13: solo corre `sin-configuracion.spec.ts` contra `next start`; exige que `.env.local` y las variables de Supabase estén ausentes. |
+| `E2E_SIN_CONFIG=1` | Modo sin configuración: solo corre `sin-configuracion.spec.ts` contra `next start`; exige que `.env.local` y las variables de Supabase estén ausentes. |
 
 **Guarda "solo base local":** `playwright.config.ts` carga `.env.local` (si existe) y, antes de levantar el servidor y de
 correr cualquier spec, aborta si `NEXT_PUBLIC_SUPABASE_URL` no apunta exactamente a `127.0.0.1` o `localhost` (o falta o no es
@@ -121,10 +133,14 @@ app/                  -> App Router: layout.tsx y globals.css (aquí viven los t
 app/(store)/          -> portal público: layout común, inicio, tienda, producto/[slug], contacto, faq, carrito, checkout, compra-exitosa y arrepentimiento
 app/not-found.tsx     -> 404 global con la estructura de la tienda
 components/           -> shared (íconos, botones, campos de formulario, selector de cantidad) y store (encabezado, footer, tarjetas, filtros, panel de compra, carrito, checkout...)
-services/             -> acceso a datos (solo servidor): catalogo, configuracion, configuracion-compra, pedidos, arrepentimiento y compra-datos
+services/             -> acceso a datos (solo servidor): catálogo, configuración, compra, pedidos, arrepentimiento y admin-datos
 types/                -> tipos del catálogo y de la compra (pedidos.ts)
 utils/                -> utilidades puras (búsqueda, parámetros, paginación, WhatsApp, formato, carrito, pedido, plantillas...)
 lib/supabase/         -> env.ts (validación de variables), client.ts (navegador), server.ts (servidor) y admin.ts (service role, solo servidor)
+lib/auth/             -> sesión administrativa verificada y decisiones puras de rutas
+app/admin/            -> login, cambio de contraseña, inicio, usuarios y roles
+components/admin/     -> panel, navegación, formularios y acciones administrativas
+proxy.ts              -> refresco de sesión y redirección optimista para /admin
 lib/carrito/          -> almacén del carrito en el navegador y su hook
 lib/validations/      -> esquemas de validación compartidos entre navegador y servidor
 lib/content/          -> contenido fijo de marca, preguntas frecuentes y textos de la compra

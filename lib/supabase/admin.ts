@@ -4,8 +4,8 @@ import { getSupabaseUrl, requireEnv } from "./env";
 
 /**
  * Cliente de Supabase con la service role (se salta la RLS). ÚNICO archivo del proyecto que nombra
- * `SUPABASE_SERVICE_ROLE_KEY`; solo corre en el servidor y solo lo importa `services/compra-datos.ts`
- * (crear pedidos y guardar solicitudes de arrepentimiento). Nunca se devuelve al navegador.
+ * `SUPABASE_SERVICE_ROLE_KEY`; solo corre en el servidor y lo importan `services/compra-datos.ts`
+ * (pedidos y solicitudes de arrepentimiento) y `services/admin-datos.ts` (gestión de usuarios y roles). Nunca se devuelve al navegador.
  */
 export function crearClienteAdmin() {
   const url = getSupabaseUrl();

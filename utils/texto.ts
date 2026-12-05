@@ -6,6 +6,17 @@ export function eliminarCaracteresDeControl(valor: string): string {
   return valor.replace(/[\u0000-\u001F\u007F]/g, "");
 }
 
+/**
+ * Texto de varios renglones (por ejemplo, un textarea): normaliza `\r\n` y `\r` a `\n`, quita el resto de los
+ * caracteres de control (incluida la tabulación) y recorta los extremos. Conserva los saltos de línea del medio.
+ */
+export function limpiarTextoMultilinea(valor: string): string {
+  return valor
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, "")
+    .trim();
+}
+
 /** Texto sin caracteres de control, sin espacios en los extremos y recortado a `maximo` caracteres. */
 export function limpiarTexto(valor: string, maximo: number): string {
   return eliminarCaracteresDeControl(valor).trim().slice(0, maximo);

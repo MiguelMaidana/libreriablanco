@@ -1,6 +1,6 @@
 import { MENSAJES_VALIDACION } from "@/lib/content/compra";
 import type { TipoDocumento } from "@/types/pedidos";
-import { eliminarCaracteresDeControl, esUuid, normalizarEmail } from "@/utils/texto";
+import { eliminarCaracteresDeControl, esUuid, limpiarTextoMultilinea, normalizarEmail } from "@/utils/texto";
 
 /**
  * Primitivas de validación compartidas por el navegador (UX) y el servidor (seguridad).
@@ -44,6 +44,19 @@ export function validarTextoOpcional(valor: unknown, maximo: number): Validacion
   if (valor === undefined || valor === null) return { ok: true, valor: null };
   if (typeof valor !== "string") return { ok: false, mensaje: MENSAJES_VALIDACION.formularioInvalido };
   const limpio = eliminarCaracteresDeControl(valor).trim();
+  if (limpio.length === 0) return { ok: true, valor: null };
+  if (limpio.length > maximo) return { ok: false, mensaje: MENSAJES_VALIDACION.demasiadoLargo(maximo) };
+  return { ok: true, valor: limpio };
+}
+
+/**
+ * Texto opcional de varios renglones: conserva los saltos de línea (los cuenta para el máximo, que coincide con el
+ * CHECK de la columna). Vacío o ausente da `null`.
+ */
+export function validarTextoOpcionalMultilinea(valor: unknown, maximo: number): Validacion<string | null> {
+  if (valor === undefined || valor === null) return { ok: true, valor: null };
+  if (typeof valor !== "string") return { ok: false, mensaje: MENSAJES_VALIDACION.formularioInvalido };
+  const limpio = limpiarTextoMultilinea(valor);
   if (limpio.length === 0) return { ok: true, valor: null };
   if (limpio.length > maximo) return { ok: false, mensaje: MENSAJES_VALIDACION.demasiadoLargo(maximo) };
   return { ok: true, valor: limpio };

@@ -2,7 +2,7 @@
 -- transacción y hace rollback. Corre con `pnpm exec supabase test db`.
 begin;
 
-select plan(31);
+select plan(35);
 
 -- ---------------------------------------------------------------------------
 -- Estructura: RLS activo y privilegios de escritura inexistentes para el público
@@ -229,6 +229,26 @@ select throws_ok(
 );
 
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- Precios mayores que cero (RF-34, D-07; migración 20261204120100)
+-- ---------------------------------------------------------------------------
+select throws_ok(
+  $$update public.products set price = 0 where slug = 'pgtap-sin-promo'$$,
+  '23514', null, 'products rechaza un precio igual a cero'
+);
+select throws_ok(
+  $$update public.products set promo_price = 0 where slug = 'pgtap-sin-promo'$$,
+  '23514', null, 'products rechaza un precio promocional igual a cero'
+);
+select lives_ok(
+  $$update public.products set promo_price = null where slug = 'pgtap-promo-menor'$$,
+  'products acepta un precio promocional nulo'
+);
+select lives_ok(
+  $$update public.products set price = 1500, promo_price = 0.01 where slug = 'pgtap-promo-igual'$$,
+  'products acepta precios positivos (el mínimo es un centavo)'
+);
 
 select * from finish();
 

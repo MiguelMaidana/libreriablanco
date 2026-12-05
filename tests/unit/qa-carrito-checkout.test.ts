@@ -400,11 +400,10 @@ describe("CA-19: botones Próximamente eliminados y /build sin ejecutar", () => 
 // (3) Problema conocido (ver "Problemas detectados" en tsoft-dev/carrito-checkout/qa.md)
 // ---------------------------------------------------------------------------------------------------------------------
 
-describe("problemas conocidos (it.fails: pasan mientras el problema exista; si se corrige, quitar `.fails`)", () => {
-  // PROBLEMA 1 (baja): el motivo del arrepentimiento es un textarea, pero `eliminarCaracteresDeControl` borra los saltos
-  // de línea (\n) y tabulaciones sin reemplazarlos por un espacio: "primera línea\nsegunda línea" se guarda como
-  // "primera líneasegunda línea". Las palabras de dos renglones quedan pegadas en la solicitud que lee la librería.
-  it.fails("el motivo multilínea no pega las palabras de renglones distintos", () => {
+describe("problemas conocidos de QA corregidos en admin-acceso (RF-32, CA-24)", () => {
+  // PROBLEMA 1 (baja, corregido): el motivo del arrepentimiento es un textarea y antes se pegaban las palabras de
+  // dos renglones ("primera líneasegunda línea"). Ahora el motivo conserva los saltos de línea.
+  it("el motivo multilínea no pega las palabras de renglones distintos", () => {
     const resultado = validarArrepentimiento({
       numeroPedido: "LB-1001",
       email: "ana@correo.example",

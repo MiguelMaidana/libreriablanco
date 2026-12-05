@@ -3,7 +3,7 @@
 -- transacción y rollback. Corre con `pnpm supabase:test`.
 begin;
 
-select plan(41);
+select plan(43);
 
 -- ---------------------------------------------------------------------------
 -- Datos propios de la prueba (como postgres)
@@ -189,16 +189,19 @@ select throws_ok(
   '23514', null, 'customers rechaza un CUIT de 10 dígitos'
 );
 
--- PROBLEMA CONOCIDO (baja, ver qa.md): `document_type = 'DNI' and document_number ~ '...'` da NULL cuando el número es
--- nulo y un CHECK que da NULL se acepta: la base deja guardar un tipo de documento sin número. Hoy no se llega por la
--- app (validarCheckout exige el número cuando la factura está abierta), así que es defensa en profundidad. Se marca
--- TODO para no dejar la suite en rojo; al corregir la restricción pasará a "ok" y se puede quitar el todo.
-select todo_start('el CHECK acepta un tipo de documento sin número (NULL pasa el CHECK)');
-
+-- Tipo y número de documento van juntos (RF-33, R8): "tipo sin número" y "número sin tipo" se rechazan en customers y
+-- en orders. Antes el CHECK evaluaba a NULL y los aceptaba; la migración 20261204120100 lo reescribe con coalesce.
+-- Los pares válidos y los dos nulos siguen aceptándose (los pedidos A y B2 de esta prueba los usan).
 select throws_ok(
   $$insert into public.customers (first_name, last_name, email, phone, document_type)
     values ('Ana', 'Ruiz', 'sin-numero@pgtap.example', '1155550044', 'DNI')$$,
   '23514', null, 'customers rechaza un tipo de documento sin número'
+);
+
+select throws_ok(
+  $$insert into public.customers (first_name, last_name, email, phone, document_number)
+    values ('Ana', 'Ruiz', 'sin-tipo@pgtap.example', '1155550046', '12345678')$$,
+  '23514', null, 'customers rechaza un número de documento sin tipo'
 );
 
 select throws_ok(
@@ -207,7 +210,11 @@ select throws_ok(
   '23514', null, 'orders rechaza un tipo de documento de facturación sin número'
 );
 
-select todo_end();
+select throws_ok(
+  $$insert into public.orders (client_request_id, customer_id, subtotal, total, contact_first_name, contact_last_name, contact_email, contact_phone, billing_document_number)
+    values ('20000000-0000-0000-0000-000000000107', '20000000-0000-0000-0000-0000000000c1', 10, 10, 'Pia', 'Soto', 'pia@pgtap.example', '1155550040', '30123456789')$$,
+  '23514', null, 'orders rechaza un número de documento de facturación sin tipo'
+);
 
 select throws_ok(
   $$insert into public.customers (first_name, last_name, email, phone, business_name)

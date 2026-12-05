@@ -16,6 +16,8 @@ const RUTAS = [
   "/checkout",
   "/arrepentimiento",
   "/compra-exitosa",
+  "/admin",
+  "/admin/login",
 ];
 
 test("precondición: no hay .env.local ni variables de Supabase en el entorno", () => {
@@ -30,6 +32,16 @@ for (const ruta of RUTAS) {
   test(`${ruta}: mensaje amigable, estructura común visible y sin errores crudos`, async ({ page }) => {
     const respuesta = await page.goto(ruta);
     expect(respuesta?.status()).toBe(200);
+
+    if (ruta.startsWith("/admin")) {
+      const texto = await page.locator("body").innerText();
+      expect(texto).toMatch(/No pudimos (?:cargar el panel|verificar tu acceso)/);
+      expect(texto).not.toContain("NEXT_PUBLIC_");
+      expect(texto).not.toContain("Falta la variable");
+      expect(texto).not.toMatch(/Error:/);
+      expect(texto).not.toMatch(/\bat\s+\S+\s+\(/);
+      return;
+    }
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("No pudimos cargar esta página");
     await expect(page.getByRole("banner")).toBeVisible();

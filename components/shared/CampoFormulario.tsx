@@ -13,7 +13,7 @@ type PropsBase = {
 };
 
 type PropsCampo = PropsBase & {
-  tipo?: "text" | "email" | "tel";
+  tipo?: "text" | "email" | "tel" | "password";
   inputMode?: "text" | "email" | "tel" | "numeric";
   maxLength?: number;
   /** Con `true` se muestra un `textarea`. */

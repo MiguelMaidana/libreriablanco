@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eliminarCaracteresDeControl, limpiarTexto, normalizarEmail } from "@/utils/texto";
+import { eliminarCaracteresDeControl, limpiarTexto, limpiarTextoMultilinea, normalizarEmail } from "@/utils/texto";
 
 describe("eliminarCaracteresDeControl", () => {
   it("quita el byte nulo", () => {
@@ -12,6 +12,24 @@ describe("eliminarCaracteresDeControl", () => {
 
   it("conserva espacios, acentos y emojis", () => {
     expect(eliminarCaracteresDeControl("Ñandú café 📓")).toBe("Ñandú café 📓");
+  });
+});
+
+describe("limpiarTextoMultilinea", () => {
+  it("normaliza CRLF y CR a salto de línea y conserva los renglones del medio", () => {
+    expect(limpiarTextoMultilinea("uno\r\ndos\rtres\ncuatro")).toBe("uno\ndos\ntres\ncuatro");
+  });
+
+  it("quita el resto de los controles, incluida la tabulación y el byte nulo", () => {
+    expect(limpiarTextoMultilinea("a\u0000b\tc\u0001d\u007Fe")).toBe("abcde");
+  });
+
+  it("recorta los extremos (también saltos de línea)", () => {
+    expect(limpiarTextoMultilinea("  \n hola\nmundo \r\n ")).toBe("hola\nmundo");
+  });
+
+  it("conserva acentos y emojis", () => {
+    expect(limpiarTextoMultilinea("Ñandú\ncafé 📓")).toBe("Ñandú\ncafé 📓");
   });
 });
 

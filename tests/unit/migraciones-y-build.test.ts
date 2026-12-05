@@ -111,6 +111,56 @@ describe("migración carrito-checkout: tablas de compra sin acceso público (CA-
   });
 });
 
+describe("migración admin-acceso: roles, permisos y auditoría aislados (CA-20, CA-31)", () => {
+  const nombre = "20261204120000_admin_acceso.sql";
+  const sql = leer("supabase", "migrations", nombre);
+  const tablas = ["roles", "permissions", "role_permissions", "admin_profiles", "audit_logs"];
+
+  it("existe después de carrito-checkout y crea las cinco tablas con RLS, sin políticas", () => {
+    expect(migraciones).toContain(nombre);
+    expect(migraciones.indexOf(nombre)).toBeGreaterThan(migraciones.indexOf("20261203120000_carrito_checkout.sql"));
+    for (const tabla of tablas) {
+      expect(sql).toMatch(new RegExp(`alter\\s+table\\s+public\\.${tabla}\\s+enable\\s+row\\s+level\\s+security`, "i"));
+      expect(sql).not.toMatch(new RegExp(`create\\s+policy[^;]*on\\s+public\\.${tabla}\\b`, "i"));
+      expect(sql).toMatch(new RegExp(`revoke\\s+all\\s+on\\s+public\\.${tabla}\\s+from\\s+anon,\\s*authenticated`, "i"));
+      expect(sql).toMatch(new RegExp(`grant\\s+select,\\s*insert,\\s*update,\\s*delete\\s+on\\s+public\\.${tabla}\\s+to\\s+service_role`, "i"));
+    }
+  });
+
+  it("todas las funciones admin_* son security invoker, search_path vacío y solo service_role puede ejecutarlas", () => {
+    const funciones = [...sql.matchAll(/create function public\.(admin_[a-z_]+)\(/gi)];
+    expect(funciones.length).toBeGreaterThan(10);
+    for (const coincidencia of funciones) {
+      const nombreFuncion = coincidencia[1];
+      const fragmento = sql.slice(coincidencia.index, coincidencia.index + 500);
+      expect(fragmento, nombreFuncion).toMatch(/security\s+invoker/i);
+      expect(fragmento, nombreFuncion).toMatch(/set\s+search_path\s*=\s*''/i);
+      expect(sql, nombreFuncion).toMatch(new RegExp(`revoke\\s+all\\s+on\\s+function\\s+public\\.${nombreFuncion}\\(`, "i"));
+      expect(sql, nombreFuncion).toMatch(new RegExp(`grant\\s+execute\\s+on\\s+function\\s+public\\.${nombreFuncion}\\(`, "i"));
+    }
+    expect(sql).not.toMatch(/grant\s+execute[^;]*\bto\s+[^;]*\b(anon|authenticated|public)\b/i);
+  });
+
+  it("siembra solo roles, permisos y sus vínculos: nunca perfiles, usuarios Auth ni contraseñas", () => {
+    const inicioDatos = sql.indexOf("-- (2) Datos de referencia: 28 permisos");
+    const finDatos = sql.indexOf("-- (3) Funciones auxiliares", inicioDatos);
+    const datos = sql.slice(inicioDatos, finDatos);
+    const insertsDeReferencia = [...datos.matchAll(/^[ \t]*insert\s+into\s+public\.([a-z_]+)/gim)].map((coincidencia) => coincidencia[1]);
+    expect(insertsDeReferencia).toEqual(["permissions", "roles", "role_permissions"]);
+    expect(datos).not.toMatch(/^[ \t]*insert\s+into\s+(?:public\.admin_profiles|auth\.users)\b/im);
+    expect(sql).not.toMatch(/password\s*[:=]\s*["'][^"']+["']/i);
+    expect(sql).toContain("'SUPER_ADMIN'");
+  });
+
+  it("la migración de correcciones heredadas también está versionada", () => {
+    const correcciones = "20261204120100_correcciones_carrito_checkout.sql";
+    expect(migraciones).toContain(correcciones);
+    const sqlCorrecciones = leer("supabase", "migrations", correcciones);
+    expect(sqlCorrecciones).toMatch(/coalesce\s*\(/i);
+    expect(sqlCorrecciones).toMatch(/price\s*>\s*0/i);
+  });
+});
+
 describe("seed local (CA-12, RN-14)", () => {
   const config = leer("supabase", "config.jsonc");
   const seed = leer("supabase", "seed.sql");
@@ -238,7 +288,7 @@ describe("código de la tienda: restricciones de AGENTS.md", () => {
   });
 
   it("ningún Client Component importa el cliente admin ni los servicios de escritura", () => {
-    const prohibidos = /from\s+["']@\/(lib\/supabase\/admin|services\/compra-datos|services\/pedidos)["']/;
+    const prohibidos = /from\s+["']@\/(lib\/supabase\/admin|lib\/auth\/sesion|services\/(?:compra-datos|pedidos|admin-(?:datos|usuarios|roles|acceso)))["']/;
     for (const ruta of archivos) {
       const contenido = readFileSync(ruta, "utf8");
       if (/^\s*["']use client["']/m.test(contenido)) expect(contenido, ruta).not.toMatch(prohibidos);

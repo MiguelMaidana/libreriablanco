@@ -587,6 +587,8 @@ La autenticación será responsabilidad de Supabase Auth.
 
 Los roles y permisos propios del negocio deberán almacenarse en tablas de la aplicación y validarse **también en servidor**, no solamente ocultando botones en el frontend.
 
+Nota (2026-12-04, feature admin-acceso): para el MVP la matriz administrativa contiene Productos, Precios, Categorías, Pedidos, Clientes, Configuración y Usuarios/Roles, cada uno con Ver, Crear, Editar y Eliminar/Anular; no incluye Stock ni Facturación. Cada usuario tiene un único rol. El SUPER_ADMIN es un rol del sistema y las contraseñas temporales requieren cambio obligatorio al ingresar.
+
 ---
 
 # 12. Catálogo de productos
@@ -1534,6 +1536,8 @@ No mostrar en primer nivel funcionalidades que todavía no estén disponibles.
 - Explicar claramente el resultado de cada acción.
 - Evitar menús profundos.
 - No hacer que una operación frecuente requiera muchas pantallas.
+
+Nota (2026-12-04, feature admin-acceso): el menú del MVP muestra solo secciones disponibles según permisos e incluye Usuarios y Roles como entradas separadas; Stock y Facturación no forman parte de la matriz de permisos inicial.
 
 ## Ejemplo: cargar un producto
 
@@ -3296,6 +3300,8 @@ Funciones futuras no deben aparecer deshabilitadas ocupando espacio.
 
 Si todavía no existe una funcionalidad, no mostrarla.
 
+Nota (2026-12-04, feature admin-acceso): el menú del MVP muestra las secciones disponibles según permisos e incluye Usuarios y Roles como entradas separadas; Stock y Facturación no forman parte de la matriz de permisos inicial.
+
 ---
 
 # 90. Home del Admin
@@ -3566,6 +3572,10 @@ Facturación        -      -       -            -
 ```
 
 La configuración debe ser visual.
+
+Nota (2026-12-04, feature admin-acceso): la matriz usa los siete módulos Productos, Precios, Categorías, Pedidos, Clientes, Configuración y Usuarios/Roles, con Ver, Crear, Editar y Eliminar/Anular; no agrega Stock ni Facturación.
+
+Cada usuario tiene un único rol y quien no es SUPER_ADMIN solo puede administrar o asignar roles cuyos permisos sean subconjunto de los suyos.
 
 ---
 
