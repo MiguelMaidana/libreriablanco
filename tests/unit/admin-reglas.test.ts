@@ -21,7 +21,7 @@ const ROL_B: RolParaReglas = { id: "rol-b", esSistema: false, activo: true, perm
 const ROL_C: RolParaReglas = { id: "rol-c", esSistema: false, activo: true, permisos: ["PRODUCTS:VIEW"] };
 const ROL_C_OFF: RolParaReglas = { ...ROL_C, id: "rol-c-off", activo: false };
 const ROL_SA: RolParaReglas = { id: "rol-sa", esSistema: true, activo: true, permisos: [...TODOS_LOS_PERMISOS] };
-const ROL_28: RolParaReglas = { id: "rol-28", esSistema: false, activo: true, permisos: [...TODOS_LOS_PERMISOS] };
+const ROL_30: RolParaReglas = { id: "rol-30", esSistema: false, activo: true, permisos: [...TODOS_LOS_PERMISOS] };
 const ROL_VACIO: RolParaReglas = { id: "rol-vacio", esSistema: false, activo: true, permisos: [] };
 
 const A: ActorAdmin = { id: "u-a", rolId: ROL_A.id, esSuperadmin: false, permisos: new Set(PERMISOS_A) };
@@ -52,16 +52,16 @@ describe("CA-31: acciones sobre roles (A, B, C y el Superadministrador)", () => 
   it("(h) el superadministrador actúa sobre cualquier otro rol, incluso uno con permisos que nadie más tiene", () => {
     expect(accionesSobreRol(SA, ROL_A)).toEqual(TODAS);
     expect(accionesSobreRol(SA, ROL_B)).toEqual(TODAS);
-    expect(accionesSobreRol(SA, ROL_28)).toEqual(TODAS);
+    expect(accionesSobreRol(SA, ROL_30)).toEqual(TODAS);
   });
 
-  it("variante 1: con las 28 casillas marcadas no se es superadministrador (el rol del sistema va antes del subconjunto)", () => {
-    const con28: ActorAdmin = { id: "u-28", rolId: ROL_28.id, esSuperadmin: false, permisos: new Set(TODOS_LOS_PERMISOS) };
-    expect(accionesSobreRol(con28, ROL_SA)).toEqual(NINGUNA_ROL);
+  it("variante 1: con las 30 casillas marcadas no se es superadministrador (el rol del sistema va antes del subconjunto)", () => {
+    const con30: ActorAdmin = { id: "u-30", rolId: ROL_30.id, esSuperadmin: false, permisos: new Set(TODOS_LOS_PERMISOS) };
+    expect(accionesSobreRol(con30, ROL_SA)).toEqual(NINGUNA_ROL);
     expect(
-      accionesSobreUsuario(con28, { id: "u-sa", activo: true }, ROL_SA),
+      accionesSobreUsuario(con30, { id: "u-sa", activo: true }, ROL_SA),
     ).toEqual({ editar: false, cambiarRol: false, asignarTemporal: false, deshabilitar: false, rehabilitar: false });
-    expect(rolesAsignables(con28, [ROL_SA, ROL_C])).toEqual([ROL_C]);
+    expect(rolesAsignables(con30, [ROL_SA, ROL_C])).toEqual([ROL_C]);
   });
 
   it("variante 2: un rol DISTINTO con los mismos permisos que el propio sí se puede editar (es subconjunto y no es el propio)", () => {

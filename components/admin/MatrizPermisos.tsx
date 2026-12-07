@@ -1,6 +1,6 @@
 "use client";
 
-import { ETIQUETAS_ACCIONES, ETIQUETAS_MODULOS } from "@/lib/content/admin";
+import { etiquetaAccionPermiso, ETIQUETAS_MODULOS } from "@/lib/content/admin";
 import type { CodigoPermiso } from "@/types/admin";
 import { actorDesdeSerializable, type ActorSerializable } from "@/utils/admin-actor";
 import { puedeMarcar } from "@/utils/admin-reglas";
@@ -45,7 +45,7 @@ export function MatrizPermisos({ valor, onCambiar, actor, soloLectura = false }:
         <fieldset key={modulo} className="rounded-lg border border-border bg-card p-4" disabled={soloLectura}>
           <legend className="px-1 font-semibold">{ETIQUETAS_MODULOS[modulo]}</legend>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
-            {ACCIONES.map((accion) => {
+            {(modulo === "INVOICES" ? (["VIEW", "CREATE"] as const) : ACCIONES).map((accion) => {
               const codigo = codigoPermiso(modulo, accion);
               const permitida = puedeMarcar(permisosActor, codigo);
               const deshabilitada = soloLectura || (!permitida && !marcados.has(codigo));
@@ -63,7 +63,7 @@ export function MatrizPermisos({ valor, onCambiar, actor, soloLectura = false }:
                     onChange={(evento) => alternar(modulo, accion, evento.target.checked)}
                     className="h-5 w-5 accent-[hsl(var(--primary))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   />
-                  <span>{ETIQUETAS_ACCIONES[accion]}</span>
+                  <span>{etiquetaAccionPermiso(modulo, accion)}</span>
                 </label>
               );
             })}

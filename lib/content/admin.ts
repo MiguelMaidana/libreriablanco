@@ -67,6 +67,7 @@ export const ETIQUETAS_MODULOS: Record<ModuloPermiso, string> = {
   CUSTOMERS: "Clientes",
   SETTINGS: "Configuración",
   USERS_ROLES: "Usuarios y roles",
+  INVOICES: "Facturación",
 };
 
 export const ETIQUETAS_ACCIONES: Record<AccionPermiso, string> = {
@@ -75,6 +76,10 @@ export const ETIQUETAS_ACCIONES: Record<AccionPermiso, string> = {
   EDIT: "Editar",
   DELETE: "Eliminar o anular",
 };
+
+export function etiquetaAccionPermiso(modulo: ModuloPermiso, accion: AccionPermiso): string {
+  return modulo === "INVOICES" && accion === "CREATE" ? "Emitir" : ETIQUETAS_ACCIONES[accion];
+}
 
 /**
  * Secciones del panel (además de "Inicio", que ve cualquier persona con acceso). Cada una se muestra si el rol tiene el

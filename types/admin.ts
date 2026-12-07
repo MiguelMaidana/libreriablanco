@@ -1,6 +1,6 @@
 /** Tipos del panel de administración (acceso, usuarios y roles). Sin dependencias de Next ni de Supabase. */
 
-export type ModuloPermiso = "PRODUCTS" | "PRICES" | "CATEGORIES" | "ORDERS" | "CUSTOMERS" | "SETTINGS" | "USERS_ROLES";
+export type ModuloPermiso = "PRODUCTS" | "PRICES" | "CATEGORIES" | "ORDERS" | "CUSTOMERS" | "SETTINGS" | "USERS_ROLES" | "INVOICES";
 
 export type AccionPermiso = "VIEW" | "CREATE" | "EDIT" | "DELETE";
 

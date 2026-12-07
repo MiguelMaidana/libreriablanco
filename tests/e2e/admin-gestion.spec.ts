@@ -424,7 +424,7 @@ test("CA-07/09: rol creado inicia sin usuarios y el rol sistema es de solo lectu
   await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Deshabilitar" })).toHaveCount(0);
   const casillas = page.getByRole("checkbox");
-  await expect(casillas).toHaveCount(28);
+  await expect(casillas).toHaveCount(30); // 7 módulos x 4 + Facturación Ver y Emitir (arca-facturacion)
   expect(await casillas.evaluateAll((elementos) => elementos.every((elemento) => (elemento as HTMLInputElement).checked && (elemento as HTMLInputElement).disabled))).toBe(true);
 
   await page.goto(`/admin/roles/${rolId}`);

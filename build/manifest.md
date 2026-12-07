@@ -93,3 +93,23 @@ Rollback: solo en ambientes sin datos reales (por ejemplo, un DEV recién creado
 - [ ] DEV — fecha: ____ · responsable: ____
 - [ ] QA — fecha: ____ · responsable: ____
 - [ ] PROD — fecha: ____ · responsable: ____
+
+## 2026-12-10 · arca-facturacion
+
+Propósito: autorizar y consultar de forma opcional facturas A/B/C de pedidos pagados en homologación, conservando CAE, numeración y detalle fiscal por ítem.
+Design: `tsoft-dev/arca-facturacion/design.md`
+
+Aplicar después de la migración D-18 de `admin-catalogo`. Migración escrita para este carril y no aplicada.
+
+| Orden | Artefacto | Tipo | Propósito | Depende de | Resultado esperado | Validación |
+|-------|-----------|------|-----------|------------|--------------------|------------|
+| 1 | `supabase/migrations/20261210120000_arca_facturacion.sql` | SQL (migración) | Tablas privadas de facturas, detalle, intentos y permisos de Facturación. RPC protegidas por actor y rol. | D-18: `products.vat_rate` y `order_items.vat_rate_snapshot` | RLS, permisos Ver/Emitir, numeración y CAE asociados al pedido | Verificar RLS, privilegios, RPC, trigger protegido y permisos sembrados |
+| 2 | `build/2026-12-10-arca-facturacion/01-aplicar-migracion.md` | Paso manual | Aplicación posterior de la migración y verificaciones de estructura | 1 | Migración aplicada por el responsable | Seguir el paso 01 y verificar los objetos enumerados |
+| 3 | `build/2026-12-10-arca-facturacion/02-preparar-homologacion-arca.md` | Paso manual | Preparar certificado, asociación WSAA/WSFEv1, punto de venta y variables de servidor | Accesos del responsable en ARCA | Homologación configurada sin secretos versionados | Confirmar variables sin revelar sus valores y verificar respuestas simuladas |
+
+Rollback: la migración es transaccional y aditiva. Si ya existen comprobantes o intentos, no borrar datos ni objetos. Aplicar una migración correctiva revisada.
+
+### Ejecución por ambiente (lo marca el responsable humano)
+- [ ] DEV — fecha: ____ · responsable: ____
+- [ ] QA — fecha: ____ · responsable: ____
+- [ ] PROD — fecha: ____ · responsable: ____
