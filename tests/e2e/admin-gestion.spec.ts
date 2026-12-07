@@ -720,7 +720,7 @@ test("CA-17: sin permiso Ver no ve secciones y rechaza crear y deshabilitar por 
     const auditAntes = await cantidadAuditoria(actor.id);
 
     await loginAdminE2e(page, actor);
-    await expect(page.getByText("Todavía no hay secciones habilitadas para tu rol")).toBeVisible();
+    await expect(page.getByText("Todavía no tenés secciones habilitadas. Pedile acceso a quien administra el sistema (un superadministrador).")).toBeVisible();
     await expect(page.getByRole("link", { name: "Usuarios", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Roles", exact: true })).toHaveCount(0);
     await page.goto("/admin/usuarios");

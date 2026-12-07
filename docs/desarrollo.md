@@ -92,6 +92,21 @@ y `pnpm exec supabase start`.
 El panel incluye login, cambio obligatorio de contraseña, usuarios y roles. La autorización se comprueba en el servidor en cada
 página y acción. `services/admin-datos.ts` usa la service role exclusivamente desde el servidor.
 
+### Catálogo del panel
+
+`/admin/productos` y `/admin/categorias` administran el catálogo según los permisos del rol (Productos, Precios y Categorías).
+Cada producto tiene fotos (hasta 5, de hasta 5 MB, JPEG, PNG o WebP), variantes de un solo atributo, precio, oferta, costo
+interno y alícuota de IVA (21 %, 10,5 % o exento; solo se guarda el dato, no se factura). El costo vive únicamente en
+`product_costs` (sin acceso público) y el historial de precios en `product_price_history`.
+
+Todas las escrituras pasan por las funciones SQL `admin_catalog_*` (transaccionales, auditadas, solo `service_role`) que llama
+`services/admin-catalogo-datos.ts`, el nuevo consumidor de la service role junto con `services/compra-datos.ts` y
+`services/admin-datos.ts`. Las fotos no pasan por una Server Action: el servidor emite una URL firmada (`upsert: false`), el
+navegador sube directo al bucket `product-images` y el servidor verifica el contenido real (firma de bytes) antes de asociarla.
+
+`/admin/productos/planilla` carga y actualiza productos desde un archivo CSV (plantilla descargable, separador `;` o `,`, UTF-8,
+hasta 500 filas y 512 KB, con vista previa antes de confirmar). Las filas con error se informan y no se aplican.
+
 ## Variables de los e2e
 
 | Variable | Qué hace |
@@ -138,7 +153,7 @@ types/                -> tipos del catálogo y de la compra (pedidos.ts)
 utils/                -> utilidades puras (búsqueda, parámetros, paginación, WhatsApp, formato, carrito, pedido, plantillas...)
 lib/supabase/         -> env.ts (validación de variables), client.ts (navegador), server.ts (servidor) y admin.ts (service role, solo servidor)
 lib/auth/             -> sesión administrativa verificada y decisiones puras de rutas
-app/admin/            -> login, cambio de contraseña, inicio, usuarios y roles
+app/admin/            -> login, cambio de contraseña, inicio, usuarios, roles, productos (con planilla) y categorías
 components/admin/     -> panel, navegación, formularios y acciones administrativas
 proxy.ts              -> refresco de sesión y redirección optimista para /admin
 lib/carrito/          -> almacén del carrito en el navegador y su hook

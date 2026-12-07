@@ -67,6 +67,8 @@ export default defineConfig({
             "**/admin-acceso.spec.ts",
             "**/admin-gestion.spec.ts",
             "**/admin-seguridad.spec.ts",
+            "**/admin-pendientes-heredados.spec.ts",
+            "**/admin-catalogo-*.spec.ts",
             "**/sin-configuracion.spec.ts",
           ],
         },
@@ -124,6 +126,25 @@ export default defineConfig({
           fullyParallel: false,
           dependencies: ["mutaciones-admin-gestion"],
         },
+        // admin-catalogo: crean y borran usuarios, categorías y productos propios; cada spec encadenado al anterior para
+        // que no compitan entre archivos (con varios workers, `fullyParallel: false` solo serializa dentro de cada uno).
+        ...[
+          "admin-pendientes-heredados",
+          "admin-catalogo-lista",
+          "admin-catalogo-producto",
+          "admin-catalogo-fotos",
+          "admin-catalogo-categorias",
+          "admin-catalogo-planilla",
+          "admin-catalogo-tienda",
+          "admin-catalogo-seguridad",
+          "admin-catalogo-qa",
+        ].map((spec, indice, specs) => ({
+          name: `mutaciones-${spec}`,
+          use: { ...devices["Desktop Chrome"] },
+          testMatch: `**/${spec}.spec.ts`,
+          fullyParallel: false,
+          dependencies: [indice === 0 ? "mutaciones-admin-seguridad" : `mutaciones-${specs[indice - 1]}`],
+        })),
       ],
   webServer: {
     command: sinConfiguracion ? `npx next start -p ${puerto}` : `npx next dev -p ${puerto}`,

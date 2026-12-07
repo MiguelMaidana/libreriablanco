@@ -1,8 +1,10 @@
 import type { AccionPermiso, CodigoErrorAdmin, ModuloPermiso } from "@/types/admin";
+import { MENSAJES_ERROR_CATALOGO } from "./catalogo-admin";
 
 /** Textos fijos del panel de administración (español rioplatense, lenguaje cotidiano). */
 
-export const TITULO_LOGIN = "Panel de Administración — Librería Blanco";
+/** RF-40: subtítulo de la pantalla de acceso (la marca "Librería Blanco" se muestra una sola vez, aparte). */
+export const TITULO_LOGIN = "Panel de administración";
 
 export const MENSAJE_CREDENCIALES_INCORRECTAS = "Email o contraseña incorrectos";
 
@@ -20,7 +22,9 @@ export const MENSAJE_SESION_TERMINADA = "Tu sesión terminó. Ingresá nuevament
 
 export const MENSAJE_SIN_PERMISO = "No tenés permiso para ver esta sección";
 
-export const MENSAJE_SIN_SECCIONES = "Todavía no hay secciones habilitadas para tu rol";
+/** RF-44: rol sin ningún módulo. */
+export const MENSAJE_SIN_SECCIONES =
+  "Todavía no tenés secciones habilitadas. Pedile acceso a quien administra el sistema (un superadministrador).";
 
 export const MENSAJE_SECCION_INEXISTENTE = "Esta sección no existe";
 
@@ -72,11 +76,16 @@ export const ETIQUETAS_ACCIONES: Record<AccionPermiso, string> = {
   DELETE: "Eliminar o anular",
 };
 
-/** Secciones del panel que existen en esta feature (además de "Inicio", que ve cualquier persona con acceso). */
+/**
+ * Secciones del panel (además de "Inicio", que ve cualquier persona con acceso). Cada una se muestra si el rol tiene el
+ * permiso Ver de su módulo.
+ */
 export const SECCIONES_PANEL = [
-  { clave: "usuarios", etiqueta: "Usuarios", href: "/admin/usuarios", descripcion: "Quiénes pueden entrar al panel." },
-  { clave: "roles", etiqueta: "Roles", href: "/admin/roles", descripcion: "Qué puede hacer cada persona." },
-] as const;
+  { clave: "productos", etiqueta: "Productos", href: "/admin/productos", descripcion: "Cargá y mantené tu catálogo.", modulo: "PRODUCTS" },
+  { clave: "categorias", etiqueta: "Categorías", href: "/admin/categorias", descripcion: "Ordená los rubros de tu tienda.", modulo: "CATEGORIES" },
+  { clave: "usuarios", etiqueta: "Usuarios", href: "/admin/usuarios", descripcion: "Quiénes pueden entrar al panel.", modulo: "USERS_ROLES" },
+  { clave: "roles", etiqueta: "Roles", href: "/admin/roles", descripcion: "Qué puede hacer cada persona.", modulo: "USERS_ROLES" },
+] as const satisfies ReadonlyArray<{ clave: string; etiqueta: string; href: string; descripcion: string; modulo: ModuloPermiso }>;
 
 export type SeccionPanel = (typeof SECCIONES_PANEL)[number];
 
@@ -103,6 +112,7 @@ export const MENSAJES_ERROR_ADMIN: Record<CodigoErrorAdmin, string> = {
     "Tu contraseña nueva se guardó, pero no pudimos terminar el cambio. Probá de nuevo con otra contraseña distinta de esa.",
   "limite-de-intentos": MENSAJE_LIMITE_DE_INTENTOS,
   "verificacion-transitoria": MENSAJE_ERROR_TRANSITORIO,
+  ...MENSAJES_ERROR_CATALOGO,
   desconocido: MENSAJE_ERROR_GENERICO,
 };
 

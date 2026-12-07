@@ -48,6 +48,20 @@ describe("palabrasDeBusqueda", () => {
     expect(palabrasDeBusqueda("cua\u0000derno\u0001 \u007Frivadavia")).toEqual(["cuaderno", "rivadavia"]);
   });
 
+  it("un ISBN con guiones se busca sin guiones y sin guiones queda igual", () => {
+    expect(palabrasDeBusqueda("978-950-07-1234-5")).toEqual(["9789500712345"]);
+    expect(palabrasDeBusqueda("9789500712345")).toEqual(["9789500712345"]);
+    expect(palabrasDeBusqueda("0-306-40615-X")).toEqual(["030640615x"]);
+    expect(palabrasDeBusqueda("borges 978-950-07-1234-5")).toEqual(["borges", "9789500712345"]);
+  });
+
+  it("lo que no tiene forma de ISBN conserva sus guiones", () => {
+    expect(palabrasDeBusqueda("sku-12")).toEqual(["sku-12"]);
+    expect(palabrasDeBusqueda("1-2-3")).toEqual(["1-2-3"]);
+    expect(palabrasDeBusqueda("a-b-c-d-e-f-g-h-i-j")).toEqual(["a-b-c-d-e-f-g-h-i-j"]);
+    expect(palabrasDeBusqueda("978-950-07-1234-5-1-2-3")).toEqual(["978-950-07-1234-5-1-2-3"]);
+  });
+
   it("toma como máximo 6 palabras", () => {
     expect(palabrasDeBusqueda("uno dos tres cuatro cinco seis siete ocho")).toEqual([
       "uno",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CLASE_ACCION, CLASE_ACCIONES_FILA } from "@/components/admin/estilos-acciones";
 import type { ActorAdmin, RolAdmin, UsuarioAdmin } from "@/types/admin";
 import { accionesSobreUsuario } from "@/utils/admin-reglas";
 
@@ -26,10 +27,7 @@ export function ListaUsuarios({ usuarios, roles, actor }: { usuarios: UsuarioAdm
   });
 
   const enlace = (usuario: UsuarioAdmin, hayAcciones: boolean) => (
-    <Link
-      href={`/admin/usuarios/${usuario.id}`}
-      className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
+    <Link href={`/admin/usuarios/${usuario.id}`} className={CLASE_ACCION}>
       {hayAcciones ? "Editar" : "Ver"}
       <span className="sr-only"> a {usuario.nombre}</span>
     </Link>
@@ -48,7 +46,7 @@ export function ListaUsuarios({ usuarios, roles, actor }: { usuarios: UsuarioAdm
             <p className="text-sm">
               Rol: <span className="font-semibold">{usuario.rolNombre}</span>
             </p>
-            <div>{enlace(usuario, hayAcciones)}</div>
+            <div className={CLASE_ACCIONES_FILA}>{enlace(usuario, hayAcciones)}</div>
           </li>
         ))}
       </ul>
@@ -72,7 +70,9 @@ export function ListaUsuarios({ usuarios, roles, actor }: { usuarios: UsuarioAdm
                 <td className="break-all py-3 pr-4">{usuario.email}</td>
                 <td className="py-3 pr-4">{usuario.rolNombre}</td>
                 <td className="py-3 pr-4"><Estado activo={usuario.activo} /></td>
-                <td className="py-3">{enlace(usuario, hayAcciones)}</td>
+                <td className="py-3">
+                  <div className={CLASE_ACCIONES_FILA}>{enlace(usuario, hayAcciones)}</div>
+                </td>
               </tr>
             ))}
           </tbody>

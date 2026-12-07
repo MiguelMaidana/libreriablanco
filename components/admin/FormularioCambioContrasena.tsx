@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { cambiarContrasenaAction } from "@/app/admin/(acceso)/cambiar-contrasena/actions";
-import { CampoFormulario } from "@/components/shared/CampoFormulario";
+import { CampoContrasena } from "@/components/admin/CampoContrasena";
 import { MENSAJE_ERROR_GENERICO, mensajeCambioContrasena } from "@/lib/content/admin";
 import { validarCambioContrasena } from "@/lib/validations/admin";
 
@@ -74,20 +74,18 @@ export function FormularioCambioContrasena() {
         </div>
       ) : null}
 
-      <CampoFormulario
+      <CampoContrasena
         id="nueva"
         etiqueta="Nueva contraseña"
         ayuda="Al menos 8 caracteres y distinta de la temporal."
-        tipo="password"
         valor={nueva}
         onCambiar={setNueva}
         error={errores.nueva}
         autoComplete="new-password"
       />
-      <CampoFormulario
+      <CampoContrasena
         id="repeticion"
         etiqueta="Repetí la nueva contraseña"
-        tipo="password"
         valor={repeticion}
         onCambiar={setRepeticion}
         error={errores.repeticion}

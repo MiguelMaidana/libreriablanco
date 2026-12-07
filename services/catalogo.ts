@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import type { Categoria, ProductoDetalle, ProductoTarjeta, Variante } from "@/types/catalogo";
+import type { Categoria, ImagenProducto, ProductoDetalle, ProductoTarjeta, Variante } from "@/types/catalogo";
 import { escaparLike, palabrasDeBusqueda } from "@/utils/busqueda";
 import { registrarError, type Resultado } from "@/utils/errores";
 import { ajustarPagina, rangoDePagina, TAMANO_PAGINA, totalPaginas } from "@/utils/paginacion";
@@ -9,7 +9,7 @@ import type { ParametrosTienda } from "@/utils/tienda-params";
 // Solo las columnas necesarias: la tarjeta no pide `sku`.
 const COLUMNAS_TARJETA =
   "id,slug,name,brand,image_path,price,promo_price,effective_price,is_offer,is_new,is_available,has_variants,category_name,category_icon";
-const COLUMNAS_DETALLE = `${COLUMNAS_TARJETA},description,sku,category_slug`;
+const COLUMNAS_DETALLE = `${COLUMNAS_TARJETA},description,sku,category_slug,author,publisher,isbn`;
 const PRODUCTOS_POR_BLOQUE = 4;
 
 export type BloquesInicio = {
@@ -188,6 +188,26 @@ export const obtenerProductoPorSlug = cache(async (slug: string): Promise<Result
     return { ok: false };
   }
 });
+
+/** Fotos de un producto visible, en orden (cliente anónimo: la RLS solo muestra las de productos publicados y activos). */
+export async function obtenerImagenesProducto(productId: string): Promise<Resultado<ImagenProducto[]>> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("product_images")
+      .select("path,alt_text,sort_order")
+      .eq("product_id", productId)
+      .order("sort_order", { ascending: true });
+    if (error) {
+      registrarError("catalogo.imagenes", error);
+      return { ok: false };
+    }
+    return { ok: true, data: (data ?? []) as ImagenProducto[] };
+  } catch (error) {
+    registrarError("catalogo.imagenes", error);
+    return { ok: false };
+  }
+}
 
 export async function obtenerVariantes(productId: string): Promise<Resultado<Variante[]>> {
   try {

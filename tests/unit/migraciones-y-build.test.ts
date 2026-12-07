@@ -52,12 +52,34 @@ describe("migraciones: RLS y alcance (CA-11 estructural, RN-04, RN-14)", () => {
     expect(sql).not.toMatch(/create\s+policy[^;]*for\s+(insert|update|delete|all)/i);
   });
 
-  it("el esquema no tiene columnas de stock numérico, costo ni margen (RN-04, spec 84)", () => {
-    expect(sql).not.toMatch(/^\s*(stock|cost|costo|margin|margen)\w*\s+(smallint|integer|int|bigint|numeric)/im);
+  // El costo (admin-catalogo, decisión D-04) vive solo en `product_costs`, sin privilegios para anon/authenticated:
+  // las migraciones de la tienda y del carrito no lo tienen, y la de admin-catalogo lo aísla en esa tabla.
+  const sqlAnteriorAlAdminCatalogo = migraciones
+    .filter((nombre) => nombre < "20261205")
+    .map((nombre) => leer("supabase", "migrations", nombre))
+    .join("\n");
+
+  it("el esquema público no tiene columnas de stock numérico, costo ni margen (RN-04, spec 84)", () => {
+    expect(sqlAnteriorAlAdminCatalogo).not.toMatch(/^\s*(stock|cost|costo|margin|margen)\w*\s+(smallint|integer|int|bigint|numeric)/im);
+    expect(sql).not.toMatch(/^\s*(stock|margin|margen)\w*\s+(smallint|integer|int|bigint|numeric)/im);
+  });
+
+  it("el costo solo existe en product_costs y esa tabla no se concede a anon ni a authenticated", () => {
+    const columnasDeCosto = [...sql.matchAll(/^\s*(cost|costo)\w*\s+(?:smallint|integer|int|bigint|numeric)/gim)];
+    expect(columnasDeCosto.length).toBeGreaterThan(0);
+    expect(sql).toMatch(/create\s+table\s+public\.product_costs/i);
+    expect(sql).not.toMatch(/grant\s+[a-z, ]+\s+on\s+(?:table\s+)?public\.product_costs\s+to\s+[^;]*(anon|authenticated)/i);
+    expect(sql).toMatch(/revoke\s+all\s+on\s+public\.product_costs\s+from\s+anon,\s*authenticated/i);
   });
 
   it("las migraciones no cargan datos de ejemplo (productos, categorías o variantes): eso es solo del seed local (RN-14)", () => {
-    expect(sql).not.toMatch(/insert\s+into\s+public\.(products|categories|product_variants)/i);
+    // Las funciones admin_catalog_* de admin-catalogo insertan filas con los datos que reciben (no con datos de ejemplo).
+    expect(sqlAnteriorAlAdminCatalogo).not.toMatch(/insert\s+into\s+public\.(products|categories|product_variants)/i);
+    const soloFunciones = migraciones
+      .filter((nombre) => nombre >= "20261205")
+      .map((nombre) => leer("supabase", "migrations", nombre))
+      .join("\n");
+    expect(soloFunciones).not.toMatch(/insert\s+into\s+public\.(products|categories|product_variants)[^;]*values\s*\(\s*'/i);
   });
 
   it("la vista del catálogo usa security_invoker (hereda la RLS)", () => {
@@ -288,7 +310,7 @@ describe("código de la tienda: restricciones de AGENTS.md", () => {
   });
 
   it("ningún Client Component importa el cliente admin ni los servicios de escritura", () => {
-    const prohibidos = /from\s+["']@\/(lib\/supabase\/admin|lib\/auth\/sesion|services\/(?:compra-datos|pedidos|admin-(?:datos|usuarios|roles|acceso)))["']/;
+    const prohibidos = /from\s+["']@\/(lib\/supabase\/admin|lib\/auth\/sesion|services\/(?:compra-datos|pedidos|admin-(?:datos|usuarios|roles|acceso|catalogo|catalogo-datos|categorias|fotos|planilla)))["']/;
     for (const ruta of archivos) {
       const contenido = readFileSync(ruta, "utf8");
       if (/^\s*["']use client["']/m.test(contenido)) expect(contenido, ruta).not.toMatch(prohibidos);

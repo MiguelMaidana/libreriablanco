@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { crearUsuarioAction, editarUsuarioAction } from "@/app/admin/(panel)/usuarios/actions";
 import { AvisoAdmin } from "@/components/admin/AvisoAdmin";
+import { CampoContrasena } from "@/components/admin/CampoContrasena";
 import { CampoFormulario, CampoSelect } from "@/components/shared/CampoFormulario";
 import { MENSAJE_ERROR_GENERICO } from "@/lib/content/admin";
 import { validarUsuarioEdicion, validarUsuarioNuevo } from "@/lib/validations/admin";
@@ -122,7 +123,7 @@ export function FormularioUsuario({ modo, usuarioId, valorInicial, roles, puedeC
       )}
 
       {modo === "alta" ? (
-        <CampoFormulario
+        <CampoContrasena
           id="contrasenaTemporal"
           etiqueta="Contraseña temporal"
           ayuda="Al menos 8 caracteres. La persona la va a tener que cambiar al ingresar."

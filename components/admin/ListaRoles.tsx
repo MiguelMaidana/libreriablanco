@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccionesRol } from "@/components/admin/AccionesRol";
+import { CLASE_ACCION, CLASE_ACCIONES_FILA } from "@/components/admin/estilos-acciones";
 import type { ActorAdmin, RolAdmin } from "@/types/admin";
 import { accionesSobreRol } from "@/utils/admin-reglas";
 
@@ -17,10 +18,7 @@ export function ListaRoles({ roles, actor }: { roles: RolAdmin[]; actor: ActorAd
 
   const filas = roles.map((rol) => ({ rol, acciones: accionesSobreRol(actor, rol) }));
   const enlace = (rol: RolAdmin, puedeEditar: boolean) => (
-    <Link
-      href={`/admin/roles/${rol.id}`}
-      className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
+    <Link href={`/admin/roles/${rol.id}`} className={CLASE_ACCION}>
       {puedeEditar ? "Editar" : "Ver"}
       <span className="sr-only"> el rol {rol.nombre}</span>
     </Link>
@@ -38,7 +36,7 @@ export function ListaRoles({ roles, actor }: { roles: RolAdmin[]; actor: ActorAd
             <p className="text-sm text-muted-foreground">
               Usuarios activos: <span className="font-semibold text-foreground">{rol.usuariosActivos}</span>
             </p>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className={CLASE_ACCIONES_FILA}>
               {enlace(rol, acciones.editar)}
               <AccionesRol rolId={rol.id} nombre={rol.nombre} acciones={acciones} />
             </div>
@@ -64,7 +62,7 @@ export function ListaRoles({ roles, actor }: { roles: RolAdmin[]; actor: ActorAd
                 <td className="py-3 pr-4">{rol.usuariosActivos}</td>
                 <td className="py-3 pr-4"><Estado activo={rol.activo} /></td>
                 <td className="py-3">
-                  <div className="flex flex-wrap items-start gap-3">
+                  <div className={CLASE_ACCIONES_FILA}>
                     {enlace(rol, acciones.editar)}
                     <AccionesRol rolId={rol.id} nombre={rol.nombre} acciones={acciones} />
                   </div>

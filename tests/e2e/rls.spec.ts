@@ -117,6 +117,55 @@ test.describe("CA-20 tablas administrativas sin acceso público", () => {
   });
 });
 
+// admin-catalogo: costo, historial de precios y reservas de subida no se tocan con la clave anónima;
+// las fotos solo se leen de productos visibles y nunca se escriben.
+test.describe("admin-catalogo: tablas nuevas con la clave anon", () => {
+  const tablasSinAcceso = [
+    { nombre: "product_costs", cuerpo: { product_id: "00000000-0000-4000-8000-000000000000", cost: 1 } },
+    { nombre: "product_price_history", cuerpo: { product_id: "00000000-0000-4000-8000-000000000000", field: "PRICE", new_value: 1 } },
+    { nombre: "product_image_uploads", cuerpo: { path: "productos/00000000-0000-4000-8000-000000000000.png" } },
+  ];
+
+  for (const tabla of tablasSinAcceso) {
+    test(`${tabla.nombre}: anon no puede leer ni escribir`, async () => {
+      const lectura = await rest("anon", "GET", `${tabla.nombre}?select=*`);
+      expect(lectura.status, "GET").toBeGreaterThanOrEqual(400);
+      const insercion = await rest("anon", "POST", tabla.nombre, tabla.cuerpo);
+      expect(insercion.status, "POST").toBeGreaterThanOrEqual(400);
+      const cambio = await rest("anon", "PATCH", `${tabla.nombre}?product_id=not.is.null`, {});
+      expect(cambio.status, "PATCH").toBeGreaterThanOrEqual(400);
+      const borrado = await rest("anon", "DELETE", `${tabla.nombre}?product_id=not.is.null`);
+      expect(borrado.status, "DELETE").toBeGreaterThanOrEqual(400);
+    });
+  }
+
+  test("product_images: se leen solo las fotos de productos visibles y no se escribe", async () => {
+    const lectura = await rest("anon", "GET", "product_images?select=product_id,path");
+    expect(lectura.status).toBe(200);
+    const visibles = await rest("anon", "GET", "products?select=id");
+    const idsVisibles = new Set(filas(visibles.json).map((fila) => String(fila.id)));
+    for (const foto of filas(lectura.json)) expect(idsVisibles.has(String(foto.product_id)), "foto de un producto oculto").toBe(true);
+
+    const insercion = await rest("anon", "POST", "product_images", { product_id: "00000000-0000-4000-8000-000000000000", path: "productos/x.png" });
+    expect(insercion.status, "POST").toBeGreaterThanOrEqual(400);
+    const cambio = await rest("anon", "PATCH", "product_images?id=not.is.null", { alt_text: "x" });
+    expect(cambio.status, "PATCH").toBeGreaterThanOrEqual(400);
+    const borrado = await rest("anon", "DELETE", "product_images?id=not.is.null");
+    expect(borrado.status, "DELETE").toBeGreaterThanOrEqual(400);
+  });
+
+  test("las columnas de costo no existen en la vista pública y las funciones admin_catalog_* están denegadas", async () => {
+    const vista = await rest("anon", "GET", "catalog_products?select=cost");
+    expect(vista.status).toBeGreaterThanOrEqual(400);
+    const productos = await rest("anon", "GET", "products?select=cost");
+    expect(productos.status).toBeGreaterThanOrEqual(400);
+    const funcion = await rest("anon", "POST", "rpc/admin_catalog_create_category", { p_actor: null, p_input: {} });
+    expect(funcion.status).toBeGreaterThanOrEqual(400);
+    const vistaAdmin = await rest("anon", "GET", "admin_products_view?select=id");
+    expect(vistaAdmin.status).toBeGreaterThanOrEqual(400);
+  });
+});
+
 test.describe("CA-11 escrituras con la clave anon", () => {
   const tablas: Array<{ nombre: string; cuerpo: Record<string, unknown>; filtro: string; cambio: Record<string, unknown> }> = [
     { nombre: "categories", cuerpo: { slug: "intruso", name: "Intruso" }, filtro: "slug=eq.cuadernos", cambio: { name: "Hackeada" } },

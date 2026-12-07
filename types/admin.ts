@@ -105,18 +105,45 @@ export type CodigoErrorAdmin =
   | "cambio-no-registrado"
   | "limite-de-intentos"
   | "verificacion-transitoria"
+  | CodigoErrorCatalogo
   | "desconocido";
+
+/** Códigos de las funciones `admin_catalog_*` y del servidor del catálogo (cada uno tiene un mensaje amigable). */
+export type CodigoErrorCatalogo =
+  | "catalogo_datos_invalidos"
+  | "catalogo_precio_invalido"
+  | "catalogo_oferta_invalida"
+  | "catalogo_precio_menor_oferta"
+  | "catalogo_costo_invalido"
+  | "catalogo_precio_bajo_costo"
+  | "catalogo_sku_duplicado"
+  | "catalogo_categoria_duplicada"
+  | "catalogo_producto_con_pedidos"
+  | "catalogo_categoria_con_productos"
+  | "catalogo_categoria_inactiva"
+  | "catalogo_tiene_variantes"
+  | "catalogo_variante_repetida"
+  | "catalogo_isbn_invalido"
+  | "catalogo_iva_invalido"
+  | "catalogo_foto_invalida"
+  | "catalogo_foto_modificada"
+  | "catalogo_demasiadas_fotos"
+  | "catalogo_demasiadas_subidas"
+  | "catalogo_foto_no_subida"
+  | "catalogo_planilla_invalida";
 
 export type UsuarioDeRol = { id: string; nombre: string; email: string };
 
 /** Respuesta serializable de las Server Actions del panel. */
 export type ResultadoAdmin =
-  | { tipo: "ok"; mensaje?: string }
+  | { tipo: "ok"; mensaje?: string; aviso?: string }
   | { tipo: "campos"; errores: Record<string, string> }
   | { tipo: "error"; mensaje: string; codigo?: CodigoErrorAdmin; usuarios?: UsuarioDeRol[] }
+  /** Pide confirmación antes de guardar (precio menor al costo): la pantalla reenvía con la confirmación. */
+  | { tipo: "confirmar"; mensaje: string; perdida: number }
   | { tipo: "redirigir"; destino: string };
 
 /** Respuesta de una llamada a una función SQL `admin_*`: el código sale del mensaje de la excepción. */
-export type RespuestaRpc = { ok: true; data: unknown } | { ok: false; codigo: CodigoErrorAdmin };
+export type RespuestaRpc = { ok: true; data: unknown } | { ok: false; codigo: CodigoErrorAdmin; detalle?: string };
 
 export type LlamadaRpc = (funcion: string, argumentos: Record<string, unknown>) => Promise<RespuestaRpc>;

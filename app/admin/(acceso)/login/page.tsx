@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { FormularioLogin } from "@/components/admin/FormularioLogin";
+import { MarcaAdmin } from "@/components/admin/MarcaAdmin";
 import { obtenerContextoAdmin } from "@/lib/auth/sesion";
 import { RUTAS_ADMIN } from "@/lib/auth/rutas";
 import { AVISO_LOGIN_SIN_ACCESO, MENSAJE_ERROR_TRANSITORIO, MENSAJE_SIN_ACCESO, TITULO_LOGIN } from "@/lib/content/admin";
@@ -25,7 +26,7 @@ export default async function PaginaLogin({ searchParams }: { searchParams: Prom
 
   return (
     <section className="flex flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-card">
-      <h1 className="text-center font-heading text-2xl font-bold">{TITULO_LOGIN}</h1>
+      <MarcaAdmin subtitulo={TITULO_LOGIN} />
       <FormularioLogin mensajeInicial={mensajeInicial} />
     </section>
   );

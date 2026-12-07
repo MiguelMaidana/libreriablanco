@@ -34,6 +34,16 @@ export type ProductoDetalle = ProductoTarjeta & {
   description: string | null;
   sku: string | null;
   category_slug: string;
+  author: string | null;
+  publisher: string | null;
+  isbn: string | null;
+};
+
+/** Foto de la galería de un producto (`product_images`). `alt_text` es opcional: sin él se usa el nombre del producto. */
+export type ImagenProducto = {
+  path: string;
+  alt_text: string | null;
+  sort_order: number;
 };
 
 export type Variante = {

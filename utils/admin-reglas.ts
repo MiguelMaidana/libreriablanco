@@ -63,10 +63,12 @@ export function rolesAsignables<T extends RolParaReglas>(actor: ActorAdmin, role
   return roles.filter((rol) => rol.activo && !rolExcede(actor, rol));
 }
 
-/** Secciones del menú y del inicio (además de "Inicio", que ve cualquier persona con acceso). */
+/**
+ * Secciones del menú y del inicio (además de "Inicio", que ve cualquier persona con acceso): cada una según el permiso Ver
+ * de su módulo (Productos, Categorías, Usuarios, Roles).
+ */
 export function modulosVisibles(actor: ActorAdmin): SeccionPanel[] {
-  if (!tienePermiso(actor.permisos, "USERS_ROLES", "VIEW")) return [];
-  return [...SECCIONES_PANEL];
+  return SECCIONES_PANEL.filter((seccion) => tienePermiso(actor.permisos, seccion.modulo, "VIEW"));
 }
 
 /** ¿Puede el actor marcar esta casilla de la matriz? Solo las que posee (el superadministrador, todas). */

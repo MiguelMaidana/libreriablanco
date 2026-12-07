@@ -70,3 +70,26 @@ Rollback: solo en ambientes sin datos reales se eliminan las funciones, triggers
 - [ ] DEV — fecha: ____ · responsable: ____
 - [ ] QA — fecha: ____ · responsable: ____
 - [ ] PROD — fecha: ____ · responsable: ____
+
+## 2026-12-05 · admin-catalogo
+
+Propósito: habilitar la administración del catálogo en `/admin` (productos con precios, costo interno, alícuota de IVA, variantes y fotos; categorías; carga por planilla) con escritura transaccional y auditada, y completar en los pedidos el costo y el IVA vigentes al comprar.
+Design: `tsoft-dev/admin-catalogo/design.md`
+
+Las migraciones SQL viven **solo** en `supabase/migrations/` (única copia); este manifiesto las referencia por nombre y orden. Depende de las migraciones de `tienda-publica`, `carrito-checkout` y `admin-acceso` ya aplicadas. No hay variables de entorno nuevas. No ejecutar los artefactos desde este paquete y nunca `supabase db push --include-seed`.
+
+| Orden | Artefacto | Tipo | Propósito | Depende de | Resultado esperado | Validación |
+|-------|-----------|------|-----------|------------|--------------------|------------|
+| 1 | `supabase/migrations/20261205120000_admin_catalogo_esquema.sql` | SQL (migración) | Columnas de producto (`isbn`, `barcode`, `author`, `publisher`, `vat_rate` con 21 para los existentes) y `order_items.vat_rate_snapshot`; tablas `product_costs`, `product_price_history`, `product_images` y `product_image_uploads` con RLS; índices únicos de SKU y de nombre de categoría; vista `admin_products_view` | Migraciones de `admin-acceso` | 4 tablas nuevas con RLS; costo e historial sin privilegios para `anon` ni `authenticated`; `vat_rate = 21` en los productos existentes | `select relname, relrowsecurity from pg_class where relname in ('product_costs','product_price_history','product_images','product_image_uploads');` devuelve `true` en las 4 |
+| 2 | `supabase/migrations/20261205120100_admin_catalogo_funciones.sql` | SQL (migración) | Funciones `admin_catalog_*` transaccionales y auditadas (`security invoker`, solo `service_role`) | 1 | Funciones creadas sin `EXECUTE` para `anon` ni `authenticated` | Ver el paso 01 (consulta de privilegios de funciones) |
+| 3 | `supabase/migrations/20261205120200_create_order_snapshots.sql` | SQL (migración) | `create_order` completa `unit_cost_snapshot` y `vat_rate_snapshot` sin cambiar su firma | 1 | Una compra nueva guarda costo e IVA vigentes en sus ítems | Ver los pasos 01 y 03 |
+| 4 | `build/2026-12-05-admin-catalogo/01-aplicar-migraciones-admin-catalogo.md` | Paso manual | Verificar que no haya SKU ni nombres de categoría repetidos, dry-run, aplicar las 3 migraciones con `supabase db push` y validar; prohíbe `db push --include-seed`, el seed y `db reset --linked` | 1, 2 y 3 | Migraciones registradas como aplicadas; validaciones del paso en verde | Ver el paso 01 |
+| 5 | `build/2026-12-05-admin-catalogo/02-verificar-storage-product-images.md` | Paso manual | Confirmar bucket de 5 MB con MIME JPEG/PNG/WebP, sin políticas de escritura públicas, subida firmada de prueba y formato real de `storage.objects.metadata` (claves `eTag` y `size`) | 4 | Bucket y metadatos coinciden con lo que espera la aplicación | Ver el paso 02 |
+| 6 | `build/2026-12-05-admin-catalogo/03-validar-catalogo-en-el-ambiente.md` | Paso manual | Humo en el ambiente con datos de prueba: alta con foto, tienda sin costo, categoría, planilla, alícuota de IVA y snapshots en una compra de prueba | 4 y 5 | Todos los puntos del checklist en verde | Ver el paso 03 |
+
+Rollback: solo en ambientes sin datos reales (por ejemplo, un DEV recién creado): borrar las funciones `admin_catalog_*` y la vista `admin_products_view`; restaurar la definicion previa de `catalog_products` (la de `tienda-publica`, con `security_invoker = true`, porque la vista actual depende de `author`, `publisher`, `isbn` y `vat_rate`); borrar las tablas `product_costs`, `product_price_history`, `product_images` y `product_image_uploads`, los índices `products_sku_unico` y `categories_name_unico`, las columnas agregadas (incluidas `vat_rate` y `vat_rate_snapshot`), restaurar `create_order` anterior (`20261203120000_carrito_checkout.sql`) y las restricciones previas de `audit_logs`. Con datos reales no se hace rollback automático: se corrige con una migración nueva.
+
+### Ejecución por ambiente (lo marca el responsable humano)
+- [ ] DEV — fecha: ____ · responsable: ____
+- [ ] QA — fecha: ____ · responsable: ____
+- [ ] PROD — fecha: ____ · responsable: ____

@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { ingresarAction } from "@/app/admin/(acceso)/login/actions";
+import { CampoContrasena } from "@/components/admin/CampoContrasena";
 import { CampoFormulario } from "@/components/shared/CampoFormulario";
 import { MENSAJE_ERROR_GENERICO } from "@/lib/content/admin";
 import { validarLogin } from "@/lib/validations/admin";
@@ -72,10 +73,9 @@ export function FormularioLogin({ mensajeInicial }: { mensajeInicial: string | n
         error={errores.email}
         autoComplete="username"
       />
-      <CampoFormulario
+      <CampoContrasena
         id="contrasena"
         etiqueta="Contraseña"
-        tipo="password"
         valor={contrasena}
         onCambiar={setContrasena}
         error={errores.contrasena}

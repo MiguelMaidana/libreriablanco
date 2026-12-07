@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DatosNoDisponibles } from "@/components/shared/DatosNoDisponibles";
-import { ImagenProducto } from "@/components/store/ImagenProducto";
+import { GaleriaProducto, type FotoGaleria } from "@/components/store/GaleriaProducto";
 import { PanelCompra } from "@/components/store/PanelCompra";
-import { obtenerProductoPorSlug, obtenerVariantes } from "@/services/catalogo";
+import { obtenerImagenesProducto, obtenerProductoPorSlug, obtenerVariantes } from "@/services/catalogo";
 import { obtenerConfiguracion } from "@/services/configuracion";
 import type { Variante } from "@/types/catalogo";
 import { formatearPrecio } from "@/utils/formato";
+import { urlImagenProducto } from "@/utils/storage";
 import { esNumeroWhatsApp } from "@/utils/whatsapp";
 
 // Sin `loading.tsx` ni `Suspense` en esta ruta: un fallback inicia el streaming y el 404 pasaría a 200.
@@ -41,7 +42,22 @@ export default async function ProductoPage({ params }: Props) {
     variantes = respuesta.data;
   }
 
+  // Galería: las fotos de `product_images`; si no hay filas, la foto principal (`image_path`) como respaldo.
+  const imagenes = await obtenerImagenesProducto(producto.id);
+  if (!imagenes.ok) return <DatosNoDisponibles href={`/producto/${encodeURIComponent(slug)}`} />;
+  const fotos: FotoGaleria[] = [];
+  const rutas = imagenes.data.length > 0 ? imagenes.data : producto.image_path ? [{ path: producto.image_path, alt_text: null, sort_order: 0 }] : [];
+  for (const imagen of rutas) {
+    const url = urlImagenProducto(imagen.path);
+    if (url) fotos.push({ url, alt: imagen.alt_text?.trim() || producto.name });
+  }
+
   const numeroWhatsApp = esNumeroWhatsApp(config.data.whatsapp_number) ? config.data.whatsapp_number : null;
+  const datosEditoriales = [
+    { etiqueta: "Autor", valor: producto.author },
+    { etiqueta: "Editorial", valor: producto.publisher },
+    { etiqueta: "ISBN", valor: producto.isbn },
+  ].filter((dato) => dato.valor);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
@@ -50,13 +66,7 @@ export default async function ProductoPage({ params }: Props) {
       </Link>
 
       <div className="mt-6 grid gap-8 md:grid-cols-2">
-        <ImagenProducto
-          imagePath={producto.image_path}
-          nombre={producto.name}
-          icono={producto.category_icon}
-          sizes="(min-width: 768px) 50vw, 100vw"
-          priority
-        />
+        <GaleriaProducto fotos={fotos} icono={producto.category_icon} />
 
         <div className="flex flex-col gap-4">
           {producto.brand ? (
@@ -74,6 +84,16 @@ export default async function ProductoPage({ params }: Props) {
             ) : null}
           </p>
           {producto.description ? <p className="text-muted-foreground">{producto.description}</p> : null}
+          {datosEditoriales.length > 0 ? (
+            <dl data-testid="datos-editoriales" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              {datosEditoriales.map((dato) => (
+                <div key={dato.etiqueta} className="contents">
+                  <dt className="font-semibold">{dato.etiqueta}</dt>
+                  <dd className="text-muted-foreground">{dato.valor}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
 
           <PanelCompra
             productoId={producto.id}

@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { cambiarEstadoRolAction } from "@/app/admin/(panel)/roles/actions";
 import { AvisoAdmin } from "@/components/admin/AvisoAdmin";
 import { BotonConfirmar } from "@/components/admin/BotonConfirmar";
+import { CLASE_ACCION, CLASE_ACCIONES_FILA } from "@/components/admin/estilos-acciones";
 import { MENSAJE_ERROR_GENERICO } from "@/lib/content/admin";
 import type { AccionesRol as AccionesRolPermitidas, ResultadoAdmin } from "@/types/admin";
 
@@ -44,7 +45,7 @@ export function AccionesRol({ rolId, nombre, acciones }: Props) {
 
   return (
     <div className="flex flex-col gap-3" data-testid={`acciones-rol-${rolId}`}>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={CLASE_ACCIONES_FILA}>
         {acciones.deshabilitar ? (
           <BotonConfirmar etiqueta="Deshabilitar" etiquetaConfirmar="Sí, deshabilitar" deshabilitado={pendiente} onConfirmar={() => cambiar(false)} />
         ) : null}
@@ -54,7 +55,7 @@ export function AccionesRol({ rolId, nombre, acciones }: Props) {
             disabled={pendiente}
             onClick={() => cambiar(true)}
             aria-label={`Rehabilitar el rol ${nombre}`}
-            className="min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
+            className={CLASE_ACCION}
           >
             Rehabilitar
           </button>

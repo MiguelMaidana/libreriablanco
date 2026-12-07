@@ -221,6 +221,28 @@ const CODIGOS_SQL: ReadonlySet<string> = new Set<CodigoErrorAdmin>([
   "admin_nombre_invalido",
   "admin_email_invalido",
   "admin_sin_cambio_pendiente",
+  // Funciones admin_catalog_* (admin-catalogo)
+  "catalogo_datos_invalidos",
+  "catalogo_precio_invalido",
+  "catalogo_oferta_invalida",
+  "catalogo_precio_menor_oferta",
+  "catalogo_costo_invalido",
+  "catalogo_precio_bajo_costo",
+  "catalogo_sku_duplicado",
+  "catalogo_categoria_duplicada",
+  "catalogo_producto_con_pedidos",
+  "catalogo_categoria_con_productos",
+  "catalogo_categoria_inactiva",
+  "catalogo_tiene_variantes",
+  "catalogo_variante_repetida",
+  "catalogo_isbn_invalido",
+  "catalogo_iva_invalido",
+  "catalogo_foto_invalida",
+  "catalogo_foto_modificada",
+  "catalogo_demasiadas_fotos",
+  "catalogo_demasiadas_subidas",
+  "catalogo_foto_no_subida",
+  "catalogo_planilla_invalida",
 ]);
 
 /** Traduce el error de PostgREST al código del panel (el mensaje de la excepción SQL ES el código). */
@@ -231,6 +253,8 @@ function codigoDeErrorSql(error: { code?: string; message?: string; details?: st
     const texto = `${error.message ?? ""} ${error.details ?? ""}`;
     if (texto.includes("admin_profiles_email_unico")) return "email_duplicado";
     if (texto.includes("roles_name_unico")) return "nombre_rol_duplicado";
+    if (texto.includes("products_sku_unico")) return "catalogo_sku_duplicado";
+    if (texto.includes("categories_name_unico")) return "catalogo_categoria_duplicada";
   }
   registrarError("admin-datos.rpc", `código ${error.code ?? "sin código"}`);
   return "desconocido";
@@ -240,9 +264,37 @@ function codigoDeErrorSql(error: { code?: string; message?: string; details?: st
 export const llamarRpc: LlamadaRpc = async (funcion, argumentos) => {
   const admin = crearClienteAdmin();
   const { data, error } = await admin.rpc(funcion, argumentos);
-  if (error) return { ok: false, codigo: codigoDeErrorSql(error) };
+  if (error) return { ok: false, codigo: codigoDeErrorSql(error), detalle: typeof error.details === "string" ? error.details : undefined };
   return { ok: true, data };
 };
+
+// --- Conteos del inicio (RF-43) -------------------------------------------------------------------------------------
+
+/** Usuarios activos del panel. `data: null` si la consulta falla. */
+export async function contarUsuariosActivos(): Promise<number | null> {
+  try {
+    const admin = crearClienteAdmin();
+    const { count, error } = await admin.from("admin_profiles").select("id", { count: "exact", head: true }).eq("is_active", true);
+    if (error) throw new Error(`No se pudieron contar los usuarios (${error.code ?? "sin código"})`);
+    return count ?? 0;
+  } catch (falla) {
+    registrarError("admin-datos.contarUsuariosActivos", falla);
+    return null;
+  }
+}
+
+/** Roles activos. `null` si la consulta falla. */
+export async function contarRolesActivos(): Promise<number | null> {
+  try {
+    const admin = crearClienteAdmin();
+    const { count, error } = await admin.from("roles").select("id", { count: "exact", head: true }).eq("is_active", true);
+    if (error) throw new Error(`No se pudieron contar los roles (${error.code ?? "sin código"})`);
+    return count ?? 0;
+  } catch (falla) {
+    registrarError("admin-datos.contarRolesActivos", falla);
+    return null;
+  }
+}
 
 // --- Dependencias reales de los servicios ---------------------------------------------------------------------------
 

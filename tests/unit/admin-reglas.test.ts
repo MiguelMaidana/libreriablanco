@@ -166,14 +166,21 @@ describe("rolesAsignables (R11 punto 3)", () => {
 });
 
 describe("menú y accesos del inicio (CA-17, CA-18)", () => {
-  it("con Usuarios y roles: Ver se ofrecen Usuarios y Roles", () => {
-    expect(modulosVisibles(A).map((modulo) => modulo.clave)).toEqual(["usuarios", "roles"]);
-    expect(modulosVisibles(SA).map((modulo) => modulo.clave)).toEqual(["usuarios", "roles"]);
+  it("cada sección depende del permiso Ver de su módulo: Productos, Categorías, Usuarios y Roles", () => {
+    expect(modulosVisibles(A).map((modulo) => modulo.clave)).toEqual(["productos", "usuarios", "roles"]);
+    expect(modulosVisibles(SA).map((modulo) => modulo.clave)).toEqual(["productos", "categorias", "usuarios", "roles"]);
   });
 
-  it("sin ese permiso no hay secciones (solo Inicio, que no es un módulo)", () => {
-    const sinPermisos: ActorAdmin = { id: "u-x", rolId: "rol-x", esSuperadmin: false, permisos: new Set(["PRODUCTS:VIEW"]) };
-    expect(modulosVisibles(sinPermisos)).toEqual([]);
+  it("un rol con solo Productos: Ver ve únicamente Productos", () => {
+    const soloProductos: ActorAdmin = { id: "u-x", rolId: "rol-x", esSuperadmin: false, permisos: new Set(["PRODUCTS:VIEW"]) };
+    expect(modulosVisibles(soloProductos).map((modulo) => modulo.clave)).toEqual(["productos"]);
+  });
+
+  it("un rol con solo Categorías: Ver ve únicamente Categorías, y sin permisos de esos módulos no hay secciones", () => {
+    const soloCategorias: ActorAdmin = { id: "u-y", rolId: "rol-y", esSuperadmin: false, permisos: new Set(["CATEGORIES:VIEW"]) };
+    expect(modulosVisibles(soloCategorias).map((modulo) => modulo.clave)).toEqual(["categorias"]);
+    const sinModulos: ActorAdmin = { id: "u-z", rolId: "rol-z", esSuperadmin: false, permisos: new Set(["ORDERS:VIEW", "PRICES:VIEW"]) };
+    expect(modulosVisibles(sinModulos)).toEqual([]);
   });
 });
 

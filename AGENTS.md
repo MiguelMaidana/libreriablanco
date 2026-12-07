@@ -51,7 +51,7 @@ clientes, usuarios/roles y configuracion). En el MVP el pago es por **transferen
 links), con retiro coordinado por WhatsApp; Mercado Pago Checkout Pro y facturacion ARCA son evolutivos. Los datos viven
 en Supabase (Postgres, Auth, Storage).
 
-**Estado:** proyecto que se rehace desde cero en la rama `rehacer`. Existe la base técnica de la aplicación (Next.js App Router, TypeScript, Tailwind v4, Supabase, pnpm); ver `package.json` y `docs/desarrollo.md`. La tienda pública (inicio, tienda, producto, contacto y preguntas frecuentes), la compra como invitado (`/carrito`, `/checkout`, `/compra-exitosa` y `/arrepentimiento`, con pago por transferencia y comprobante por WhatsApp) y el acceso administrativo (`/admin/login`, gestión de usuarios y roles) existen. El resto del backoffice se incorpora por features posteriores.
+**Estado:** proyecto que se rehace desde cero en la rama `rehacer`. Existe la base técnica de la aplicación (Next.js App Router, TypeScript, Tailwind v4, Supabase, pnpm); ver `package.json` y `docs/desarrollo.md`. La tienda pública (inicio, tienda, producto, contacto y preguntas frecuentes), la compra como invitado (`/carrito`, `/checkout`, `/compra-exitosa` y `/arrepentimiento`, con pago por transferencia y comprobante por WhatsApp) el acceso administrativo (`/admin/login`, gestión de usuarios y roles) y la administración del catálogo (`/admin/productos`, `/admin/categorias`, carga por planilla CSV, fotos, costos e historial de precios) existen. El resto del backoffice (pedidos, clientes, configuración) se incorpora por features posteriores.
 La fuente de verdad funcional y de arquitectura es `docs/referencia/LIBRERIA_BLANCO_MASTER_SPEC_v0.4.md`; sus
 "Principios no negociables" (seccion 2) y "Qué NO hacer" (seccion 68) se respetan salvo decision explicita del IA Maker.
 
@@ -154,7 +154,7 @@ pantallas), se declara con `mcp-kit.mjs declarar <nombre>` y se anota aca con el
 
 ### Configuracion y pipeline
 
-Configuración en `next.config.ts`, `tsconfig.json` (strict) y `postcss.config.mjs` (Tailwind v4). Tokens de diseño solo en `app/globals.css`. Clientes de Supabase en `lib/supabase/`. `SUPABASE_SERVICE_ROLE_KEY` se lee únicamente en `lib/supabase/admin.ts` (solo servidor, con `import "server-only"`); lo usan `services/compra-datos.ts` para crear pedidos y guardar solicitudes de arrepentimiento, y `services/admin-datos.ts` para la gestión administrativa. `proxy.ts` refresca la sesión; `lib/auth/` contiene la verificación de acceso junto a cada página y acción.
+Configuración en `next.config.ts`, `tsconfig.json` (strict) y `postcss.config.mjs` (Tailwind v4). Tokens de diseño solo en `app/globals.css`. Clientes de Supabase en `lib/supabase/`. `SUPABASE_SERVICE_ROLE_KEY` se lee únicamente en `lib/supabase/admin.ts` (solo servidor, con `import "server-only"`); lo usan `services/compra-datos.ts` para crear pedidos y guardar solicitudes de arrepentimiento, `services/admin-datos.ts` para la gestión administrativa y `services/admin-catalogo-datos.ts` para el catálogo (lecturas del panel, funciones `admin_catalog_*`, firma de subidas y borrado de fotos en Storage). El costo de los productos vive solo en `product_costs` (sin acceso público) y las escrituras del catálogo pasan por las funciones `admin_catalog_*` (transaccionales y auditadas, solo `service_role`). `proxy.ts` refresca la sesión; `lib/auth/` contiene la verificación de acceso junto a cada página y acción.
 
 ### Estado y manejo de errores
 

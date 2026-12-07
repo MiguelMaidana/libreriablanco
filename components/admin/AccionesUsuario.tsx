@@ -5,7 +5,9 @@ import { useState, useTransition } from "react";
 import { asignarContrasenaTemporalAction, cambiarEstadoUsuarioAction } from "@/app/admin/(panel)/usuarios/actions";
 import { AvisoAdmin } from "@/components/admin/AvisoAdmin";
 import { BotonConfirmar } from "@/components/admin/BotonConfirmar";
-import { CampoFormulario, CampoSelect } from "@/components/shared/CampoFormulario";
+import { CLASE_ACCION, CLASE_ACCIONES_FILA } from "@/components/admin/estilos-acciones";
+import { CampoContrasena } from "@/components/admin/CampoContrasena";
+import { CampoSelect } from "@/components/shared/CampoFormulario";
 import { MENSAJE_ERROR_GENERICO } from "@/lib/content/admin";
 import { validarAsignacionTemporal } from "@/lib/validations/admin";
 import type { AccionesUsuario as AccionesUsuarioPermitidas, ResultadoAdmin } from "@/types/admin";
@@ -20,8 +22,7 @@ type Props = {
   rolesActivos: { id: string; nombre: string }[];
 };
 
-const CLASE_BOTON =
-  "min-h-11 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60";
+const CLASE_BOTON = CLASE_ACCION;
 
 /**
  * Acciones sobre un usuario: asignar nueva contraseña temporal, deshabilitar (con confirmación) y rehabilitar (eligiendo un
@@ -85,7 +86,7 @@ export function AccionesUsuario({ usuarioId, nombre, acciones, rolActivo, rolesA
       {resultado?.tipo === "error" ? <AvisoAdmin tipo="error">{resultado.mensaje}</AvisoAdmin> : null}
       {resultado?.tipo === "campos" ? <AvisoAdmin tipo="error">{Object.values(resultado.errores)[0] ?? MENSAJE_ERROR_GENERICO}</AvisoAdmin> : null}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={CLASE_ACCIONES_FILA}>
         {acciones.asignarTemporal ? (
           <button type="button" onClick={() => setAbrirTemporal((abierto) => !abierto)} aria-expanded={abrirTemporal} className={CLASE_BOTON}>
             Asignar nueva contraseña temporal
@@ -108,7 +109,7 @@ export function AccionesUsuario({ usuarioId, nombre, acciones, rolActivo, rolesA
 
       {acciones.asignarTemporal && abrirTemporal ? (
         <form onSubmit={guardarTemporal} noValidate className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4" aria-label="Asignar nueva contraseña temporal">
-          <CampoFormulario
+          <CampoContrasena
             id="contrasenaTemporalNueva"
             etiqueta="Nueva contraseña temporal"
             ayuda="Al menos 8 caracteres. Después pasásela a la persona por fuera del sistema."

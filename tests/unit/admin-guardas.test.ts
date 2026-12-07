@@ -42,6 +42,19 @@ describe("guardas del panel administrativo", () => {
     expect(ruta).not.toMatch(/searchParams|nextUrl\.searchParams/);
   });
 
+  it("la ruta de la plantilla de la planilla verifica sesión y permiso antes de responder el archivo", () => {
+    const ruta = leer("app/admin/(panel)/productos/planilla/plantilla/route.ts");
+    const get = ruta.slice(ruta.indexOf("export async function GET"));
+    const posicionSesion = get.indexOf("exigirAdminAccion");
+    const posicionPermiso = get.indexOf("puedeUsarPlanilla");
+    const posicionArchivo = get.indexOf("generarCsv");
+    expect(posicionSesion).toBeGreaterThan(-1);
+    expect(posicionPermiso).toBeGreaterThan(posicionSesion);
+    expect(posicionArchivo).toBeGreaterThan(posicionPermiso);
+    expect(ruta).toContain("status: 403");
+    expect(ruta).not.toMatch(/searchParams|nextUrl/);
+  });
+
   it("los errores transitorios conservan la sesión y el boundary permite reintentar", () => {
     const boundary = leer("app/admin/error.tsx");
     const sesion = leer("lib/auth/sesion.ts");
