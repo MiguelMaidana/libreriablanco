@@ -9,3 +9,4 @@ next-env.d.ts
 !.env.ejemplo
 .claude/settings.local.json
 .github/copilot/settings.local.json
+supabase/snippets/
