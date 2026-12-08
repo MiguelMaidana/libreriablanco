@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { confirmarPedidoAction } from "@/app/(store)/checkout/actions";
+import { confirmarPedidoAction, iniciarPagoMercadoPagoAction } from "@/app/(store)/checkout/actions";
 import { CampoFormulario } from "@/components/shared/CampoFormulario";
 import { CampoTrampa } from "@/components/shared/CampoTrampa";
 import { almacenCarrito } from "@/lib/carrito/almacen";
@@ -24,6 +24,7 @@ import { SeccionFactura, type ValoresFactura } from "./SeccionFactura";
 
 type Props = {
   compraHabilitada: boolean;
+  mercadoPagoHabilitado: boolean;
   address: string | null;
   openingHours: string | null;
   pickupText: string;
@@ -82,7 +83,15 @@ function mensajesDeCambios(cambios: CambioCarrito[], previas: readonly LineaCarr
 }
 
 /** Formulario de `/checkout`: datos del comprador, factura opcional y confirmación del pedido por una Server Action. */
-export function FormularioCheckout({ compraHabilitada, address, openingHours, pickupText, urlConsultaEnvio, contacto }: Props) {
+export function FormularioCheckout({
+  compraHabilitada,
+  mercadoPagoHabilitado,
+  address,
+  openingHours,
+  pickupText,
+  urlConsultaEnvio,
+  contacto,
+}: Props) {
   const router = useRouter();
   const carrito = useCarrito();
   const [enviando, iniciarEnvio] = useTransition();
@@ -93,6 +102,7 @@ export function FormularioCheckout({ compraHabilitada, address, openingHours, pi
   const [mensajeGeneral, setMensajeGeneral] = useState<string | null>(null);
   const [avisosCambios, setAvisosCambios] = useState<string[]>([]);
   const [tokenPedido, setTokenPedido] = useState<string | null>(null);
+  const [metodoPago, setMetodoPago] = useState<"BANK_TRANSFER" | "MERCADO_PAGO">("BANK_TRANSFER");
   // Se genera una vez al montar y se reutiliza en los reintentos de esta visita (doble clic, red caída).
   const [claveSolicitud] = useState(generarClaveSolicitud);
   const resumenErrores = useRef<HTMLDivElement>(null);
@@ -142,6 +152,51 @@ export function FormularioCheckout({ compraHabilitada, address, openingHours, pi
 
     iniciarEnvio(async () => {
       try {
+        if (metodoPago === "MERCADO_PAGO") {
+          const resultado = await iniciarPagoMercadoPagoAction(entrada);
+          switch (resultado.tipo) {
+            case "ok":
+              try {
+                sessionStorage.setItem(
+                  "lb-mp-carrito-" + resultado.token,
+                  JSON.stringify(
+                    lineasEnviadas.map((linea) => ({
+                      productoId: linea.productoId,
+                      varianteId: linea.varianteId,
+                      cantidad: linea.cantidad,
+                      precio: linea.precio,
+                    })),
+                  ),
+                );
+              } catch {
+                // Si el almacenamiento temporal no está disponible, se conserva el carrito.
+              }
+              window.location.assign(resultado.url);
+              return;
+            case "campos":
+              setErrores(resultado.errores);
+              if (resultado.errores.carrito || resultado.errores.general || resultado.errores.claveSolicitud) {
+                setMensajeGeneral(MENSAJE_ERROR_AMIGABLE);
+              }
+              enfocarPrimerError(resultado.errores);
+              return;
+            case "cambios":
+              setAvisosCambios(mensajesDeCambios(resultado.cambios, lineasEnviadas));
+              almacenCarrito().reemplazar(resultado.lineas);
+              resumenErrores.current?.focus();
+              return;
+            case "sin-whatsapp":
+              setMensajeGeneral(MENSAJE_COMPRA_NO_DISPONIBLE);
+              return;
+            case "no-disponible":
+              setMensajeGeneral("Mercado Pago no está disponible. Elegí transferencia para continuar.");
+              return;
+            default:
+              setMensajeGeneral(MENSAJE_ERROR_AMIGABLE);
+              return;
+          }
+        }
+
         const resultado = await confirmarPedidoAction(entrada);
         switch (resultado.tipo) {
           case "ok":
@@ -164,6 +219,9 @@ export function FormularioCheckout({ compraHabilitada, address, openingHours, pi
             return;
           case "sin-whatsapp":
             setMensajeGeneral(MENSAJE_COMPRA_NO_DISPONIBLE);
+            return;
+          case "pago-pendiente":
+            setMensajeGeneral("Tenés un pago de Mercado Pago en curso. Retomalo desde el enlace de ese pedido antes de elegir otro medio.");
             return;
           default:
             setMensajeGeneral(MENSAJE_ERROR_AMIGABLE);
@@ -288,6 +346,41 @@ export function FormularioCheckout({ compraHabilitada, address, openingHours, pi
           errores={errores}
         />
 
+        <fieldset className="grid gap-3 rounded-lg border border-border bg-card p-4">
+          <legend className="px-1 font-heading text-lg font-bold">Medio de pago</legend>
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="radio"
+              name="medio-pago"
+              value="BANK_TRANSFER"
+              checked={metodoPago === "BANK_TRANSFER"}
+              onChange={() => setMetodoPago("BANK_TRANSFER")}
+              className="mt-1"
+            />
+            <span>
+              <span className="block font-semibold">Transferencia bancaria</span>
+              <span className="text-sm text-muted-foreground">Recibís los datos y enviás el comprobante por WhatsApp.</span>
+            </span>
+          </label>
+          <label className={mercadoPagoHabilitado ? "flex cursor-pointer items-start gap-3" : "flex cursor-not-allowed items-start gap-3 opacity-60"}>
+            <input
+              type="radio"
+              name="medio-pago"
+              value="MERCADO_PAGO"
+              checked={metodoPago === "MERCADO_PAGO"}
+              onChange={() => setMetodoPago("MERCADO_PAGO")}
+              disabled={!mercadoPagoHabilitado}
+              className="mt-1"
+            />
+            <span>
+              <span className="block font-semibold">Mercado Pago</span>
+              <span className="text-sm text-muted-foreground">
+                {mercadoPagoHabilitado ? "Pagás en el sitio seguro de Mercado Pago." : "No disponible en este momento."}
+              </span>
+            </span>
+          </label>
+        </fieldset>
+
         <section aria-labelledby="titulo-retiro" className="rounded-lg border border-border bg-card p-4">
           <h2 id="titulo-retiro" className="font-heading text-lg font-bold">
             Retiro en el local
@@ -314,7 +407,13 @@ export function FormularioCheckout({ compraHabilitada, address, openingHours, pi
             disabled={enviando}
             className="rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {enviando ? "Confirmando…" : "Confirmar pedido"}
+            {enviando
+              ? metodoPago === "MERCADO_PAGO"
+                ? "Abriendo Mercado Pago…"
+                : "Confirmando…"
+              : metodoPago === "MERCADO_PAGO"
+                ? "Pagar con Mercado Pago"
+                : "Confirmar pedido"}
           </button>
         ) : (
           <p className="rounded-lg border border-border bg-card p-4 text-accent-foreground">

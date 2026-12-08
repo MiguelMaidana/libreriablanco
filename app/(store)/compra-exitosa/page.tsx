@@ -3,8 +3,10 @@ import Link from "next/link";
 import { BotonWhatsApp } from "@/components/shared/BotonWhatsApp";
 import { DatosNoDisponibles } from "@/components/shared/DatosNoDisponibles";
 import { DatosTransferencia } from "@/components/store/DatosTransferencia";
+import { EstadoPagoMercadoPago } from "./EstadoPagoMercadoPago";
 import { obtenerConfiguracionCompra, obtenerDatosTransferencia } from "@/services/configuracion-compra";
 import { obtenerPedidoPorToken } from "@/services/compra-datos";
+import { obtenerEstadoPagoMercadoPago } from "@/services/mercado-pago";
 import { formatearPrecio } from "@/utils/formato";
 import { mensajeComprobante, mensajeConsultaEnvio } from "@/utils/plantillas";
 import { armarUrlWhatsApp } from "@/utils/whatsapp";
@@ -42,19 +44,46 @@ export default async function CompraExitosaPage({ searchParams }: { searchParams
   const crudos = await searchParams;
   const token = primerValor(crudos.token).trim();
 
-  const [config, transferencia, pedido] = await Promise.all([
+  const [config, transferencia, pedido, estadoPago] = await Promise.all([
     obtenerConfiguracionCompra(),
     obtenerDatosTransferencia(),
     obtenerPedidoPorToken(token),
+    obtenerEstadoPagoMercadoPago(token),
   ]);
 
-  if (!config.ok || !transferencia.ok || !pedido.ok) return <DatosNoDisponibles href="/tienda" />;
+  if (!config.ok || !pedido.ok) return <DatosNoDisponibles href="/tienda" />;
   if (!pedido.data) return <PedidoNoEncontrado />;
+  if (!estadoPago) return <DatosNoDisponibles href="/tienda" />;
 
   const { numeroPedido, total } = pedido.data;
   const { numeroWhatsApp, proofTemplate, shippingTemplate, address, openingHours, pickupText } = config.data;
   const urlComprobante = armarUrlWhatsApp(numeroWhatsApp, mensajeComprobante(proofTemplate, numeroPedido, total));
   const urlConsultaEnvio = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaEnvio(shippingTemplate, numeroPedido));
+
+  if (estadoPago?.paymentMethod === "MERCADO_PAGO") {
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
+        <EstadoPagoMercadoPago inicial={estadoPago} />
+        <section aria-labelledby="titulo-retiro" className="rounded-lg border border-border bg-card p-4">
+          <h2 id="titulo-retiro" className="font-heading text-lg font-bold">Retiro en el local</h2>
+          {address ? <p className="mt-2">{address}</p> : null}
+          {openingHours ? <p className="text-muted-foreground">{openingHours}</p> : null}
+          <p className="mt-2 text-muted-foreground">{pickupText}</p>
+          {urlConsultaEnvio ? (
+            <p className="mt-2">
+              ¿Necesitás envío?{" "}
+              <a href={urlConsultaEnvio} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">
+                Consultanos por WhatsApp
+              </a>
+              .
+            </p>
+          ) : null}
+        </section>
+      </div>
+    );
+  }
+
+  if (!transferencia.ok) return <DatosNoDisponibles href="/tienda" />;
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">

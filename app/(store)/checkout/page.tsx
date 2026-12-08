@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { DatosNoDisponibles } from "@/components/shared/DatosNoDisponibles";
 import { FormularioCheckout } from "@/components/store/FormularioCheckout";
 import { obtenerConfiguracionCompra } from "@/services/configuracion-compra";
+import { mercadoPagoDisponible } from "@/services/mercado-pago";
 import { mensajeConsultaEnvio } from "@/utils/plantillas";
 import { armarUrlWhatsApp } from "@/utils/whatsapp";
 
 export const metadata: Metadata = {
   title: "Finalizar compra",
-  description: "Completá tus datos para confirmar el pedido. Pagás por transferencia y retirás en el local.",
+  description: "Completá tus datos, elegí cómo pagar y coordiná el retiro en el local.",
 };
 
 export default async function CheckoutPage() {
@@ -23,6 +24,7 @@ export default async function CheckoutPage() {
       <div className="mt-6">
         <FormularioCheckout
           compraHabilitada={compraHabilitada}
+          mercadoPagoHabilitado={mercadoPagoDisponible()}
           address={address}
           openingHours={openingHours}
           pickupText={pickupText}

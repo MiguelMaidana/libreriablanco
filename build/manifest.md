@@ -113,3 +113,19 @@ Rollback: la migración es transaccional y aditiva. Si ya existen comprobantes o
 - [ ] DEV — fecha: ____ · responsable: ____
 - [ ] QA — fecha: ____ · responsable: ____
 - [ ] PROD — fecha: ____ · responsable: ____
+
+## 2026-12-15 · mercado-pago
+
+Propósito: habilitar Checkout Pro en modo prueba, verificar notificaciones y registrar intentos, confirmaciones e incidencias de pago.
+Design: `tsoft-dev/mercado-pago/design.md`
+
+| Orden | Artefacto o paso | Tipo | Propósito | Depende de | Validación |
+|-------|------------------|------|-----------|------------|------------|
+| 1 | `supabase/migrations/20261215120000_mercado_pago.sql` | SQL (migración) | Ampliar el medio de pago y agregar la persistencia y las operaciones de Mercado Pago | Migraciones de ARCA y admin-pedidos, e integración completa de la etapa 2 | En el ambiente de prueba autorizado, verificar RLS, privilegios y operaciones de pago después de aplicar la migración sin seed |
+| 2 | Configurar Checkout Pro de prueba | Paso manual | Cargar `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_WEBHOOK_URL` y `MP_RETURN_URL_BASE` en el entorno servidor del preview público autorizado de Vercel. Configurar en Mercado Pago la entrega de avisos de prueba a la ruta del webhook | 1 | Verificar la configuración sin revelar valores y comprobar que el checkout ofrece Mercado Pago en modo prueba |
+| 3 | Validar sandbox en el preview público | Paso manual diferido | Probar el retorno y la entrega del webhook de prueba. Verificar rechazo, reintento, aprobación, confirmación única y detalle administrativo | 2 | Registrar el resultado en el ambiente autorizado. La prueba manual no condiciona el cierre de la feature |
+
+### Ejecución en el preview de prueba (la marca el responsable humano)
+- [ ] Migración aplicada y verificada — fecha: ____ · responsable: ____
+- [ ] Configuración de prueba verificada — fecha: ____ · responsable: ____
+- [ ] Prueba manual de sandbox — fecha: ____ · responsable: ____
