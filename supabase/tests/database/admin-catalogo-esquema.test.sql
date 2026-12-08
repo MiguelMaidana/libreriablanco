@@ -283,7 +283,7 @@ select throws_ok(
   '23514', null, 'audit_logs rechaza una acción desconocida'
 );
 select throws_ok(
-  $$insert into public.audit_logs (admin_user_id, action, entity_type) values ('aaaaaaaa-0000-0000-0000-0000000000e1', 'PRODUCT_CREATE', 'ORDER')$$,
+  $$insert into public.audit_logs (admin_user_id, action, entity_type) values ('aaaaaaaa-0000-0000-0000-0000000000e1', 'PRODUCT_CREATE', 'ENTIDAD_INEXISTENTE')$$,
   '23514', null, 'audit_logs rechaza una entidad desconocida'
 );
 

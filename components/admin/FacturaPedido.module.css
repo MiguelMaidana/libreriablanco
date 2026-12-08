@@ -1,0 +1,9 @@
+.soloPantalla {
+  display: block;
+}
+
+@media print {
+  .soloPantalla {
+    display: none !important;
+  }
+}

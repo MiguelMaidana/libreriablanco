@@ -3,6 +3,7 @@ import { DatosNoDisponibles } from "@/components/shared/DatosNoDisponibles";
 import { FormularioCheckout } from "@/components/store/FormularioCheckout";
 import { obtenerConfiguracionCompra } from "@/services/configuracion-compra";
 import { mercadoPagoDisponible } from "@/services/mercado-pago";
+import { MENSAJE_COMPRA_NO_DISPONIBLE, MENSAJE_COMPRA_PAUSADA } from "@/lib/content/compra";
 import { mensajeConsultaEnvio } from "@/utils/plantillas";
 import { armarUrlWhatsApp } from "@/utils/whatsapp";
 
@@ -15,7 +16,7 @@ export default async function CheckoutPage() {
   const config = await obtenerConfiguracionCompra();
   if (!config.ok) return <DatosNoDisponibles href="/checkout" />;
 
-  const { compraHabilitada, numeroWhatsApp, shippingTemplate, phone, email, address, openingHours, pickupText } = config.data;
+  const { compraHabilitada, compraPausada, numeroWhatsApp, shippingTemplate, phone, email, address, openingHours, pickupText } = config.data;
   const urlConsultaEnvio = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaEnvio(shippingTemplate));
 
   return (
@@ -30,6 +31,7 @@ export default async function CheckoutPage() {
           pickupText={pickupText}
           urlConsultaEnvio={urlConsultaEnvio}
           contacto={{ phone, email }}
+          mensajeNoDisponible={compraPausada ? MENSAJE_COMPRA_PAUSADA : MENSAJE_COMPRA_NO_DISPONIBLE}
         />
       </div>
     </div>

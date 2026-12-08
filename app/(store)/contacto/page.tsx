@@ -19,7 +19,7 @@ export default async function ContactoPage() {
   const { address, phone, email, opening_hours: horarios } = config.data;
   const hrefTel = hrefTelefono(phone);
   const numeroWhatsApp = esNumeroWhatsApp(config.data.whatsapp_number) ? config.data.whatsapp_number : null;
-  const urlWhatsApp = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaGeneral());
+  const urlWhatsApp = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaGeneral(config.data.whatsapp_general_template));
   const emailSeguro = email && EMAIL_VALIDO.test(email) ? email : null;
 
   const filas: Array<{ titulo: string; contenido: React.ReactNode }> = [];

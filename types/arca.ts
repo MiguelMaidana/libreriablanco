@@ -16,6 +16,7 @@ export type PedidoFacturacionArca = {
   numero: string;
   totalCentavos: number;
   pagoConfirmado: boolean;
+  estadoPedido: "NEW" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
   tipoDocumento: "DNI" | "CUIT" | null;
   numeroDocumento: string | null;
   condicionFiscal: CondicionFiscalArca | null;
@@ -52,14 +53,14 @@ export type ComprobanteArca = {
   numero: number;
   cae: string | null;
   caeVencimiento: string | null;
-  estado: "reservado" | "incierto" | "rechazado" | "autorizado" | "requiere_revision";
+  estado: "reservado" | "incierto" | "rechazado" | "autorizado" | "requiere_revision" | "ausente_confirmado";
   totalCentavos: number;
   detalles: DetalleFiscalArca[];
   payload?: Record<string, unknown>;
   attemptId?: string;
 };
 
-export type RespuestaArca<T> = { ok: true; data: T } | { ok: false; codigo: "no_encontrado" | "sin_permiso" | "invalido" | "ocupado" | "incierto" | "rechazado" | "error" };
+export type RespuestaArca<T> = { ok: true; data: T } | { ok: false; codigo: "no_encontrado" | "sin_permiso" | "sin_configuracion" | "invalido" | "ocupado" | "incierto" | "rechazado" | "error" };
 
 export type RespuestaWsfeArca = {
   resultado: "A" | "R";

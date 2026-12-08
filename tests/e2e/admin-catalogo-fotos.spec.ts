@@ -47,7 +47,7 @@ test("sube una foto con URL firmada, se confirma en el servidor y queda guardada
   await loginAdminE2e(page, admin);
   await page.goto("/admin/productos/nuevo");
   await completarProductoMinimoE2e(page, { nombre, categoria: categoria.nombre, precio: "1500" });
-  await page.getByLabel("Publicado en la tienda").check();
+  await page.getByLabel("Mostrar en la tienda").check();
 
   await page.getByTestId("entrada-fotos").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: PNG_MINIMO });
   await expect(page.getByTestId("foto-producto")).toHaveCount(1);

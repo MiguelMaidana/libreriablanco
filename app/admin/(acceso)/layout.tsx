@@ -1,3 +1,6 @@
+// Lee la sesión (cookies) en cada pedido: sin esto, el build sin variables de entorno intenta prerenderizar y falla.
+export const dynamic = "force-dynamic";
+
 /**
  * Contenedor de las pantallas sin menú (ingreso y cambio de contraseña): la tarjeta queda centrada en vertical y en
  * horizontal, con ancho máximo y márgenes en celular. La marca la muestra cada pantalla (`MarcaAdmin`), una sola vez.

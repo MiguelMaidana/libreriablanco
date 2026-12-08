@@ -5,8 +5,8 @@ import { armarUrlWhatsApp, mensajeConsultaGeneral } from "@/utils/whatsapp";
  * Barra superior con el texto de la spec 78. La parte "Consultanos por WhatsApp" es enlace solo si hay
  * número válido; sin número queda como texto plano. En mobile se muestra la versión corta.
  */
-export function BarraInformativa({ numeroWhatsApp }: { numeroWhatsApp: string | null }) {
-  const url = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaGeneral());
+export function BarraInformativa({ numeroWhatsApp, plantilla }: { numeroWhatsApp: string | null; plantilla?: string }) {
+  const url = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaGeneral(plantilla));
 
   function Enlace({ texto }: { texto: string }) {
     return url ? (

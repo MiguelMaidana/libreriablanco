@@ -10,6 +10,8 @@ type FilaConfiguracionCompra = {
   email: string | null;
   opening_hours: string | null;
   whatsapp_number: string | null;
+  whatsapp_general_template: string;
+  purchase_enabled: boolean;
   pickup_text: string;
   whatsapp_proof_template: string;
   whatsapp_shipping_template: string;
@@ -24,12 +26,12 @@ type FilaTransferencia = {
 };
 
 const COLUMNAS_COMPRA =
-  "address,phone,email,opening_hours,whatsapp_number,pickup_text,whatsapp_proof_template,whatsapp_shipping_template";
+  "address,phone,email,opening_hours,whatsapp_number,whatsapp_general_template,purchase_enabled,pickup_text,whatsapp_proof_template,whatsapp_shipping_template";
 const COLUMNAS_TRANSFERENCIA = "transfer_alias,transfer_cbu,transfer_holder,transfer_bank,transfer_instructions";
 
 /**
  * Configuración que necesitan el carrito y el checkout (con el cliente anónimo, sujeto a RLS). Con `cache` de React se
- * hace una sola lectura por petición. `compraHabilitada` es verdadero solo con un número de WhatsApp válido (RF-09d).
+ * hace una sola lectura por petición. La compra requiere el interruptor activo y un WhatsApp válido.
  * Nunca lanza: ante un fallo registra el detalle en el log del servidor y devuelve `{ ok: false }`.
  */
 export const obtenerConfiguracionCompra = cache(async (): Promise<Resultado<ConfiguracionCompra>> => {
@@ -49,7 +51,9 @@ export const obtenerConfiguracionCompra = cache(async (): Promise<Resultado<Conf
     return {
       ok: true,
       data: {
-        compraHabilitada: numeroWhatsApp !== null,
+        compraHabilitada: fila.purchase_enabled && numeroWhatsApp !== null,
+        compraPausada: !fila.purchase_enabled,
+        whatsappGeneralTemplate: fila.whatsapp_general_template,
         numeroWhatsApp,
         address: fila.address,
         openingHours: fila.opening_hours,

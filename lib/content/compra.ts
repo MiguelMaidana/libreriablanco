@@ -5,6 +5,8 @@ import type { CondicionFiscal, TipoDocumento } from "@/types/pedidos";
 export const MENSAJE_COMPRA_NO_DISPONIBLE =
   "La compra online no está disponible por el momento. Consultanos por teléfono o email.";
 
+export const MENSAJE_COMPRA_PAUSADA = "El comercio pausó las compras por el momento. Tu carrito sigue guardado; podés volver a intentarlo más tarde.";
+
 export const MENSAJE_ERROR_AMIGABLE = "No pudimos completar la operación. Intentá nuevamente.";
 
 export const MENSAJE_TRANSFERENCIA_POR_WHATSAPP = "Te enviamos los datos de transferencia por WhatsApp";

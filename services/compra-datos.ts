@@ -133,6 +133,11 @@ async function compraHabilitada(): Promise<boolean> {
   return configuracion.ok && configuracion.data.compraHabilitada;
 }
 
+async function compraPausada(): Promise<boolean> {
+  const configuracion = await obtenerConfiguracionCompra();
+  return configuracion.ok && configuracion.data.compraPausada;
+}
+
 async function numeroWhatsApp(): Promise<string | null> {
   const configuracion = await obtenerConfiguracionCompra();
   return configuracion.ok ? configuracion.data.numeroWhatsApp : null;
@@ -147,6 +152,7 @@ function aleatorioSeguro(): number {
 /** Dependencias reales de `confirmarPedido` y `registrarArrepentimiento`. */
 export const depsReales: DependenciasPedidos & DependenciasArrepentimiento = {
   compraHabilitada,
+  compraPausada,
   leerCatalogo: leerCatalogoParaCarrito,
   crearPedido: crearPedidoEnBase,
   guardar: guardarSolicitudArrepentimiento,

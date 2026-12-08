@@ -21,7 +21,7 @@ type PropsCampo = PropsBase & {
 };
 
 const CLASE_CONTROL =
-  "w-full rounded-md border bg-card px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
+  "min-h-11 w-full rounded-md border bg-card px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
 
 function claseControl(error: string | undefined): string {
   return `${CLASE_CONTROL} ${error ? "border-accent-foreground" : "border-input"}`;

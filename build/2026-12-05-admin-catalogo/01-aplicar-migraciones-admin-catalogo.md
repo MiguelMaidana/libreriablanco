@@ -81,4 +81,4 @@ where schemaname = 'public' and indexname in ('products_sku_unico', 'categories_
 
 ## Rollback
 
-Solo en un ambiente sin datos reales (por ejemplo, un DEV recién creado): borrar las funciones `admin_catalog_*`, las vistas nuevas, las tablas nuevas y las columnas agregadas (incluidas `vat_rate` y `vat_rate_snapshot`), los índices únicos, y restaurar `create_order` anterior y las restricciones previas de `audit_logs`. En un ambiente con datos reales no se hace rollback automático: se corrige con una migración nueva.
+Solo en un ambiente sin datos reales (por ejemplo, un DEV recién creado): borrar las funciones `admin_catalog_*`, eliminar `admin_products_view` y restaurar `public.catalog_products` a su definición anterior a estas migraciones (incluida la opción `security_invoker`), borrar las tablas nuevas y las columnas agregadas (incluidas `vat_rate` y `vat_rate_snapshot`), los índices únicos, y restaurar `create_order` anterior y las restricciones previas de `audit_logs`. En un ambiente con datos reales no se hace rollback automático: se corrige con una migración nueva.

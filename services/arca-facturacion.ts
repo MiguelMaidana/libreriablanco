@@ -21,6 +21,15 @@ type DatosPayload = {
   documentType: number; documentNumber: string; totalCentavos: number; netoCentavos: number;
   ivaCentavos: number; exentoCentavos: number; date: string;
 };
+type RequiereConfirmacionFiscal = { requiereNuevaConfirmacion: true; estado: ComprobanteArca["estado"] | null };
+class EmisorArcaSinConfiguracion extends Error {}
+class DatosPedidoFacturacionInvalidos extends Error {}
+
+type DatosFacturaCalculados = {
+  tipo: TipoComprobanteArca;
+  detalleComprobante: ReturnType<typeof adaptarDetalleSegunTipo>;
+  totales: ReturnType<typeof construirTotalesWsfe>;
+};
 
 function monto(centavos: number): number {
   return Number((centavos / 100).toFixed(2));
@@ -31,6 +40,7 @@ function fechaSql(fechaArca: string): string {
 }
 
 function emisorDesdeEntorno(): EmisorArca {
+  if (!process.env.ARCA_CUIT || !process.env.ARCA_PUNTO_VENTA) throw new EmisorArcaSinConfiguracion();
   const condicion = process.env.ARCA_EMISOR_CONDICION ?? "RESPONSABLE_INSCRIPTO";
   if (condicion !== "RESPONSABLE_INSCRIPTO" && condicion !== "MONOTRIBUTISTA") throw new Error("ARCA_EMISOR_CONDICION no es válida");
   const puntoVenta = Number(requireEnv("ARCA_PUNTO_VENTA", process.env.ARCA_PUNTO_VENTA));
@@ -38,6 +48,41 @@ function emisorDesdeEntorno(): EmisorArca {
   const cuit = requireEnv("ARCA_CUIT", process.env.ARCA_CUIT);
   if (!/^\d{11}$/.test(cuit)) throw new Error("ARCA_CUIT no tiene un formato válido");
   return { cuit, condicion, puntoVenta };
+}
+
+function calcularDatosFactura(pedido: PedidoFacturacionArca, entrada: EntradaVistaPreviaArca, emisor: EmisorArca): DatosFacturaCalculados {
+  let condicion: ReturnType<typeof normalizarReceptor>["condicion"];
+  try {
+    validarPedidoFacturable(pedido);
+    if (pedido.estadoPedido !== "CONFIRMED" && pedido.estadoPedido !== "COMPLETED") throw new Error("Pedido no facturable");
+    condicion = normalizarReceptor(pedido).condicion;
+  } catch {
+    throw new DatosPedidoFacturacionInvalidos();
+  }
+  let tipo: TipoComprobanteArca;
+  try {
+    tipo = seleccionarTipoComprobante(emisor, condicion);
+  } catch {
+    throw new DatosPedidoFacturacionInvalidos();
+  }
+  const ajustes = new Map<string, AlicuotaIvaArca>();
+  for (const ajuste of entrada.alicuotas) {
+    if (ajustes.has(ajuste.orderItemId)) throw new Error("Ajustes fiscales inválidos");
+    ajustes.set(ajuste.orderItemId, ajuste.alicuota);
+  }
+  if ([...ajustes.keys()].some((id) => !pedido.items.some((item) => item.id === id))) throw new Error("Ajustes fiscales inválidos");
+  try {
+    const detalles = armarDetalleFiscal(pedido.items, ajustes);
+    const detalleComprobante = adaptarDetalleSegunTipo(detalles, tipo);
+    const totales = construirTotalesWsfe(detalleComprobante, tipo);
+    return { tipo, detalleComprobante, totales };
+  } catch {
+    throw new DatosPedidoFacturacionInvalidos();
+  }
+}
+
+function codigoErrorEmisor(error: unknown): "sin_configuracion" | "error" {
+  return error instanceof EmisorArcaSinConfiguracion ? "sin_configuracion" : "error";
 }
 
 function normalizarReceptor(pedido: PedidoFacturacionArca) {
@@ -62,12 +107,14 @@ function construirPayload(
   const documentoTipo = receptor.tipoDocumento === "CUIT" ? 80 : receptor.tipoDocumento === "DNI" ? 96 : 99;
   return {
     issuerCuit: emisor.cuit,
+    issuerCondition: emisor.condicion,
     pointOfSale: emisor.puntoVenta,
     voucherType: tipo,
     voucherNumber: numero,
     documentType: documentoTipo,
     documentNumber: receptor.numeroDocumento,
     condition: receptor.condicion,
+    businessName: pedido.razonSocial,
     date: fechaArca(),
     totalCentavos: totales.totalCentavos,
     netoCentavos: tipo === "C" ? totales.totalCentavos : totales.netoCentavos,
@@ -115,29 +162,24 @@ export async function prepararFacturaConActor(entrada: EntradaVistaPreviaArca, a
   if (!actor.esSuperadmin && !actor.permisos.has("INVOICES:VIEW")) return { ok: false as const, codigo: "sin_permiso" as const };
   const pedido = await leerPedidoParaFactura(entrada.orderId);
   if (!pedido) return { ok: false as const, codigo: "no_encontrado" as const };
+  let emisor: EmisorArca;
   try {
-    validarPedidoFacturable(pedido);
-    const emisor = emisorDesdeEntorno();
-    const condicion = normalizarReceptor(pedido).condicion;
-    const tipo = seleccionarTipoComprobante(emisor, condicion);
-    const ajustes = new Map<string, AlicuotaIvaArca>();
-    for (const ajuste of entrada.alicuotas) {
-      if (ajustes.has(ajuste.orderItemId)) throw new Error("Hay ajustes repetidos para un ítem");
-      ajustes.set(ajuste.orderItemId, ajuste.alicuota);
-    }
-    if ([...ajustes.keys()].some((id) => !pedido.items.some((item) => item.id === id))) throw new Error("El ajuste incluye un ítem ajeno al pedido");
-    const detalles = armarDetalleFiscal(pedido.items, ajustes);
-    const detalleComprobante = adaptarDetalleSegunTipo(detalles, tipo);
-    const totales = construirTotalesWsfe(detalleComprobante, tipo);
+    emisor = emisorDesdeEntorno();
+  } catch (error) {
+    return { ok: false as const, codigo: codigoErrorEmisor(error) };
+  }
+  try {
+    const { tipo, detalleComprobante, totales } = calcularDatosFactura(pedido, entrada, emisor);
     return { ok: true as const, data: { tipo, totalCentavos: totales.totalCentavos, netoCentavos: totales.netoCentavos, ivaCentavos: totales.ivaCentavos, exentoCentavos: totales.exentoCentavos, detalles: detalleComprobante } };
-  } catch {
-    return { ok: false as const, codigo: "invalido" as const };
+  } catch (error) {
+    if (error instanceof DatosPedidoFacturacionInvalidos) return { ok: false as const, codigo: "invalido" as const };
+    return { ok: false as const, codigo: "error" as const };
   }
 }
 
 export async function emitirFactura(
   entrada: EntradaVistaPreviaArca & { reintentoTrasAusencia?: boolean },
-): Promise<RespuestaArca<ComprobanteArca | { requiereNuevaConfirmacion: true }>> {
+): Promise<RespuestaArca<ComprobanteArca | RequiereConfirmacionFiscal>> {
   const actor = await obtenerActor("CREATE");
   if (!actor) return { ok: false, codigo: "sin_permiso" };
   return emitirFacturaConActor(entrada, actor);
@@ -145,23 +187,26 @@ export async function emitirFactura(
 
 export async function emitirFacturaConActor(
   entrada: EntradaVistaPreviaArca & { reintentoTrasAusencia?: boolean }, actor: ActorFacturacionArca,
-): Promise<RespuestaArca<ComprobanteArca | { requiereNuevaConfirmacion: true }>> {
+): Promise<RespuestaArca<ComprobanteArca | RequiereConfirmacionFiscal>> {
   if (!actor.esSuperadmin && !actor.permisos.has("INVOICES:CREATE")) return { ok: false, codigo: "sin_permiso" };
   const pedido = await leerPedidoParaFactura(entrada.orderId);
   if (!pedido) return { ok: false, codigo: "no_encontrado" };
+  let emisor: EmisorArca;
   try {
-    validarPedidoFacturable(pedido);
-    const emisor = emisorDesdeEntorno();
-    const receptor = normalizarReceptor(pedido);
-    const tipo = seleccionarTipoComprobante(emisor, receptor.condicion);
-    const ajustes = new Map(entrada.alicuotas.map((ajuste) => [ajuste.orderItemId, ajuste.alicuota]));
-    if (ajustes.size !== entrada.alicuotas.length || [...ajustes.keys()].some((id) => !pedido.items.some((item) => item.id === id))) {
-      throw new Error("Los ajustes fiscales no corresponden al pedido");
-    }
-    const detalles = armarDetalleFiscal(pedido.items, ajustes);
-    const detalleComprobante = adaptarDetalleSegunTipo(detalles, tipo);
-    const totales = construirTotalesWsfe(detalleComprobante, tipo);
-    if (totales.totalCentavos !== pedido.totalCentavos) throw new Error("El desglose alteraría el total cobrado");
+    emisor = emisorDesdeEntorno();
+  } catch (error) {
+    return { ok: false, codigo: codigoErrorEmisor(error) };
+  }
+  let calculados: DatosFacturaCalculados;
+  try {
+    calculados = calcularDatosFactura(pedido, entrada, emisor);
+  } catch (error) {
+    if (error instanceof DatosPedidoFacturacionInvalidos) return { ok: false, codigo: "invalido" };
+    return { ok: false, codigo: "error" };
+  }
+  const { tipo, detalleComprobante, totales } = calculados;
+  if (totales.totalCentavos !== pedido.totalCentavos) return { ok: false, codigo: "invalido" };
+  try {
     const credenciales = await obtenerCredenciales();
     const ticket = await obtenerTicketAcceso(credenciales);
     const ultimo = await obtenerUltimoAutorizado(ticket, emisor.cuit, emisor.puntoVenta, tipo);
@@ -184,7 +229,7 @@ export async function emitirFacturaConActor(
             return factura ? { ok: true, data: factura } : { ok: false, codigo: "incierto" };
           }
           await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "occupied", { occupied_by_other: true });
-          return { ok: true, data: { requiereNuevaConfirmacion: true } };
+          return { ok: true, data: { requiereNuevaConfirmacion: true, estado: "requiere_revision" } };
         }
         if (consulta.tipo === "inconcluso") {
           await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "uncertain");
@@ -216,24 +261,32 @@ export async function consultarFactura(orderId: string): Promise<RespuestaArca<C
   }
 }
 
-export async function reconciliarFactura(orderId: string): Promise<RespuestaArca<ComprobanteArca | { requiereNuevaConfirmacion: true }>> {
+export async function reconciliarFactura(orderId: string): Promise<RespuestaArca<ComprobanteArca | RequiereConfirmacionFiscal>> {
   const actor = await obtenerActor("CREATE");
   if (!actor) return { ok: false, codigo: "sin_permiso" };
   try {
     const factura = await leerFacturaEnBase(actor.id, orderId);
-    if (!factura || !["reserved", "incierto"].includes(factura.estado) || !factura.attemptId || !factura.payload) return { ok: false, codigo: "invalido" };
+    if (!factura || !["reservado", "incierto"].includes(factura.estado) || !factura.attemptId || !factura.payload) return { ok: false, codigo: "invalido" };
     const emisor = emisorDesdeEntorno();
     const ticket = await obtenerTicketAcceso(await obtenerCredenciales());
     const xml = await consultarComprobante(ticket, emisor.cuit, factura.puntoVenta, factura.tipo, factura.numero);
     const resultado = interpretarConsultaComprobante(xml);
     if (resultado.tipo === "inconcluso") return { ok: false, codigo: "incierto" };
     if (resultado.tipo === "ausente") {
-      await actualizarIntentoEnBase(actor.id, factura.attemptId, "absent", { consulted: true });
-      return { ok: true, data: { requiereNuevaConfirmacion: true } };
+      const payload = factura.payload ?? {};
+      const tipoNumerico = factura.tipo === "A" ? 1 : factura.tipo === "B" ? 6 : 11;
+      await actualizarIntentoEnBase(actor.id, factura.attemptId, "absent", {
+        consulted: true,
+        issuer_cuit: payload.issuerCuit,
+        point_of_sale: factura.puntoVenta,
+        voucher_type: tipoNumerico,
+        voucher_number: factura.numero,
+      });
+      return { ok: true, data: { requiereNuevaConfirmacion: true, estado: "ausente_confirmado" } };
     }
     if (!coincideComprobanteConsultado(factura.payload, resultado.datos)) {
       await actualizarIntentoEnBase(actor.id, factura.attemptId, "occupied", { occupied_by_other: true });
-      return { ok: true, data: { requiereNuevaConfirmacion: true } };
+      return { ok: true, data: { requiereNuevaConfirmacion: true, estado: "requiere_revision" } };
     }
     await actualizarIntentoEnBase(actor.id, factura.attemptId, "authorized", { cae: resultado.datos.cae, cae_expires_on: fechaSql(resultado.datos.vencimiento) });
     const actualizada = await leerFacturaEnBase(actor.id, orderId);

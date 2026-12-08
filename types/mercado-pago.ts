@@ -55,6 +55,7 @@ export type ResultadoInicioPagoMercadoPago =
   | { tipo: "cambios"; cambios: import("./pedidos").CambioCarrito[]; lineas: import("./pedidos").LineaCarrito[] }
   | { tipo: "sin-whatsapp" }
   | { tipo: "no-disponible" }
+  | { tipo: "compra-pausada" }
   | { tipo: "error" };
 
 export type ResultadoConfirmacionTransferencia = import("./pedidos").ResultadoCheckout | { tipo: "pago-pendiente" };

@@ -30,7 +30,7 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
 
   const { productos, total, pagina, totalPaginas } = resultado.data;
   const numeroWhatsApp = esNumeroWhatsApp(config.data.whatsapp_number) ? config.data.whatsapp_number : null;
-  const urlWhatsApp = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaGeneral());
+  const urlWhatsApp = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaGeneral(config.data.whatsapp_general_template));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">

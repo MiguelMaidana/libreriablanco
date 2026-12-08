@@ -31,6 +31,8 @@ export type LineaEnvio = {
 /** Datos de configuración que necesitan el carrito y el checkout (leídos de `settings`). */
 export type ConfiguracionCompra = {
   compraHabilitada: boolean;
+  compraPausada: boolean;
+  whatsappGeneralTemplate: string;
   numeroWhatsApp: string | null;
   address: string | null;
   openingHours: string | null;
@@ -82,6 +84,7 @@ export type ResultadoCheckout =
   | { tipo: "ok"; token: string }
   | { tipo: "campos"; errores: Record<string, string> }
   | { tipo: "cambios"; cambios: CambioCarrito[]; lineas: LineaCarrito[] }
+  | { tipo: "compra-pausada" }
   | { tipo: "sin-whatsapp" }
   | { tipo: "error" };
 

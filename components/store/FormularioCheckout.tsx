@@ -10,6 +10,7 @@ import { almacenCarrito } from "@/lib/carrito/almacen";
 import { useCarrito } from "@/lib/carrito/useCarrito";
 import {
   MENSAJE_COMPRA_NO_DISPONIBLE,
+  MENSAJE_COMPRA_PAUSADA,
   MENSAJE_ERROR_AMIGABLE,
   textoNoDisponible,
   textoPrecioCambio,
@@ -31,6 +32,7 @@ type Props = {
   /** Enlace de WhatsApp para consultar por envío, ya armado; `null` si no hay número configurado. */
   urlConsultaEnvio: string | null;
   contacto: { phone: string | null; email: string | null };
+  mensajeNoDisponible: string;
 };
 
 type Valores = {
@@ -91,6 +93,7 @@ export function FormularioCheckout({
   pickupText,
   urlConsultaEnvio,
   contacto,
+  mensajeNoDisponible,
 }: Props) {
   const router = useRouter();
   const carrito = useCarrito();
@@ -191,6 +194,9 @@ export function FormularioCheckout({
             case "no-disponible":
               setMensajeGeneral("Mercado Pago no está disponible. Elegí transferencia para continuar.");
               return;
+            case "compra-pausada":
+              setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);
+              return;
             default:
               setMensajeGeneral(MENSAJE_ERROR_AMIGABLE);
               return;
@@ -222,6 +228,9 @@ export function FormularioCheckout({
             return;
           case "pago-pendiente":
             setMensajeGeneral("Tenés un pago de Mercado Pago en curso. Retomalo desde el enlace de ese pedido antes de elegir otro medio.");
+            return;
+          case "compra-pausada":
+            setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);
             return;
           default:
             setMensajeGeneral(MENSAJE_ERROR_AMIGABLE);
@@ -417,7 +426,7 @@ export function FormularioCheckout({
           </button>
         ) : (
           <p className="rounded-lg border border-border bg-card p-4 text-accent-foreground">
-            {MENSAJE_COMPRA_NO_DISPONIBLE}
+            {mensajeNoDisponible}
             {contacto.phone ? ` Teléfono: ${contacto.phone}.` : ""}
             {contacto.email ? ` Email: ${contacto.email}.` : ""}
           </p>

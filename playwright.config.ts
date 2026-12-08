@@ -69,6 +69,9 @@ export default defineConfig({
             "**/admin-seguridad.spec.ts",
             "**/admin-pendientes-heredados.spec.ts",
             "**/admin-catalogo-*.spec.ts",
+            "**/admin-pedidos.spec.ts",
+            "**/admin-facturas.spec.ts",
+            "**/admin-pedidos-qa.spec.ts",
             "**/sin-configuracion.spec.ts",
           ],
         },
@@ -138,6 +141,10 @@ export default defineConfig({
           "admin-catalogo-tienda",
           "admin-catalogo-seguridad",
           "admin-catalogo-qa",
+          // admin-pedidos y admin-facturas limpian todos los pedidos de prueba: no pueden correr a la vez con otros specs.
+          "admin-pedidos",
+          "admin-facturas",
+          "admin-pedidos-qa",
         ].map((spec, indice, specs) => ({
           name: `mutaciones-${spec}`,
           use: { ...devices["Desktop Chrome"] },

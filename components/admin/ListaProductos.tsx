@@ -73,8 +73,8 @@ export function ListaProductos({ productos, permisos }: { productos: FilaProduct
         ))}
       </ul>
 
-      <div className="hidden md:block">
-        <table className="w-full border-collapse text-left">
+      <div className="relative hidden min-w-0 max-w-full overflow-x-auto md:block" role="region" aria-label="Tabla de productos con desplazamiento horizontal" tabIndex={0}>
+        <table className="w-full min-w-[900px] border-collapse text-left">
           <caption className="sr-only">Productos</caption>
           <thead>
             <tr className="border-b border-border text-sm text-muted-foreground">

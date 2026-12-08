@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { registrarAuditoriaE2e } from "./admin";
 import { exigirSupabaseLocal, rest } from "./supabase-local";
 
@@ -183,4 +183,11 @@ export async function completarProductoMinimoE2e(
   await page.locator("#categoriaId").selectOption({ label: datos.categoria });
   if (datos.costo !== undefined) await page.locator("#costo").fill(datos.costo);
   await page.locator("#precio").fill(datos.precio);
+}
+
+/** Abre la sección plegable "Más datos" del formulario de producto (SKU, marca, ISBN, autor, editorial) si está cerrada. */
+export async function abrirMasDatosE2e(page: Page): Promise<void> {
+  const seccion = page.locator("details#mas-datos");
+  if ((await seccion.getAttribute("open")) === null) await seccion.locator("summary").click();
+  await expect(page.locator("#sku")).toBeVisible();
 }

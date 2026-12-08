@@ -4,7 +4,7 @@ import Link from "next/link";
 import { SelectorCantidad } from "@/components/shared/SelectorCantidad";
 import { almacenCarrito } from "@/lib/carrito/almacen";
 import { useCarrito } from "@/lib/carrito/useCarrito";
-import { MENSAJE_COMPRA_NO_DISPONIBLE, TEXTO_CONSULTA_ENVIO } from "@/lib/content/compra";
+import { MENSAJE_COMPRA_NO_DISPONIBLE, MENSAJE_COMPRA_PAUSADA, TEXTO_CONSULTA_ENVIO } from "@/lib/content/compra";
 import { claveDe, subtotalLinea } from "@/utils/carrito";
 import { formatearPrecio, textoUnidades } from "@/utils/formato";
 
@@ -13,13 +13,14 @@ type Props = {
   /** Enlace de WhatsApp para consultar por envío, ya armado; `null` si no hay número configurado. */
   urlConsultaEnvio: string | null;
   contacto: { phone: string | null; email: string | null };
+  compraPausada?: boolean;
 };
 
 const CLASE_BOTON_PRIMARIO =
   "inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:opacity-90";
 
 /** Contenido de `/carrito`: líneas editables, total (sin envío), retiro y "Finalizar compra". */
-export function ContenidoCarrito({ compraHabilitada, urlConsultaEnvio, contacto }: Props) {
+export function ContenidoCarrito({ compraHabilitada, urlConsultaEnvio, contacto, compraPausada = false }: Props) {
   const carrito = useCarrito();
 
   if (!carrito.cargado) {
@@ -118,7 +119,7 @@ export function ContenidoCarrito({ compraHabilitada, urlConsultaEnvio, contacto 
               Finalizar compra
             </button>
             <p id="compra-no-disponible" className="mt-2 text-sm text-accent-foreground">
-              {MENSAJE_COMPRA_NO_DISPONIBLE}
+              {compraPausada ? MENSAJE_COMPRA_PAUSADA : MENSAJE_COMPRA_NO_DISPONIBLE}
               {contacto.phone ? ` Teléfono: ${contacto.phone}.` : ""}
               {contacto.email ? ` Email: ${contacto.email}.` : ""}
             </p>

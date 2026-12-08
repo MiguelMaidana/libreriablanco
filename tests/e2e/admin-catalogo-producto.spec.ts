@@ -10,8 +10,7 @@ import {
   nombreE2e,
   PREFIJO_E2E,
   productoPorNombreE2e,
-  type CategoriaE2e,
-} from "./helpers/catalogo";
+  type CategoriaE2e, abrirMasDatosE2e } from "./helpers/catalogo";
 import { exigirSupabaseLocal } from "./helpers/supabase-local";
 
 test.describe.configure({ mode: "serial" });
@@ -42,11 +41,12 @@ test("alta de un producto con costo, IVA y datos editoriales", async ({ page }) 
   await page.goto("/admin/productos/nuevo");
   await completarProductoMinimoE2e(page, { nombre, categoria: categoria.nombre, precio: "2500", costo: "1000" });
   await expect(page.getByTestId("margen")).toContainText("1.500");
+  await abrirMasDatosE2e(page);
   await page.locator("#sku").fill(`${PREFIJO_E2E}-ALTA`);
   await page.locator("#autor").fill("Autora de prueba");
   await page.locator("#isbn").fill("978-950-0000-00-0");
   await page.locator("#alicuota").selectOption("10.5");
-  await page.getByLabel("Publicado en la tienda").check();
+  await page.getByLabel("Mostrar en la tienda").check();
   await guardar(page);
 
   await page.waitForURL(/\/admin\/productos\?aviso=producto-guardado/);
@@ -76,6 +76,7 @@ test("el SKU repetido se rechaza con un mensaje en el campo", async ({ page }) =
   await loginAdminE2e(page, admin);
   await page.goto("/admin/productos/nuevo");
   await completarProductoMinimoE2e(page, { nombre: nombreE2e("sku-nuevo"), categoria: categoria.nombre, precio: "900" });
+  await abrirMasDatosE2e(page);
   await page.locator("#sku").fill(`  ${PREFIJO_E2E.toLowerCase()}-dup `);
   await guardar(page);
   await expect(page.getByText("Ya existe un producto con ese SKU").first()).toBeVisible();
@@ -102,6 +103,7 @@ test("editar: cambia datos, conserva el costo si no se toca y registra el histor
   await expect(page.locator("#nombre")).toHaveValue(producto.nombre);
   await expect(page.locator("#costo")).toHaveValue("400");
 
+  await abrirMasDatosE2e(page);
   await page.locator("#marca").fill("Marca E2E");
   await page.locator("#precio").fill("1300");
   await guardar(page);

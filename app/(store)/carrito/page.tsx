@@ -14,7 +14,7 @@ export default async function CarritoPage() {
   const config = await obtenerConfiguracionCompra();
   if (!config.ok) return <DatosNoDisponibles href="/carrito" />;
 
-  const { compraHabilitada, numeroWhatsApp, shippingTemplate, phone, email } = config.data;
+  const { compraHabilitada, compraPausada, numeroWhatsApp, shippingTemplate, phone, email } = config.data;
   const urlConsultaEnvio = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaEnvio(shippingTemplate));
 
   return (
@@ -25,6 +25,7 @@ export default async function CarritoPage() {
           compraHabilitada={compraHabilitada}
           urlConsultaEnvio={urlConsultaEnvio}
           contacto={{ phone, email }}
+          compraPausada={compraPausada}
         />
       </div>
     </div>

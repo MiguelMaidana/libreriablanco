@@ -64,7 +64,7 @@ function comoTexto(valor: number | null | undefined): string {
   return valor === null || valor === undefined ? "" : String(valor).replace(".", ",");
 }
 
-function estadoInicial(producto: ProductoAdmin | undefined): Estado {
+function estadoInicial(producto: ProductoAdmin | undefined, modo: Props["modo"]): Estado {
   return {
     nombre: producto?.nombre ?? "",
     categoriaId: producto?.categoriaId ?? "",
@@ -79,7 +79,7 @@ function estadoInicial(producto: ProductoAdmin | undefined): Estado {
     oferta: comoTexto(producto?.oferta),
     costo: comoTexto(producto?.costo),
     alicuota: String(producto?.alicuota ?? ALICUOTA_POR_DEFECTO),
-    publicado: producto?.publicado ?? false,
+    publicado: producto?.publicado ?? modo === "crear",
     disponible: producto?.disponible ?? true,
     destacado: producto?.destacado ?? false,
     prioridad: producto?.prioridad === null || producto?.prioridad === undefined ? "" : String(producto.prioridad),
@@ -129,7 +129,7 @@ function Seccion({ id, titulo, children }: { id: string; titulo: string; childre
 export function FormularioProducto({ modo, producto, categorias, permisos }: Props) {
   const router = useRouter();
   const [enviando, iniciarEnvio] = useTransition();
-  const inicial = useMemo(() => estadoInicial(producto), [producto]);
+  const inicial = useMemo(() => estadoInicial(producto, modo), [modo, producto]);
   const [estado, setEstado] = useState<Estado>(inicial);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -259,18 +259,21 @@ export function FormularioProducto({ modo, producto, categorias, permisos }: Pro
       ) : null}
 
       <fieldset disabled={soloLectura} className="contents">
-        <Seccion id="datos" titulo="Datos del producto">
+        <Seccion id="datos" titulo="Información principal">
           <CampoFormulario id="nombre" etiqueta="Nombre del producto" valor={estado.nombre} onCambiar={(valor) => poner("nombre", valor)} error={errores.nombre} maxLength={LARGOS_CATALOGO.nombre + 40} autoComplete="off" />
           <CampoSelect id="categoriaId" etiqueta="Categoría" valor={estado.categoriaId} onCambiar={(valor) => poner("categoriaId", valor)} error={errores.categoriaId} opciones={opcionesCategoria} />
           <CampoFormulario id="descripcion" etiqueta="Descripción" opcional multilinea valor={estado.descripcion} onCambiar={(valor) => poner("descripcion", valor)} error={errores.descripcion} maxLength={LARGOS_CATALOGO.descripcion + 200} />
-          <CampoFormulario id="marca" etiqueta="Marca" opcional valor={estado.marca} onCambiar={(valor) => poner("marca", valor)} error={errores.marca} maxLength={LARGOS_CATALOGO.marca + 40} autoComplete="off" />
-          <CampoFormulario id="sku" etiqueta="SKU" opcional ayuda="Código interno. No puede repetirse." valor={estado.sku} onCambiar={(valor) => poner("sku", valor)} error={errores.sku} maxLength={LARGOS_CATALOGO.sku + 40} autoComplete="off" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <CampoFormulario id="autor" etiqueta="Autor" opcional valor={estado.autor} onCambiar={(valor) => poner("autor", valor)} error={errores.autor} maxLength={LARGOS_CATALOGO.autor + 40} autoComplete="off" />
-            <CampoFormulario id="editorial" etiqueta="Editorial" opcional valor={estado.editorial} onCambiar={(valor) => poner("editorial", valor)} error={errores.editorial} maxLength={LARGOS_CATALOGO.editorial + 40} autoComplete="off" />
-            <CampoFormulario id="isbn" etiqueta="ISBN" opcional valor={estado.isbn} onCambiar={(valor) => poner("isbn", valor)} error={errores.isbn} maxLength={40} autoComplete="off" />
-            <CampoFormulario id="codigoBarras" etiqueta="Código de barras" opcional valor={estado.codigoBarras} onCambiar={(valor) => poner("codigoBarras", valor)} error={errores.codigoBarras} maxLength={LARGOS_CATALOGO.codigoBarras + 20} autoComplete="off" />
-          </div>
+        </Seccion>
+
+        <Seccion id="fotos" titulo="Fotos">
+          <SeccionFotos
+            fotos={estado.fotos}
+            onFotos={(fotos) => poner("fotos", fotos)}
+            sesion={sesion.current}
+            productoId={producto?.id}
+            error={errores.fotos}
+            soloLectura={soloLectura || !permisos.subirFotos}
+          />
         </Seccion>
 
         <Seccion id="seccion-precio" titulo="Precio">
@@ -295,20 +298,7 @@ export function FormularioProducto({ modo, producto, categorias, permisos }: Pro
             opciones={ALICUOTAS_IVA.map((alicuota) => ({ valor: String(alicuota.valor), texto: alicuota.etiqueta }))}
           />
         </Seccion>
-      </fieldset>
 
-      <Seccion id="fotos" titulo="Fotos">
-        <SeccionFotos
-          fotos={estado.fotos}
-          onFotos={(fotos) => poner("fotos", fotos)}
-          sesion={sesion.current}
-          productoId={producto?.id}
-          error={errores.fotos}
-          soloLectura={soloLectura || !permisos.subirFotos}
-        />
-      </Seccion>
-
-      <fieldset disabled={soloLectura} className="contents">
         <Seccion id="variantes" titulo="Variantes">
           <SeccionVariantes
             atributo={estado.atributo}
@@ -320,15 +310,15 @@ export function FormularioProducto({ modo, producto, categorias, permisos }: Pro
           />
         </Seccion>
 
-        <Seccion id="publicacion" titulo="Publicación">
-          <Casilla id="publicado" etiqueta="Publicado en la tienda" marcada={estado.publicado} onCambiar={(valor) => poner("publicado", valor)} />
+        <Seccion id="publicacion" titulo="Tienda online">
           {estado.variantes.length === 0 ? (
-            <Casilla id="disponible" etiqueta="Disponible" marcada={estado.disponible} onCambiar={(valor) => poner("disponible", valor)} ayuda="Si no está disponible, se muestra pero no se puede comprar." />
+            <Casilla id="disponible" etiqueta="Disponible en la tienda" marcada={estado.disponible} onCambiar={(valor) => poner("disponible", valor)} ayuda="Si no está disponible, se muestra pero no se puede comprar." />
           ) : (
             <p className="text-sm text-muted-foreground">Con variantes, la disponibilidad se elige en cada valor.</p>
           )}
-          <Casilla id="novedad" etiqueta="Novedad" marcada={estado.novedad} onCambiar={(valor) => poner("novedad", valor)} />
-          <Casilla id="destacado" etiqueta="Destacado" marcada={estado.destacado} onCambiar={(valor) => poner("destacado", valor)} />
+          <Casilla id="publicado" etiqueta="Mostrar en la tienda" marcada={estado.publicado} onCambiar={(valor) => poner("publicado", valor)} />
+          <Casilla id="destacado" etiqueta="Destacar en la página principal" marcada={estado.destacado} onCambiar={(valor) => poner("destacado", valor)} />
+          <Casilla id="novedad" etiqueta="Mostrar como novedad" marcada={estado.novedad} onCambiar={(valor) => poner("novedad", valor)} />
           {estado.destacado ? (
             <CampoFormulario
               id="prioridad"
@@ -343,6 +333,24 @@ export function FormularioProducto({ modo, producto, categorias, permisos }: Pro
             />
           ) : null}
         </Seccion>
+
+      <details
+        id="mas-datos"
+        className="rounded-lg border border-border bg-card p-4 shadow-card md:p-5"
+        open={Boolean(errores.sku || errores.marca || errores.isbn || errores.codigoBarras || errores.autor || errores.editorial) || undefined}
+      >
+        <summary className="min-h-11 cursor-pointer font-heading text-lg font-bold">Más datos</summary>
+        <div className="mt-4 flex flex-col gap-4">
+          <CampoFormulario id="sku" etiqueta="SKU" opcional ayuda="Código interno. No puede repetirse." valor={estado.sku} onCambiar={(valor) => poner("sku", valor)} error={errores.sku} maxLength={LARGOS_CATALOGO.sku + 40} autoComplete="off" />
+          <CampoFormulario id="marca" etiqueta="Marca" opcional valor={estado.marca} onCambiar={(valor) => poner("marca", valor)} error={errores.marca} maxLength={LARGOS_CATALOGO.marca + 40} autoComplete="off" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CampoFormulario id="isbn" etiqueta="ISBN" opcional valor={estado.isbn} onCambiar={(valor) => poner("isbn", valor)} error={errores.isbn} maxLength={40} autoComplete="off" />
+            <CampoFormulario id="codigoBarras" etiqueta="Código de barras" opcional valor={estado.codigoBarras} onCambiar={(valor) => poner("codigoBarras", valor)} error={errores.codigoBarras} maxLength={LARGOS_CATALOGO.codigoBarras + 20} autoComplete="off" />
+            <CampoFormulario id="autor" etiqueta="Autor" opcional valor={estado.autor} onCambiar={(valor) => poner("autor", valor)} error={errores.autor} maxLength={LARGOS_CATALOGO.autor + 40} autoComplete="off" />
+            <CampoFormulario id="editorial" etiqueta="Editorial" opcional valor={estado.editorial} onCambiar={(valor) => poner("editorial", valor)} error={errores.editorial} maxLength={LARGOS_CATALOGO.editorial + 40} autoComplete="off" />
+          </div>
+        </div>
+      </details>
       </fieldset>
 
       {confirmacion ? (

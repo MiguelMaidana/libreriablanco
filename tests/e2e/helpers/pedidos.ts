@@ -172,6 +172,9 @@ export async function restaurarSettings(): Promise<void> {
     whatsapp_proof_template: TEXTOS_COMPRA.plantillaComprobante,
     whatsapp_shipping_template: TEXTOS_COMPRA.plantillaEnvio,
     pickup_text: TEXTOS_COMPRA.textoRetiro,
+    // Columnas de admin-pedidos (valores por defecto de la migración).
+    whatsapp_general_template: "Hola, quería hacer una consulta.",
+    purchase_enabled: true,
   });
 }
 
@@ -180,9 +183,14 @@ export async function limpiarDatosDePrueba(): Promise<void> {
   exigirSupabaseLocal();
   const patron = `*@${DOMINIO_EMAIL_PRUEBA}`;
 
+  // Primero lo que referencia a orders sin cascada: solicitudes de arrepentimiento asociadas y facturas de prueba.
+  const solicitudesPrevias = await rest("servicio", "DELETE", `withdrawal_requests?email=like.${patron}`);
+  expect(solicitudesPrevias.status, "limpiar withdrawal_requests").toBeLessThan(300);
   const pedidos = filas((await rest("servicio", "GET", `orders?select=id&contact_email=like.${patron}`)).json);
   if (pedidos.length > 0) {
     const ids = pedidos.map((pedido) => String(pedido.id)).join(",");
+    const facturas = await rest("servicio", "DELETE", `arca_invoices?order_id=in.(${ids})`);
+    expect(facturas.status, "limpiar arca_invoices").toBeLessThan(300);
     const items = await rest("servicio", "DELETE", `order_items?order_id=in.(${ids})`);
     expect(items.status, "limpiar order_items").toBeLessThan(300);
     const borrados = await rest("servicio", "DELETE", `orders?id=in.(${ids})`);

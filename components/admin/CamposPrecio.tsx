@@ -54,7 +54,7 @@ export function CamposPrecio({ precio, oferta, costo, onPrecio, onOferta, onCost
         editarPrecios ? (
           <CampoFormulario
             id="costo"
-            etiqueta="Costo"
+            etiqueta="¿Cuánto te cuesta?"
             ayuda="Lo que te cuesta cada unidad. Solo lo ven las personas con acceso a precios."
             opcional
             valor={costo}
@@ -70,14 +70,14 @@ export function CamposPrecio({ precio, oferta, costo, onPrecio, onOferta, onCost
       {editarPrecios ? (
         <CampoFormulario
           id="precio"
-          etiqueta="Precio de venta"
+          etiqueta="¿A cuánto lo vendés?"
           valor={precio}
           onCambiar={onPrecio}
           error={errores.precio}
           autoComplete="off"
         />
       ) : (
-        <SoloLectura id="precio-lectura" etiqueta="Precio de venta" valor={precioNumero === null ? "—" : formatearPrecio(precioNumero)} />
+        <SoloLectura id="precio-lectura" etiqueta="¿A cuánto lo vendés?" valor={precioNumero === null ? "—" : formatearPrecio(precioNumero)} />
       )}
 
       {editarPrecios ? (

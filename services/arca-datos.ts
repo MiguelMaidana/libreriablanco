@@ -4,6 +4,7 @@ import type { AlicuotaIvaArca, ComprobanteArca, CondicionFiscalArca, PedidoFactu
 
 type FilaPedido = {
   id: string; order_number: string; total: number | string; payment_confirmed_at: string | null;
+  status: "NEW" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
   billing_document_type: "DNI" | "CUIT" | null; billing_document_number: string | null;
   billing_tax_condition: CondicionFiscalArca | null; billing_business_name: string | null;
 };
@@ -11,7 +12,7 @@ type FilaPedido = {
 export async function leerPedidoParaFactura(orderId: string): Promise<PedidoFacturacionArca | null> {
   const admin = crearClienteAdmin();
   const { data, error } = await admin.from("orders")
-    .select("id,order_number,total,payment_confirmed_at,billing_document_type,billing_document_number,billing_tax_condition,billing_business_name")
+    .select("id,order_number,total,payment_confirmed_at,status,billing_document_type,billing_document_number,billing_tax_condition,billing_business_name")
     .eq("id", orderId).maybeSingle();
   if (error) throw new Error(`No se pudo leer el pedido (${error.code ?? "sin código"})`);
   if (!data) return null;
@@ -25,6 +26,7 @@ export async function leerPedidoParaFactura(orderId: string): Promise<PedidoFact
     numero: pedido.order_number,
     totalCentavos: Math.round(Number(pedido.total) * 100),
     pagoConfirmado: pedido.payment_confirmed_at !== null,
+    estadoPedido: pedido.status,
     tipoDocumento: pedido.billing_document_type,
     numeroDocumento: pedido.billing_document_number,
     condicionFiscal: pedido.billing_tax_condition,
@@ -87,7 +89,7 @@ export async function leerFacturaEnBase(actorId: string, orderId: string): Promi
   const invoice = fila.invoice;
   if (!invoice || typeof invoice.id !== "string") return null;
   const tipo = invoice.voucher_type === 1 ? "A" : invoice.voucher_type === 6 ? "B" : "C";
-  const estados = new Set(["reserved", "uncertain", "authorized", "rejected", "requires_review"]);
+  const estados = new Set(["reserved", "uncertain", "authorized", "rejected", "requires_review", "absent"]);
   const status = typeof invoice.status === "string" && estados.has(invoice.status) ? invoice.status : "requires_review";
   return {
     id: invoice.id,
@@ -97,7 +99,8 @@ export async function leerFacturaEnBase(actorId: string, orderId: string): Promi
     numero: Number(invoice.voucher_number),
     cae: typeof invoice.cae === "string" ? invoice.cae : null,
     caeVencimiento: typeof invoice.cae_expires_on === "string" ? invoice.cae_expires_on : null,
-    estado: status === "requires_review" ? "requiere_revision" : status as ComprobanteArca["estado"],
+    estado: status === "requires_review" ? "requiere_revision" : status === "absent" ? "ausente_confirmado"
+      : status === "reserved" ? "reservado" : status === "uncertain" ? "incierto" : status === "authorized" ? "autorizado" : "rechazado",
     totalCentavos: Math.round(Number(invoice.total) * 100),
     detalles: (fila.items ?? []).map((item) => ({
       orderItemId: String(item.order_item_id), descripcion: String(item.description), cantidad: Number(item.quantity),

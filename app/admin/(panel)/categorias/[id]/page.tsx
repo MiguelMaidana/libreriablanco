@@ -46,6 +46,7 @@ export default async function PaginaCategoria({ params }: { params: Promise<{ id
           categoriaId={categoria.id}
           nombre={categoria.nombre}
           productos={categoria.productos}
+          productosVisibles={categoria.productosVisibles}
           acciones={{ ...acciones, mover: false }}
           alEliminar="/admin/categorias"
         />
