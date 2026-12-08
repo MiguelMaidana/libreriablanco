@@ -34,7 +34,7 @@ function entradaValida(cambios: Record<string, unknown> = {}): Record<string, un
 function crearDeps(cambios: Partial<DependenciasPedidos> = {}) {
   const crearPedido = vi.fn(async (pedido: NuevoPedido): Promise<PedidoCreado> => {
     void pedido;
-    return { numeroPedido: "LB-1001", total: 3000, token: TOKEN };
+    return { numeroPedido: "LB-1001", total: 3000, token: TOKEN, yaExistia: false };
   });
   const deps: DependenciasPedidos = {
     compraHabilitada: async () => true,
@@ -123,11 +123,15 @@ describe("confirmarPedido", () => {
   it("dos llamadas con la misma clave devuelven el mismo pedido y la base falsa registra una sola creación", async () => {
     const creados = new Map<string, PedidoCreado>();
     let creaciones = 0;
+    let respuestaRepetida: PedidoCreado | undefined;
     const crearPedido = async (pedido: NuevoPedido): Promise<PedidoCreado> => {
       const existente = creados.get(pedido.datos.claveSolicitud);
-      if (existente) return existente;
+      if (existente) {
+        respuestaRepetida = { ...existente, yaExistia: true };
+        return respuestaRepetida;
+      }
       creaciones += 1;
-      const nuevo = { numeroPedido: `LB-${1000 + creaciones}`, total: pedido.total, token: TOKEN };
+      const nuevo: PedidoCreado = { numeroPedido: `LB-${1000 + creaciones}`, total: pedido.total, token: TOKEN, yaExistia: false };
       creados.set(pedido.datos.claveSolicitud, nuevo);
       return nuevo;
     };
@@ -136,6 +140,8 @@ describe("confirmarPedido", () => {
     const segundo = await confirmarPedido(entradaValida(), deps);
     expect(primero).toEqual(segundo);
     expect(creaciones).toBe(1);
+    expect(creados.get(CLAVE)?.yaExistia).toBe(false);
+    expect(respuestaRepetida?.yaExistia).toBe(true);
   });
 
   it("líneas inválidas (cantidad 0, 100, 'abc', vacío): se rechazan sin ajustar", async () => {

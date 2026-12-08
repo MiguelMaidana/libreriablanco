@@ -16,6 +16,29 @@ import type {
 } from "@/types/mercado-pago";
 import { validarEmail } from "@/lib/validations/campos";
 import { esUuid } from "@/utils/texto";
+import { after } from "next/server";
+import { notificarPedidoNuevo } from "@/services/notificaciones-mail";
+import { registrarError } from "@/utils/errores";
+
+/** Dependencias reales + aviso por mail del pedido nuevo después de responder (nunca afecta el resultado del checkout). */
+const depsConAvisoPorMail: typeof depsReales = {
+  ...depsReales,
+  crearPedido: async (pedido) => {
+    const creado = await depsReales.crearPedido(pedido);
+    if (!creado.yaExistia) {
+      try {
+        after(async () => {
+          try { await notificarPedidoNuevo(creado.token); }
+          catch { registrarError("notificaciones-mail", "mail_tarea_fallida"); }
+        });
+      } catch {
+        // El pedido ya fue persistido; un error al programar after no cambia el éxito del checkout.
+        registrarError("notificaciones-mail", "mail_after_no_programado");
+      }
+    }
+    return creado;
+  },
+};
 
 /**
  * Confirma la compra. Una Server Action es un POST accesible directamente: la entrada es `unknown` y se valida otra vez
@@ -30,13 +53,13 @@ export async function confirmarPedidoAction(entrada: unknown): Promise<Resultado
       if (hayPagoAbierto) return { tipo: "pago-pendiente" };
     }
   }
-  return confirmarPedido(entrada, depsReales);
+  return confirmarPedido(entrada, depsConAvisoPorMail);
 }
 
 /** Crea el pedido con la validación existente y luego reserva el primer intento de pago en Mercado Pago. */
 export async function iniciarPagoMercadoPagoAction(entrada: unknown): Promise<ResultadoInicioPagoMercadoPago> {
   if (!mercadoPagoDisponible()) return { tipo: "no-disponible" };
-  const pedido = await confirmarPedido(entrada, depsReales, "MERCADO_PAGO");
+  const pedido = await confirmarPedido(entrada, depsConAvisoPorMail, "MERCADO_PAGO");
   if (pedido.tipo !== "ok") return pedido;
   try {
     const url = await iniciarPagoMercadoPago(pedido.token);

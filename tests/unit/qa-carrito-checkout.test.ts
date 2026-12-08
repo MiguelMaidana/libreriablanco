@@ -132,7 +132,7 @@ function entradaValida(cambios: Record<string, unknown> = {}): Record<string, un
 function crearDeps(productos: ProductoCatalogo[]) {
   const crearPedido = vi.fn(async (pedido: NuevoPedido): Promise<PedidoCreado> => {
     void pedido;
-    return { numeroPedido: "LB-1001", total: 0, token: TOKEN };
+    return { numeroPedido: "LB-1001", total: 0, token: TOKEN, yaExistia: false };
   });
   const leerCatalogo = vi.fn(async (ids: string[]) => {
     void ids;

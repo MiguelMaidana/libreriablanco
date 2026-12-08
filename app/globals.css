@@ -80,4 +80,37 @@
   h6 {
     font-family: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   }
+
+  /* Tailwind v4 ya no pone la manito en los botones: se restituye para todo lo que se puede accionar. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+}
+
+/* Entrada del aviso "agregado al carrito" (se omite si el usuario pidió menos movimiento). */
+@keyframes aviso-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animar-aviso {
+  animation: aviso-entrada 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animar-aviso {
+    animation: none;
+  }
 }
