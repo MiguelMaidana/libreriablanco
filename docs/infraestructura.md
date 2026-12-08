@@ -33,9 +33,9 @@ Las carga el responsable (Vercel → Settings → Environment Variables, o `.env
 
 | Variable | Uso | Production | Preview | Local |
 |---|---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto Supabase | ✅ prod | ⏳ staging | ✅ local |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública (RLS) | ✅ prod | ⏳ staging | ✅ local |
-| `SUPABASE_SERVICE_ROLE_KEY` | Clave de servicio, **solo servidor** (`lib/supabase/admin.ts`) | ✅ prod (pasar a Sensitive) | ⏳ staging | ✅ local |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto Supabase | ✅ prod | ✅ staging | ✅ local |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública (RLS); en staging, publishable key `sb_publishable_…` | ✅ prod | ✅ staging | ✅ local |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave de servicio, **solo servidor** (`lib/supabase/admin.ts`); en staging, secret key `sb_secret_…` | ✅ prod (pasar a Sensitive) | ✅ staging (Sensitive) | ✅ local |
 | `RESEND_API_KEY` | Envío de mails (Resend) | ✅ | ✅ | ✅ |
 | `SITE_URL` | Origen público para enlaces de los mails | ⏳ | ⏳ URL del preview | `http://localhost:3000` |
 | `ARCA_CUIT`, `ARCA_PUNTO_VENTA`, `ARCA_EMISOR_CONDICION` | Emisor de factura electrónica | ⏳ reales | ⏳ homologación | ficticios (solo previsualizar) |
@@ -75,14 +75,17 @@ de Preview. Para Mercado Pago sandbox, cargar `MP_*` con la URL del preview y re
 | 2026-12-08 | Supabase producción `libreriablanco` reactivado (estaba pausado por inactividad del plan Free). |
 | 2026-12-08 | Verificado: integración GitHub de Supabase producción con *Deploy to production* apagado. |
 | 2026-12-08 | Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` pasan de Production+Preview+Development a **solo Production**. |
+| 2026-12-08 | Vercel: variables de staging cargadas por el responsable **solo para Preview** (URL, publishable key, secret key como Sensitive). Supabase usa el sistema nuevo de claves; las legacy (`eyJ…`) se retiran a principios de 2027. |
+| 2026-12-08 | Primer push de la rama `rehacer` a GitHub (sin tocar `main`); Vercel genera el deploy de Preview. |
 | 2026-12-08 | Creado Supabase `libreriablanco-staging` (el responsable definió la contraseña). Aplicadas las 12 migraciones de `rehacer` y el seed de ejemplo; `migration list` local = remoto. |
 
 ## Pendientes
 
-- Cargar en Vercel, **solo para Preview**, las variables de staging (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-  `SUPABASE_SERVICE_ROLE_KEY` como Sensitive) — Supabase staging → Settings → API Keys.
+- **Rotación recomendada:** la secret key de staging cargada en Preview quedó visible en una captura compartida durante la
+  configuración (2026-12-08). El responsable decidió mantenerla por ahora; rotarla en Supabase staging (New secret key →
+  actualizar la variable de Preview → borrar la anterior) antes de usar staging con datos reales.
 - Pasar `SUPABASE_SERVICE_ROLE_KEY` de producción a tipo Sensitive (requiere reingresar el valor).
-- Pushear `rehacer` y validar el preview; crear el superadmin en staging.
+- Validar el preview y crear el superadmin en staging.
 - Credenciales de prueba de Mercado Pago y certificado de homologación de ARCA.
 - Reconectar el conector MCP de Supabase con la cuenta personal (hoy está vinculado a otra organización).
 - Plan de pase a producción: migración de datos de la base vieja, dominio propio y verificación en Resend.
