@@ -85,7 +85,7 @@ export async function crearPedidoEnBase(pedido: NuevoPedido): Promise<PedidoCrea
   const filas = (data ?? []) as FilaPedidoCreado[];
   const fila = filas[0];
   if (!fila || !esUuid(fila.public_token)) throw new Error("create_order no devolvió el pedido");
-  return { numeroPedido: fila.order_number, total: Number(fila.total), token: fila.public_token };
+  return { numeroPedido: fila.order_number, total: Number(fila.total), token: fila.public_token, yaExistia: fila.ya_existia };
 }
 
 /** Número y total del pedido de ese enlace. Nunca devuelve datos personales. `data: null` si no existe. */

@@ -176,6 +176,13 @@ export async function restaurarSettings(): Promise<void> {
     whatsapp_general_template: "Hola, quería hacer una consulta.",
     purchase_enabled: true,
   });
+  const mail = await rest("servicio", "PATCH", "mail_notification_settings?id=eq.1", {
+    notification_email: null,
+    customer_email_enabled: false,
+    sender_email: "onboarding@resend.dev",
+    version: 1,
+  });
+  expect(mail.status, "restaurar configuración privada de notificaciones").toBeLessThan(300);
 }
 
 /** Borra los datos de prueba (email `@e2e.example`) en el orden de las claves foráneas. */

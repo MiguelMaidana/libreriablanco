@@ -145,6 +145,8 @@ export default defineConfig({
           "admin-pedidos",
           "admin-facturas",
           "admin-pedidos-qa",
+          "notificaciones-mail",
+          "notificaciones-mail-concurrencia",
         ].map((spec, indice, specs) => ({
           name: `mutaciones-${spec}`,
           use: { ...devices["Desktop Chrome"] },

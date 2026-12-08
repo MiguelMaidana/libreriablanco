@@ -169,3 +169,19 @@ tests/e2e/            -> tests de Playwright
 Los tokens de diseño (colores HSL, radio, sombras, gradiente del hero y tipografías) se definen solo en `app/globals.css`
 (lo verifica `tests/unit/tokens.test.ts`) y se usan como utilidades de Tailwind (`bg-primary`, `text-foreground`,
 `shadow-card`, `rounded-lg`, `font-heading`, `bg-hero-gradient`, `bg-whatsapp`, `bg-badge-new`).
+
+## Notificaciones por email (Resend)
+
+La notificación de pedido nuevo usa Resend en el servidor. `RESEND_API_KEY` es un secreto privado y `SITE_URL` es el origen canónico usado para formar el enlace administrativo del aviso. En producción y preview se configura `SITE_URL` con HTTPS; en desarrollo local se permite `http://localhost` o `http://127.0.0.1`.
+
+En local, el responsable toma los nombres de variables de `.env.ejemplo`, completa su `.env.local` ignorado por git y reinicia el servidor de desarrollo después de cambiar esos valores. No compartas ni copies los valores a documentación, chat, código o logs. Los agentes no leen archivos `.env*`.
+
+En Vercel, el responsable carga `RESEND_API_KEY` como variable secreta de servidor y define `SITE_URL` con el origen público canónico para Preview y Production según corresponda. Luego crea un deployment nuevo o redeploya para que la aplicación reciba los cambios. No habilites el correo al cliente mientras no haya dominio propio y remitente verificados en Resend.
+
+Después de aplicar `supabase/migrations/20261212120000_notificaciones_mail.sql` mediante el procedimiento de [`build/2026-12-08-notificaciones-mail/01-aplicar-migracion.md`](../build/2026-12-08-notificaciones-mail/01-aplicar-migracion.md), una persona con permisos `SETTINGS:VIEW` puede consultar la sección «Notificaciones por email» de `/admin/configuracion`; para editar hace falta `SETTINGS:EDIT`. La casilla privada recibe los avisos internos. Si queda vacía, se usa el email público del comercio en `settings`; un destinatario inválido se omite. El remitente y el interruptor de cliente se guardan en la misma sección. El cliente inicia apagado; tras verificación operativa del dominio y remitente, una persona autorizada puede seleccionar el remitente verificado y habilitarlo. Seguí [`02-configurar-resend-y-validar.md`](../build/2026-12-08-notificaciones-mail/02-configurar-resend-y-validar.md) para la comprobación manual por ambiente, sin enviar pruebas a compradores reales.
+
+El checkout programa notificaciones únicamente para pedidos recién creados y usa `after()` después de la respuesta. Cada audiencia tiene un plazo de cinco segundos; fallos detectables generan logs con códigos sin datos personales. No hay reenvíos ni notificación de pago confirmado de Mercado Pago. Una terminación abrupta puede perder el aviso y también impedir el log.
+
+### Validación externa informada — 2026-12-08
+
+El IA Maker reportó typecheck sin errores, Vitest 725/725, pgTAP 602/602 después de un reset limpio, E2E 291/291 y build OK. Para ejecutar las validaciones localmente, usá `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm exec supabase test db` y `pnpm test:e2e`. pgTAP y E2E requieren Supabase local con seed; nunca ejecutes pruebas contra producción.

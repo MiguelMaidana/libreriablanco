@@ -133,3 +133,23 @@ Rollback: migración transaccional y aditiva. Antes de tener actividad posterior
 - [ ] DEV — fecha: ____ · responsable: ____
 - [ ] QA — fecha: ____ · responsable: ____
 - [ ] PROD — fecha: ____ · responsable: ____
+
+## 2026-12-08 · notificaciones-mail
+
+Propósito: notificar nuevos pedidos por Resend con casilla interna privada y preparar el correo al cliente apagado por defecto.
+Design: `tsoft-dev/notificaciones-mail/design.md`
+
+| Orden | Artefacto | Tipo | Propósito | Depende de | Resultado esperado | Validación |
+|-------|-----------|------|-----------|------------|--------------------|------------|
+| 1 | `supabase/migrations/20261212120000_notificaciones_mail.sql` | SQL (migración única) | Crear configuración privada, RLS/grants y RPC autorizada con versión optimista. | Migraciones previas, especialmente `20261211120000_admin_pedidos.sql` | Tabla privada con el envío al cliente apagado y remitente de prueba por defecto. | Verificar RLS/grants, permisos de RPC, defaults, validación y auditoría con `pnpm exec supabase test db` local. |
+| 2 | `build/2026-12-08-notificaciones-mail/01-aplicar-migracion.md` | Paso manual | Aplicar la migración única y validar objetos en el ambiente. | 1 | Configuración privada disponible en el ambiente. | Seguir el paso 01; confirmar filas, RLS, grants y RPC. |
+| 3 | `build/2026-12-08-notificaciones-mail/02-configurar-resend-y-validar.md` | Paso manual | Cargar nombres de variables y revisar remitente, destinatario, dominio y formatos del correo. | 1 y 2; despliegue compatible | Intentos de aviso interno activos donde se configuró clave; envío a cliente sigue apagado hasta verificar dominio y habilitarlo. | Seguir el paso 02 con destinatarios ficticios y revisar HTML/texto en móvil y escritorio. |
+
+Dependencias de aplicación: `resend` (ya aprobada e instalada), `RESEND_API_KEY` y `SITE_URL` por ambiente. No incluir valores en este manifiesto. Los mensajes se programan con `after()`; los errores y timeouts detectados se registran sin datos sensibles, pero un fin abrupto puede impedir entrega y logging. No hay reenvíos.
+
+Rollback: migración transaccional y aditiva. Si aún no hay escrituras, revertir integralmente con procedimiento revisado por el responsable. Con configuración/auditoría posterior, conservar los datos y aplicar una migración correctiva. No copiar SQL a `/build` ni modificar migraciones aplicadas.
+
+### Ejecución por ambiente (lo marca el responsable humano)
+- [ ] DEV — fecha: ____ · responsable: ____
+- [ ] QA/Preview — fecha: ____ · responsable: ____
+- [ ] PROD — fecha: ____ · responsable: ____

@@ -20,7 +20,7 @@ export type NuevoPedido = {
 };
 
 /** Pedido creado (o ya existente para esa clave de solicitud): solo número, total y enlace. */
-export type PedidoCreado = PedidoConfirmado & { token: string };
+export type PedidoCreado = PedidoConfirmado & { token: string; yaExistia: boolean };
 
 export type DependenciasPedidos = {
   /** `true` si el comercio tiene un número de WhatsApp válido (sin él la compra online no está disponible). */
