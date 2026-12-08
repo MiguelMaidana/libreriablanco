@@ -16,7 +16,12 @@ export type ResumenPedidoCliente = { id: string; numero: string; estado: EstadoP
 export type PaginaPedidosCliente = { items: ResumenPedidoCliente[]; total: number; pagina: number; totalPaginas: number };
 export type DatosFiscalesClienteAdmin = { documentType: "DNI" | "CUIT" | null; documentNumber: string | null; taxCondition: "CONSUMIDOR_FINAL" | "MONOTRIBUTISTA" | "RESPONSABLE_INSCRIPTO" | "EXENTO" | null; businessName: string | null };
 export type DatosFiscalesPedidoAdmin = { tipoDocumento: string | null; numeroDocumento: string | null; condicionFiscal: string | null; razonSocial: string | null };
-export type PedidoDetalleAdmin = PedidoAdmin & { version: number; customerId: string; historial: TransicionPedido[]; datosFiscales: DatosFiscalesPedidoAdmin };
+export type MedioPagoPedidoAdmin = "BANK_TRANSFER" | "MERCADO_PAGO";
+export type EstadoPagoMercadoPagoAdmin = "creating" | "pending" | "uncertain" | "rejected" | "approved" | "refunded" | "charged_back" | "failed";
+export type IntentoPagoMercadoPagoAdmin = { estado: EstadoPagoMercadoPagoAdmin; referencia: string | null; numero: number; creadoEn: string };
+export type IncidenciaPagoMercadoPagoAdmin = { tipo: string; referencia: string; estado: string; creadaEn: string };
+export type PagoMercadoPagoAdmin = { ultimoEstado: EstadoPagoMercadoPagoAdmin | null; referencia: string | null; intentos: IntentoPagoMercadoPagoAdmin[]; incidencias: IncidenciaPagoMercadoPagoAdmin[] };
+export type PedidoDetalleAdmin = PedidoAdmin & { version: number; customerId: string; medioPago: MedioPagoPedidoAdmin; pagoMercadoPago: PagoMercadoPagoAdmin | null; historial: TransicionPedido[]; datosFiscales: DatosFiscalesPedidoAdmin };
 
 export type ItemPedidoAdmin = {
   id: string;
@@ -49,7 +54,7 @@ export type PedidoAdmin = {
   costoVisible: boolean;
 };
 
-export type TransicionPedido = { desde: EstadoPedidoAdmin; hacia: EstadoPedidoAdmin; actor: string; fecha: string; motivo: string | null };
+export type TransicionPedido = { desde: EstadoPedidoAdmin; hacia: EstadoPedidoAdmin; actor: string; fecha: string; motivo: string | null; origen?: "ADMIN" | "MERCADO_PAGO"; referencia?: string | null };
 export type SolicitudAdmin = { id: string; codigo: string; numeroPedidoIngresado: string; email: string; motivo: string | null; notaInterna: string | null; estado: "PENDING" | "ATTENDED"; creadoEn: string; cotejo: "coincide" | "discrepante" | "sin_pedido"; pedidoRevisionId?: string; pedidoId?: string; atendidoPor: string | null; atendidoEn: string | null };
 export type ClienteAdmin = { id: string; nombre: string; apellido: string; email: string; telefono: string; creadoEn: string; cantidadPedidos: number; totalHistorico: number; ultimaCompra: string | null; historicoSinFecha: boolean };
 export type ConfiguracionAdmin = {

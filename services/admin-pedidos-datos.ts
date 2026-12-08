@@ -1,7 +1,7 @@
 import "server-only";
 import { CONDICIONES_FISCALES, TIPOS_DOCUMENTO } from "@/lib/content/compra";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import type { ConfiguracionAdmin, DatosFiscalesClienteAdmin, DatosVentaMetrica, FiltroArrepentimientos, FiltroPedidos, PaginaPedidosCliente, PedidoAdmin, PedidoDetalleAdmin, SolicitudAdmin, ClienteAdmin, TransicionPedido, ResumenPedidoCliente } from "@/types/admin-pedidos";
+import type { ConfiguracionAdmin, DatosFiscalesClienteAdmin, DatosVentaMetrica, FiltroArrepentimientos, FiltroPedidos, PaginaPedidosCliente, PedidoAdmin, PedidoDetalleAdmin, SolicitudAdmin, ClienteAdmin, TransicionPedido, ResumenPedidoCliente, EstadoPagoMercadoPagoAdmin, IncidenciaPagoMercadoPagoAdmin, IntentoPagoMercadoPagoAdmin, MedioPagoPedidoAdmin } from "@/types/admin-pedidos";
 import type { CondicionFiscal, TipoDocumento } from "@/types/pedidos";
 
 const PAGE_SIZE = 20;
@@ -10,7 +10,7 @@ function unico<T>(data: T | T[] | null): T | null { return Array.isArray(data) ?
 function dinero(value: number | string | null): number { return value === null ? 0 : Number(value); }
 
 type FilaOrden = {
-  id: string; order_number: string; status: PedidoAdmin["estado"]; created_at: string; updated_at: string; payment_confirmed_at: string | null;
+  id: string; order_number: string; status: PedidoAdmin["estado"]; payment_method: MedioPagoPedidoAdmin; created_at: string; updated_at: string; payment_confirmed_at: string | null;
   completed_at: string | null; cancellation_reason: string | null; version: number; subtotal: number | string; total: number | string;
   contact_first_name: string; contact_last_name: string; contact_email: string; contact_phone: string;
   billing_document_type?: string | null; billing_document_number?: string | null; billing_tax_condition?: string | null; billing_business_name?: string | null;
@@ -135,23 +135,33 @@ export async function listarPedidos(filtro: FiltroPedidos, conCosto: boolean): P
 
 export async function obtenerPedido(id: string, conCosto: boolean): Promise<PedidoDetalleAdmin | null> {
   const admin = crearClienteAdmin();
-  const { data, error } = await admin.from("orders").select("id,order_number,status,created_at,updated_at,payment_confirmed_at,completed_at,cancellation_reason,version,subtotal,total,contact_first_name,contact_last_name,contact_email,contact_phone,customer_id,billing_document_type,billing_document_number,billing_tax_condition,billing_business_name").eq("id", id).maybeSingle();
+  const { data, error } = await admin.from("orders").select("id,order_number,status,payment_method,created_at,updated_at,payment_confirmed_at,completed_at,cancellation_reason,version,subtotal,total,contact_first_name,contact_last_name,contact_email,contact_phone,customer_id,billing_document_type,billing_document_number,billing_tax_condition,billing_business_name").eq("id", id).maybeSingle();
   if (error) throw new Error(`No se pudo leer el pedido (${error.code})`);
   const fila = data as (FilaOrden & { customer_id: string }) | null;
   if (!fila) return null;
-  const [items, history] = await Promise.all([
+  const [items, history, attemptsResult, incidentsResult] = await Promise.all([
     conCosto
       ? admin.from("order_items").select("id,product_id,product_name_snapshot,sku_snapshot,variant_attribute_snapshot,variant_value_snapshot,quantity,unit_price,subtotal,unit_cost_snapshot,vat_rate_snapshot").eq("order_id", id).order("id")
       : admin.from("order_items").select("id,product_id,product_name_snapshot,sku_snapshot,variant_attribute_snapshot,variant_value_snapshot,quantity,unit_price,subtotal,vat_rate_snapshot").eq("order_id", id).order("id"),
-    admin.from("order_status_history").select("from_status,to_status,actor_id,created_at,reason,admin_profiles!order_status_history_actor_id_fkey(full_name)").eq("order_id", id).order("created_at"),
+    admin.from("order_status_history").select("from_status,to_status,actor_id,created_at,reason,origin,provider_reference,admin_profiles!order_status_history_actor_id_fkey(full_name)").eq("order_id", id).order("created_at"),
+    fila.payment_method === "MERCADO_PAGO"
+      ? admin.from("mp_payment_attempts").select("attempt_number,status,payment_id,created_at").eq("order_id", id).order("attempt_number")
+      : Promise.resolve({ data: [], error: null }),
+    fila.payment_method === "MERCADO_PAGO"
+      ? admin.from("mp_payment_incidents").select("kind,provider_reference,status,created_at").eq("order_id", id).order("created_at")
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  if (items.error || history.error) throw new Error(`No se pudo leer el detalle (${items.error?.code ?? history.error?.code})`);
+  if (items.error || history.error || attemptsResult.error || incidentsResult.error) throw new Error(`No se pudo leer el detalle (${items.error?.code ?? history.error?.code ?? attemptsResult.error?.code ?? incidentsResult.error?.code})`);
   const pedido = mapearPedido(fila, items.data ?? [], conCosto);
-  const historial = ((history.data ?? []) as { from_status: TransicionPedido["desde"]; to_status: TransicionPedido["hacia"]; actor_id: string; created_at: string; reason: string | null; admin_profiles: { full_name: string } | { full_name: string }[] | null }[]).map((item) => {
+  const historial = ((history.data ?? []) as { from_status: TransicionPedido["desde"]; to_status: TransicionPedido["hacia"]; actor_id: string | null; created_at: string; reason: string | null; origin: "ADMIN" | "MERCADO_PAGO"; provider_reference: string | null; admin_profiles: { full_name: string } | { full_name: string }[] | null }[]).map((item) => {
     const actor = unico(item.admin_profiles);
-    return { desde: item.from_status, hacia: item.to_status, actor: actor?.full_name ?? "Usuario administrativo", fecha: item.created_at, motivo: item.reason };
+    return { desde: item.from_status, hacia: item.to_status, actor: item.origin === "MERCADO_PAGO" ? "Mercado Pago" : actor?.full_name ?? "Usuario administrativo", fecha: item.created_at, motivo: item.reason, origen: item.origin, referencia: item.provider_reference };
   });
+  const intentos = ((attemptsResult.data ?? []) as { attempt_number: number; status: EstadoPagoMercadoPagoAdmin; payment_id: string | null; created_at: string }[]).map((item): IntentoPagoMercadoPagoAdmin => ({ estado: item.status, referencia: item.payment_id, numero: item.attempt_number, creadoEn: item.created_at }));
+  const incidencias = ((incidentsResult.data ?? []) as { kind: string; provider_reference: string; status: string; created_at: string }[]).map((item): IncidenciaPagoMercadoPagoAdmin => ({ tipo: item.kind, referencia: item.provider_reference, estado: item.status, creadaEn: item.created_at }));
   return { ...pedido, version: fila.version, customerId: fila.customer_id, historial,
+    medioPago: fila.payment_method,
+    pagoMercadoPago: fila.payment_method === "MERCADO_PAGO" ? { ultimoEstado: intentos.at(-1)?.estado ?? null, referencia: intentos.at(-1)?.referencia ?? null, intentos, incidencias } : null,
     datosFiscales: { tipoDocumento: fila.billing_document_type ?? null, numeroDocumento: fila.billing_document_number ?? null,
       condicionFiscal: fila.billing_tax_condition ?? null, razonSocial: fila.billing_business_name ?? null } };
 }

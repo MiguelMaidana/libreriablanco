@@ -2,7 +2,7 @@
 -- (migración 20261205120200). Autocontenida: hace rollback. Corre con `pnpm exec supabase test db`.
 begin;
 
-select plan(14);
+select plan(15);
 
 insert into public.categories (id, slug, name, sort_order) values
   ('cccccccc-0000-0000-0000-0000000000f1', 'pgtap-snap-cat', 'PgTap Snapshots', 950);
@@ -20,14 +20,22 @@ select has_function(
 );
 select is(
   (select count(*) from pg_proc f join pg_namespace n on n.oid = f.pronamespace where n.nspname = 'public' and f.proname = 'create_order'),
-  1::bigint, 'hay una sola create_order (no una sobrecarga)'
+  2::bigint, 'hay exactamente dos create_order: firmas aprobadas de transferencia y Mercado Pago'
 );
 select ok(
   has_function_privilege('service_role', 'public.create_order(uuid, jsonb, jsonb, jsonb, numeric, numeric)', 'EXECUTE')
     and not has_function_privilege('anon', 'public.create_order(uuid, jsonb, jsonb, jsonb, numeric, numeric)', 'EXECUTE')
     and not has_function_privilege('authenticated', 'public.create_order(uuid, jsonb, jsonb, jsonb, numeric, numeric)', 'EXECUTE')
     and not has_function_privilege('public', 'public.create_order(uuid, jsonb, jsonb, jsonb, numeric, numeric)', 'EXECUTE'),
-  'create_order la ejecuta solo service_role'
+  'create_order de transferencia la ejecuta solo service_role'
+);
+select ok(
+  to_regprocedure('public.create_order(uuid, jsonb, jsonb, jsonb, numeric, numeric, text)') is not null
+    and has_function_privilege('service_role', 'public.create_order(uuid, jsonb, jsonb, jsonb, numeric, numeric, text)', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.create_order(uuid, jsonb, jsonb, jsonb, numeric, numeric, text)', 'EXECUTE')
+    and not has_function_privilege('authenticated', 'public.create_order(uuid, jsonb, jsonb, jsonb, numeric, numeric, text)', 'EXECUTE')
+    and not has_function_privilege('public', 'public.create_order(uuid, jsonb, jsonb, jsonb, numeric, numeric, text)', 'EXECUTE'),
+  'la firma nueva de Mercado Pago existe y la ejecuta solo service_role'
 );
 
 select lives_ok(
@@ -78,7 +86,7 @@ select is(
   1000.00::numeric, 'unit_cost_snapshot no cambia si luego se edita el costo'
 );
 
--- Reintento con la misma clave: devuelve el mismo pedido y no duplica ítems
+-- Reintento idempotente: entrega el mismo pedido y no duplica ítems
 select is(
   (select ya_existia from public.create_order(
     'eeeeeeee-0000-0000-0000-0000000000b1',

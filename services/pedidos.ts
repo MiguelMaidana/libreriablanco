@@ -17,6 +17,7 @@ export type NuevoPedido = {
   items: ItemPedido[];
   subtotal: number;
   total: number;
+  paymentMethod?: "BANK_TRANSFER" | "MERCADO_PAGO";
 };
 
 /** Pedido creado (o ya existente para esa clave de solicitud): solo número, total y enlace. */
@@ -43,7 +44,11 @@ const RESPUESTA_ERROR: ResultadoCheckout = { tipo: "error" };
  * -> creación. La entrada es `unknown`: nada del navegador es fuente de verdad salvo producto, variante y cantidad;
  * nombre, SKU y precio salen del catálogo. Nunca lanza: todo error inesperado se registra y se responde `error`.
  */
-export async function confirmarPedido(entrada: unknown, deps: DependenciasPedidos): Promise<ResultadoCheckout> {
+export async function confirmarPedido(
+  entrada: unknown,
+  deps: DependenciasPedidos,
+  paymentMethod: "BANK_TRANSFER" | "MERCADO_PAGO" = "BANK_TRANSFER",
+): Promise<ResultadoCheckout> {
   try {
     const datos = validarCheckout(entrada);
     // Campo trampa lleno: no se crea nada y se responde el mismo error genérico (no revela el motivo).
@@ -72,7 +77,7 @@ export async function confirmarPedido(entrada: unknown, deps: DependenciasPedido
     }
 
     const { subtotal, total } = calcularTotales(evaluacion.items);
-    const pedido = await deps.crearPedido({ datos: datos.datos, items: evaluacion.items, subtotal, total });
+    const pedido = await deps.crearPedido({ datos: datos.datos, items: evaluacion.items, subtotal, total, paymentMethod });
     return { tipo: "ok", token: pedido.token };
   } catch (error) {
     if (error instanceof Error && error.message.includes("compra_pausada")) return { tipo: "compra-pausada" };

@@ -70,15 +70,21 @@ Cómo levantar el proyecto en tu máquina. El contexto general del proyecto est�
      `mutaciones` (`cambios-en-base`, `pedidos` y `arrepentimiento`) escribe en la base local con la service role local y
      limpia lo que crea (los pedidos, clientes y solicitudes de prueba usan emails `@e2e.example`) y restaura lo que
      modifica; corre al final y en serie. Los e2e abortan si la base no es local.
+   - `mercado-pago-admin.spec.ts` también escribe intentos e incidencias ficticias; Playwright lo encadena después de
+     `admin-pedidos-qa` y limpia los registros de pago y el pedido de prueba.
    - En PCs con poca memoria: `pnpm test:e2e --workers=2`.
 
 ### Compra como invitado
 
 El carrito vive en `localStorage` (`lb-carrito-v1`). `/carrito` y `/checkout` leen la configuración de `settings`; al confirmar,
 una Server Action revalida los precios y la disponibilidad contra el catálogo y crea cliente, pedido e ítems con
-`create_order` (service role, solo servidor). `/compra-exitosa?token=<uuid>` muestra el pedido (datos de transferencia,
+`create_order` (service role, solo servidor). `/compra-exitosa?token=<uuid>` muestra el pedido (para transferencia, sus datos de transferencia,
 retiro y WhatsApp) y `/arrepentimiento` guarda la solicitud y devuelve un código de constancia. Sin número de WhatsApp en
 `settings` la compra queda deshabilitada con un mensaje amigable.
+
+El checkout también permite elegir Mercado Pago Checkout Pro en modo de prueba. El retorno conserva el token del pedido y consulta su estado en el servidor; solo una notificación verificada confirma el pago. El detalle de `/admin/pedidos/<id>` muestra el medio, el estado, los intentos, el historial y las incidencias. La confirmación manual queda disponible para pedidos por transferencia.
+
+Para probarlo se necesita un Preview público autorizado, una migración aplicada después de admin-pedidos y las variables de servidor `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_WEBHOOK_URL` y `MP_RETURN_URL_BASE`. Consultá [el paquete de build de Mercado Pago](../build/manifest.md#2026-12-15--mercado-pago). Los valores de las credenciales no se guardan en el repo ni en documentación. La verificación integral de webhook no funciona contra localhost.
 
 ### Panel de administración
 

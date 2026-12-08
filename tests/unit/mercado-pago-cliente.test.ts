@@ -58,4 +58,60 @@ describe("cliente HTTP de Mercado Pago", () => {
       "debe ser una credencial de prueba",
     );
   });
+
+  it("recupera solo una preferencia con la referencia externa exacta", async () => {
+    process.env.MP_TEST_ACCESS_TOKEN = credencialSandboxFicticia;
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({
+      results: [{
+        id: "preference-recovered",
+        external_reference: "11111111-1111-4111-8111-111111111111",
+        sandbox_init_point: "https://sandbox.mercadopago.com.ar/checkout/recovered",
+      }],
+    }));
+    const cliente = crearClienteMercadoPago({ fetcher });
+
+    await expect(cliente.buscarPreferencia("11111111-1111-4111-8111-111111111111")).resolves.toMatchObject({
+      id: "preference-recovered",
+      external_reference: "11111111-1111-4111-8111-111111111111",
+      sandbox_init_point: "https://sandbox.mercadopago.com.ar/checkout/recovered",
+    });
+    const [url] = fetcher.mock.calls[0];
+    expect(String(url)).toContain("/checkout/preferences/search?");
+    expect(String(url)).toContain("external_reference=11111111-1111-4111-8111-111111111111");
+  });
+
+  it("mantiene incertidumbre si la referencia coincide con más de una preferencia", async () => {
+    process.env.MP_TEST_ACCESS_TOKEN = credencialSandboxFicticia;
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({
+      results: [1, 2].map((n) => ({
+        id: "preference-" + n,
+        external_reference: "11111111-1111-4111-8111-111111111111",
+        sandbox_init_point: "https://sandbox.mercadopago.com.ar/checkout/" + n,
+      })),
+    }));
+    const cliente = crearClienteMercadoPago({ fetcher });
+
+    await expect(cliente.buscarPreferencia("11111111-1111-4111-8111-111111111111"))
+      .rejects.toThrow("más de una preferencia");
+  });
+
+  it("consulta reclamos en el recurso oficial de post-purchase", async () => {
+    process.env.MP_TEST_ACCESS_TOKEN = credencialSandboxFicticia;
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({
+      id: 231,
+      status: "opened",
+      type: "cancel_purchase",
+      resource: "payment",
+      resource_id: 234,
+    }));
+    const cliente = crearClienteMercadoPago({ fetcher });
+
+    await expect(cliente.obtenerIncidencia("claim", "231")).resolves.toMatchObject({
+      id: 231,
+      status: "opened",
+      resource: "payment",
+      resource_id: 234,
+    });
+    expect(String(fetcher.mock.calls[0][0])).toContain("/post-purchase/v1/claims/231");
+  });
 });

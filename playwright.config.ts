@@ -72,6 +72,7 @@ export default defineConfig({
             "**/admin-pedidos.spec.ts",
             "**/admin-facturas.spec.ts",
             "**/admin-pedidos-qa.spec.ts",
+            "**/mercado-pago-admin.spec.ts",
             "**/sin-configuracion.spec.ts",
           ],
         },
@@ -145,6 +146,7 @@ export default defineConfig({
           "admin-pedidos",
           "admin-facturas",
           "admin-pedidos-qa",
+          "mercado-pago-admin",
         ].map((spec, indice, specs) => ({
           name: `mutaciones-${spec}`,
           use: { ...devices["Desktop Chrome"] },

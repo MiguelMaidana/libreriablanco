@@ -59,6 +59,14 @@ describe("confirmarPedido", () => {
     expect(enviado.items[0]).toMatchObject({ nombre: "Lapicera", sku: "LAP-1", precioUnitario: 1500, cantidad: 2 });
     expect(enviado.subtotal).toBe(3000);
     expect(enviado.total).toBe(3000);
+    expect(enviado.paymentMethod).toBe("BANK_TRANSFER");
+  });
+
+  it("fija Mercado Pago como medio antes de crear el pedido", async () => {
+    const { deps, crearPedido } = crearDeps();
+    const resultado = await confirmarPedido(entradaValida(), deps, "MERCADO_PAGO");
+    expect(resultado).toEqual({ tipo: "ok", token: TOKEN });
+    expect(crearPedido.mock.calls[0][0].paymentMethod).toBe("MERCADO_PAGO");
   });
 
   it("con factura abierta reenvía los datos fiscales normalizados", async () => {

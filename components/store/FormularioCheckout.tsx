@@ -107,7 +107,10 @@ export function FormularioCheckout({
   const [tokenPedido, setTokenPedido] = useState<string | null>(null);
   const [metodoPago, setMetodoPago] = useState<"BANK_TRANSFER" | "MERCADO_PAGO">("BANK_TRANSFER");
   // Se genera una vez al montar y se reutiliza en los reintentos de esta visita (doble clic, red caída).
-  const [claveSolicitud] = useState(generarClaveSolicitud);
+  const [clavesSolicitud] = useState(() => ({
+    BANK_TRANSFER: generarClaveSolicitud(),
+    MERCADO_PAGO: generarClaveSolicitud(),
+  }));
   const resumenErrores = useRef<HTMLDivElement>(null);
 
   function cambiar(cambios: Partial<Valores>) {
@@ -120,10 +123,10 @@ export function FormularioCheckout({
     else resumenErrores.current?.focus();
   }
 
-  function entradaDelFormulario(lineas: readonly LineaCarrito[]) {
+  function entradaDelFormulario(lineas: readonly LineaCarrito[], medio: "BANK_TRANSFER" | "MERCADO_PAGO") {
     return {
       ...valores,
-      claveSolicitud,
+      claveSolicitud: clavesSolicitud[medio],
       facturaAbierta,
       [CAMPO_TRAMPA]: trampa,
       lineas: lineas.map((linea) => ({
@@ -140,7 +143,7 @@ export function FormularioCheckout({
     if (enviando || !carrito.cargado || carrito.lineas.length === 0) return;
 
     const lineasEnviadas = carrito.lineas;
-    const entrada = entradaDelFormulario(lineasEnviadas);
+    const entrada = entradaDelFormulario(lineasEnviadas, metodoPago);
     setMensajeGeneral(null);
     setAvisosCambios([]);
 
@@ -198,6 +201,26 @@ export function FormularioCheckout({
               setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);
               return;
             default:
+              if ("token" in resultado && resultado.token) {
+                try {
+                  sessionStorage.setItem(
+                    "lb-mp-carrito-" + resultado.token,
+                    JSON.stringify(
+                      lineasEnviadas.map((linea) => ({
+                        productoId: linea.productoId,
+                        varianteId: linea.varianteId,
+                        cantidad: linea.cantidad,
+                        precio: linea.precio,
+                      })),
+                    ),
+                  );
+                } catch {
+                  // Si el almacenamiento temporal no está disponible, se conserva el carrito.
+                }
+                setTokenPedido(resultado.token);
+                setMensajeGeneral("No pudimos abrir el pago. Guardá el enlace para retomarlo más tarde.");
+                return;
+              }
               setMensajeGeneral(MENSAJE_ERROR_AMIGABLE);
               return;
           }
@@ -244,9 +267,9 @@ export function FormularioCheckout({
   if (tokenPedido) {
     return (
       <div role="status" className="rounded-lg border border-border bg-card p-6">
-        <p className="text-lg font-semibold">Confirmando tu pedido…</p>
+        <p className="text-lg font-semibold">{metodoPago === "MERCADO_PAGO" ? "No pudimos abrir el pago todavía." : "Confirmando tu pedido…"}</p>
         <p className="mt-2 text-muted-foreground">
-          Si no se abre solo, entrá a tu pedido con este enlace:{" "}
+          {metodoPago === "MERCADO_PAGO" ? "Retomá o consultá el estado del pago desde este enlace:" : "Si no se abre solo, entrá a tu pedido con este enlace:"}{" "}
           <Link href={`/compra-exitosa?token=${tokenPedido}`} className="font-semibold text-primary underline">
             Abrir mi pedido
           </Link>

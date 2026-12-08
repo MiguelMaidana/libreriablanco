@@ -8,9 +8,9 @@ import { CLASE_ACCION, CLASE_ACCION_PRIMARIA } from "@/components/admin/estilos-
 import { formatearPrecio } from "@/utils/formato";
 import type { EstadoPedidoAdmin } from "@/types/admin-pedidos";
 
-type Props = { pedidoId: string; version: number; estado: EstadoPedidoAdmin; total: number; puedeEditar: boolean; puedeCancelar: boolean };
+type Props = { pedidoId: string; version: number; estado: EstadoPedidoAdmin; total: number; puedeEditar: boolean; puedeCancelar: boolean; puedeConfirmarPago?: boolean };
 
-export function AccionesPedido({ pedidoId, version, estado, total, puedeEditar, puedeCancelar }: Props) {
+export function AccionesPedido({ pedidoId, version, estado, total, puedeEditar, puedeCancelar, puedeConfirmarPago = true }: Props) {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
   const [motivo, setMotivo] = useState("");
@@ -32,7 +32,7 @@ export function AccionesPedido({ pedidoId, version, estado, total, puedeEditar, 
   const confirmar = (hacia: EstadoPedidoAdmin, nombre: string) => {
     if (window.confirm(`¿Confirmás ${nombre} el pedido por ${formatearPrecio(total)}?`)) cambiar(hacia, null);
   };
-  const puedeConfirmar = estado === "NEW" && puedeEditar;
+  const puedeConfirmar = estado === "NEW" && puedeEditar && puedeConfirmarPago;
   const puedeFinalizar = estado === "CONFIRMED" && puedeEditar;
   const puedeCancelarActual = (estado === "NEW" || estado === "CONFIRMED") && puedeCancelar;
   if (!puedeConfirmar && !puedeFinalizar && !puedeCancelarActual && !mensaje) return null;

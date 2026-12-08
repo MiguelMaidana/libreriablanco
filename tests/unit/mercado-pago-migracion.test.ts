@@ -34,9 +34,74 @@ describe("migración de Mercado Pago", () => {
     expect(sql).toContain("create trigger orders_bloquear_pago_mercado_pago_abierto");
     expect(sql).toContain("pg_advisory_xact_lock(hashtextextended(new.contact_email, 0))");
     expect(sql).toContain("mp_cliente_tiene_pago_abierto");
-    expect(sql).toContain("on conflict (event_key) do nothing");
+    for (const rpc of ["mp_registrar_pago", "mp_registrar_incidencia"]) {
+      const definicion = sql.match(
+        new RegExp("create\\s+(?:or\\s+replace\\s+)?function\\s+public\\." + rpc + "\\([\\s\\S]*?\\$\\$;", "i"),
+      )?.[0];
+      expect(definicion).toMatch(
+        /on conflict \(event_key\) do update set outcome = 'received'(?:,\s*payment_reference = excluded\.payment_reference,\s*provider_status = excluded\.provider_status)?\s+where public\.mp_webhook_events\.outcome = 'unmatched';\s+if not found then return; end if;/i,
+      );
+    }
     expect(sql).toContain("on conflict (incident_key) do nothing");
     expect(sql).toContain("v_order.status = 'NEW'");
     expect(sql).toContain("'late_approval'");
+  });
+
+  it("reconcilia el historial y bloquea la confirmación manual de Mercado Pago", () => {
+    const adminPedidos = readFileSync(resolve(raiz, "supabase/migrations/20261211120000_admin_pedidos.sql"), "utf8");
+    expect(sql).toContain("alter column actor_id drop not null");
+    expect(sql).toContain("origin in ('ADMIN', 'MERCADO_PAGO')");
+    expect(sql).toContain("provider_reference");
+    expect(sql).toContain("create trigger orders_mp_historial_confirmacion");
+    expect(sql).toContain("create trigger orders_mp_version_confirmacion");
+    expect(sql).toContain("p_to = 'CONFIRMED' and v_order.payment_method <> 'BANK_TRANSFER'");
+    expect(sql).toContain("for update");
+    const transferencia = sql.match(
+      /create or replace function public\.create_order\(\s*p_client_request_id uuid,\s*p_contact jsonb,\s*p_billing jsonb,\s*p_items jsonb,\s*p_subtotal numeric,\s*p_total numeric\s*\)[\s\S]*?\$\$;/i,
+    )?.[0];
+    expect(transferencia).toMatch(/security invoker\s+set search_path = ''/i);
+    expect(transferencia).toContain("v_order.payment_method <> 'BANK_TRANSFER'");
+    expect(transferencia).toMatch(/where o\.client_request_id=p_client_request_id for update/i);
+    expect(adminPedidos).toContain("'PRODUCT_IMPORT','ORDER_STATUS_CHANGE','WITHDRAWAL_ATTEND','CUSTOMER_UPDATE','SETTINGS_UPDATE'");
+    expect(adminPedidos).toContain("'ADMIN_USER','ROLE','PRODUCT','CATEGORY','PRODUCT_IMPORT','ORDER','WITHDRAWAL_REQUEST','CUSTOMER','SETTINGS'");
+  });
+
+  it("fija el medio y reserva el intento MP dentro de create_order", () => {
+    const alta = sql.match(
+      /create function public\.create_order\(\s*p_client_request_id uuid,\s*p_contact jsonb,\s*p_billing jsonb,\s*p_items jsonb,\s*p_subtotal numeric,\s*p_total numeric,\s*p_payment_method text\s*\)[\s\S]*?\$\$;/i,
+    )?.[0];
+    expect(alta).toMatch(/security invoker\s+set search_path = ''\s+as \$\$/i);
+    expect(alta).toContain("if v_order.payment_method <> p_payment_method then");
+    expect(alta).toMatch(/insert into public\.orders\([^)]*,payment_method\)\s+values\([\s\S]*?,p_payment_method\)/i);
+    expect(alta).toMatch(
+      /if p_payment_method = 'MERCADO_PAGO' then\s+insert into public\.mp_payment_attempts\(order_id,attempt_number,status\)\s+values\(v_order\.id,1,'creating'\);/i,
+    );
+    expect(sql).toContain("grant execute on function public.create_order(uuid,jsonb,jsonb,jsonb,numeric,numeric,text) to service_role");
+  });
+
+  it("protege la firma de transferencia y reconcilia incidencias asociadas a pagos", () => {
+    const transferencia = sql.match(
+      /create or replace function public\.create_order\(\s*p_client_request_id uuid,\s*p_contact jsonb,\s*p_billing jsonb,\s*p_items jsonb,\s*p_subtotal numeric,\s*p_total numeric\s*\)[\s\S]*?\$\$;/i,
+    )?.[0];
+    expect(transferencia).toContain("v_order.payment_method <> 'BANK_TRANSFER'");
+    expect(sql).toContain("payment_reference text");
+    expect(sql).toContain("provider_status text");
+    expect(sql).toContain("mp_reconciliar_incidencias_pago");
+    expect(sql).toContain("i.provider_reference = p_payment_id");
+    const pago = sql.match(/create function public\.mp_registrar_pago\([\s\S]*?\$\$;/i)?.[0];
+    expect(pago).toContain("perform public.mp_reconciliar_incidencias_pago(p_payment_id, v_order.id, v_attempt.id)");
+    expect(pago!.indexOf("if v_attempt.payment_id is not null and v_attempt.payment_id <> p_payment_id"))
+      .toBeLessThan(pago!.indexOf("if v_attempt.status in ('approved', 'refunded', 'charged_back')"));
+  });
+
+  it("permite conciliar preferencias existentes sin abrir otra durante la incertidumbre", () => {
+    expect(sql).toContain("a.status in ('creating', 'rejected', 'failed', 'uncertain', 'pending')");
+    expect(sql).toContain("o.payment_method = 'MERCADO_PAGO' and o.status = 'NEW'");
+    expect(sql).toContain("status = case when status in ('creating', 'uncertain') then 'pending' else status end");
+  });
+
+  it("registra reclamos como reclamos, sin clasificarlos como devoluciones", () => {
+    expect(sql).toContain("'late_approval', 'refund', 'chargeback', 'claim'");
+    expect(sql).toContain("then 'claim' else 'chargeback' end");
   });
 });

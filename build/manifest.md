@@ -139,13 +139,24 @@ Rollback: migración transaccional y aditiva. Antes de tener actividad posterior
 Propósito: habilitar Checkout Pro en modo prueba, verificar notificaciones y registrar intentos, confirmaciones e incidencias de pago.
 Design: `tsoft-dev/mercado-pago/design.md`
 
-| Orden | Artefacto o paso | Tipo | Propósito | Depende de | Validación |
-|-------|------------------|------|-----------|------------|------------|
-| 1 | `supabase/migrations/20261215120000_mercado_pago.sql` | SQL (migración) | Ampliar el medio de pago y agregar la persistencia y las operaciones de Mercado Pago | Migraciones de ARCA y admin-pedidos, e integración completa de la etapa 2 | En el ambiente de prueba autorizado, verificar RLS, privilegios y operaciones de pago después de aplicar la migración sin seed |
-| 2 | Configurar Checkout Pro de prueba | Paso manual | Cargar `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_WEBHOOK_URL` y `MP_RETURN_URL_BASE` en el entorno servidor del preview público autorizado de Vercel. Configurar en Mercado Pago la entrega de avisos de prueba a la ruta del webhook | 1 | Verificar la configuración sin revelar valores y comprobar que el checkout ofrece Mercado Pago en modo prueba |
-| 3 | Validar sandbox en el preview público | Paso manual diferido | Probar el retorno y la entrega del webhook de prueba. Verificar rechazo, reintento, aprobación, confirmación única y detalle administrativo | 2 | Registrar el resultado en el ambiente autorizado. La prueba manual no condiciona el cierre de la feature |
+| Orden | Artefacto | Tipo | Propósito | Depende de | Resultado esperado | Validación |
+|-------|-----------|------|-----------|------------|--------------------|------------|
+| 1 | `supabase/migrations/20261215120000_mercado_pago.sql` | SQL (migración) | Ampliar el medio de pago y agregar la persistencia y las operaciones de Mercado Pago | Migraciones de ARCA y admin-pedidos, e integración completa de la etapa 2 | RLS y privilegios de servidor aplicados; pagos e historial registrados | En el ambiente de prueba autorizado, verificar RLS, privilegios y operaciones de pago después de aplicar la migración sin seed |
+| 2 | `build/2026-12-15-mercado-pago/01-aplicar-migracion.md` | Paso manual | Aplicar la migración única desde `supabase/migrations/` y verificar la estructura | 1 | Migración aplicada por el responsable del ambiente | Seguir el paso 01 y verificar RLS, privilegios, restricciones e historial |
+| 3 | `build/2026-12-15-mercado-pago/02-configurar-prueba.md` | Paso manual | Cargar `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_WEBHOOK_URL` y `MP_RETURN_URL_BASE` en el entorno servidor del preview público autorizado de Vercel. Configurar en Mercado Pago la entrega de avisos de prueba a la ruta del webhook | 2 | Checkout Pro de prueba disponible en Preview y webhook dirigido al ambiente | Verificar la configuración sin revelar valores y comprobar que el checkout ofrece Mercado Pago en modo prueba |
+| 4 | `build/2026-12-15-mercado-pago/03-validar-sandbox-preview.md` | Paso manual diferido | Probar el retorno y la entrega del webhook de prueba. Verificar rechazo, reintento, aprobación, confirmación única y detalle administrativo | 3 | Recorrido manual de sandbox revisado en un Preview público | Registrar el resultado en el ambiente autorizado. La prueba manual no condiciona el cierre de la feature |
+
+Rollback: no eliminar intentos, eventos ni incidencias de pago. Si la integración ya tiene actividad, corregir mediante una migración revisada que conserve pedidos e historial. La migración quedó validada por el IA Maker en ambiente de prueba; los checkboxes siguientes registran por ambiente el despliegue operativo y permanecen bajo responsabilidad humana.
 
 ### Ejecución en el preview de prueba (la marca el responsable humano)
 - [ ] Migración aplicada y verificada — fecha: ____ · responsable: ____
 - [ ] Configuración de prueba verificada — fecha: ____ · responsable: ____
 - [ ] Prueba manual de sandbox — fecha: ____ · responsable: ____
+
+Artefactos asociados a esta secuencia:
+
+| Orden | Archivo | Paso |
+|---|---|---|
+| 1 | `build/2026-12-15-mercado-pago/01-aplicar-migracion.md` | Aplicar después de admin-pedidos y ARCA; referencia única al SQL en `supabase/migrations/`. |
+| 2 | `build/2026-12-15-mercado-pago/02-configurar-prueba.md` | Configurar variables de prueba del servidor y webhook. |
+| 3 | `build/2026-12-15-mercado-pago/03-validar-sandbox-preview.md` | Validación manual diferida hasta disponer de Preview público. |

@@ -1,7 +1,7 @@
 -- Pruebas pgTAP para transiciones, concurrencia optimista y bloqueo fiscal de admin-pedidos.
 -- Autocontenida: datos ficticios, transacción revertida al final. Ejecutar con Supabase local.
 begin;
-select plan(52);
+select plan(59);
 
 insert into auth.users (id, aud, role, email) values
   ('aaaaaaaa-0000-0000-0000-0000000000f1','authenticated','authenticated','admin-pedidos@pgtap.example');
@@ -162,6 +162,24 @@ select is((select char_length(cancellation_reason) from public.orders where id='
   'el pedido conserva el motivo mínimo');
 select throws_ok($$select public.admin_order_transition('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f6',1,'CANCELLED',repeat('x',1001))$$,
   'P0001','pedido_motivo_requerido','rechaza motivo de más de 1000 caracteres');
+
+-- Pago automático y confirmación manual compiten sobre la misma fila y la versión del pedido.
+update public.orders set payment_method='MERCADO_PAGO' where id='dddddddd-0000-0000-0000-0000000000f6';
+insert into public.mp_payment_attempts(id,order_id,attempt_number,status,payment_id)
+values ('abababab-0000-0000-0000-0000000000f7','dddddddd-0000-0000-0000-0000000000f6',1,'pending',null);
+select throws_ok($$select public.admin_order_transition('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f6',1,'CONFIRMED',null)$$,
+  'P0001','pedido_confirmacion_manual_no_permitida','la confirmación manual no puede adelantarse al webhook de Mercado Pago');
+select lives_ok($$select public.mp_registrar_pago('evt-mp-prueba-001','pay-mp-prueba-001','abababab-0000-0000-0000-0000000000f7','approved',100,'ARS')$$,
+  'el webhook aprobado toma el bloqueo y registra el pago');
+select is((select status from public.orders where id='dddddddd-0000-0000-0000-0000000000f6'),'CONFIRMED','el webhook confirma el pedido Mercado Pago');
+select ok((select version=2 and payment_confirmed_at is not null from public.orders where id='dddddddd-0000-0000-0000-0000000000f6'),
+  'el webhook incrementa versión e informa pago confirmado para invalidar ediciones concurrentes');
+select is((select origin||':'||provider_reference from public.order_status_history where order_id='dddddddd-0000-0000-0000-0000000000f6'),
+  'MERCADO_PAGO:pay-mp-prueba-001','la confirmación automática conserva origen y referencia en el historial');
+select throws_ok($$select public.admin_order_transition('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f6',1,'CONFIRMED',null)$$,
+  'P0001','admin_conflicto','si el webhook gana el bloqueo, la versión obsoleta impide confirmar otra vez');
+select is((select count(*) from public.order_status_history where order_id='dddddddd-0000-0000-0000-0000000000f6'),1::bigint,
+  'la confirmación automática ganadora deja un único evento de historial');
 
 reset role;
 select * from finish();

@@ -42,11 +42,38 @@ export function DetallePedido({ pedido, permisos }: Props) {
           <h2 className="font-heading text-lg font-bold">Importes</h2>
           <p>Subtotal: {formatearPrecio(pedido.subtotal)}</p>
           <p className="text-lg font-bold">Total: {formatearPrecio(pedido.total)}</p>
+          <p>Medio de pago: {pedido.medioPago === "MERCADO_PAGO" ? "Mercado Pago" : "Transferencia"}</p>
+          {pedido.pagoMercadoPago ? <p>Estado del pago: {pedido.pagoMercadoPago.ultimoEstado ?? "Sin intento"}</p> : null}
           {pedido.pagoConfirmadoEn ? <p>Pago confirmado: {formatoFecha.format(new Date(pedido.pagoConfirmadoEn))}</p> : null}
           {pedido.completadoEn ? <p>Finalizado: {formatoFecha.format(new Date(pedido.completadoEn))}</p> : null}
           {pedido.motivoCancelacion ? <p>Motivo de cancelación: {pedido.motivoCancelacion}</p> : null}
         </div>
       </section>
+
+      {pedido.pagoMercadoPago ? (
+        <section aria-labelledby="pago-mercado-pago" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card md:p-5">
+          <h2 id="pago-mercado-pago" className="font-heading text-lg font-bold">Mercado Pago</h2>
+          <h3 className="font-semibold">Intentos</h3>
+          {pedido.pagoMercadoPago.intentos.length === 0 ? <p className="text-muted-foreground">Todavía no hay intentos de pago.</p> : (
+            <ul className="flex flex-col gap-2">
+              {pedido.pagoMercadoPago.intentos.map((intento) => <li key={intento.numero} className="flex flex-wrap gap-x-2 break-all text-sm">
+                <span>Intento {intento.numero}: {intento.estado}</span><span>{formatoFecha.format(new Date(intento.creadoEn))}</span>
+                {intento.referencia ? <span>Referencia: {intento.referencia}</span> : null}
+              </li>)}
+            </ul>
+          )}
+          <h3 className="font-semibold">Incidencias para revisión manual</h3>
+          {pedido.pagoMercadoPago.incidencias.length === 0 ? <p className="text-muted-foreground">No hay incidencias registradas.</p> : (
+            <ul className="flex flex-col gap-2">
+              {pedido.pagoMercadoPago.incidencias.map((incidencia, indice) => <li key={`${incidencia.tipo}-${incidencia.referencia}-${indice}`} className="break-all rounded-md border border-border p-3 text-sm">
+                <span className="font-semibold">{incidencia.tipo}</span><span> · Estado: {incidencia.estado}</span>
+                <span className="block">Referencia: {incidencia.referencia}</span>
+                <span className="block text-muted-foreground">{formatoFecha.format(new Date(incidencia.creadaEn))}</span>
+              </li>)}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       <section aria-labelledby="datos-fiscales-pedido" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 shadow-card md:p-5">
         <h2 id="datos-fiscales-pedido" className="font-heading text-lg font-bold">Datos fiscales informados al comprar</h2>
@@ -90,12 +117,12 @@ export function DetallePedido({ pedido, permisos }: Props) {
         <h2 id="historial-pedido" className="font-heading text-lg font-bold">Historial de estados</h2>
         {pedido.historial.length === 0 ? <p className="text-muted-foreground">Todavía no hay cambios de estado registrados.</p> : (
           <ol className="flex flex-col gap-3">
-            {pedido.historial.map((cambio, indice) => <li key={`${cambio.fecha}-${indice}`} className="border-l-2 border-border pl-4"><p className="font-semibold">{ETIQUETA_ESTADO[cambio.desde]} → {ETIQUETA_ESTADO[cambio.hacia]}</p><p className="text-sm text-muted-foreground">{formatoFecha.format(new Date(cambio.fecha))} · {cambio.actor}</p>{cambio.motivo ? <p className="mt-1">Motivo: {cambio.motivo}</p> : null}</li>)}
+            {pedido.historial.map((cambio, indice) => <li key={`${cambio.fecha}-${indice}`} className="border-l-2 border-border pl-4"><p className="font-semibold">{ETIQUETA_ESTADO[cambio.desde]} → {ETIQUETA_ESTADO[cambio.hacia]}</p><p className="break-all text-sm text-muted-foreground">{formatoFecha.format(new Date(cambio.fecha))} · {cambio.origen === "MERCADO_PAGO" ? "Mercado Pago" : cambio.actor}</p>{cambio.referencia ? <p className="break-all text-sm">Referencia: {cambio.referencia}</p> : null}{cambio.motivo ? <p className="mt-1">Motivo: {cambio.motivo}</p> : null}</li>)}
           </ol>
         )}
       </section>
 
-      <AccionesPedido pedidoId={pedido.id} version={pedido.version} estado={pedido.estado} total={pedido.total} puedeEditar={permisos.editar} puedeCancelar={permisos.cancelar} />
+      <AccionesPedido pedidoId={pedido.id} version={pedido.version} estado={pedido.estado} total={pedido.total} puedeEditar={permisos.editar} puedeCancelar={permisos.cancelar} puedeConfirmarPago={pedido.medioPago === "BANK_TRANSFER"} />
     </div>
   );
 }

@@ -29,6 +29,7 @@ function crearServicio(cambios: Partial<Parameters<typeof crearServicioMercadoPa
     registrarPago: vi.fn(async () => undefined),
     registrarIncidencia: vi.fn(async () => undefined),
     crearPreferencia: vi.fn(async () => PREFERENCIA),
+    buscarPreferencia: vi.fn(async () => null),
     obtenerPago: vi.fn(async () => ({
       id: 234,
       status: "approved",
@@ -63,6 +64,26 @@ describe("flujo Mercado Pago con proveedor simulado", () => {
     await expect(servicio.iniciar(TOKEN)).resolves.toBe(PREFERENCIA.sandbox_init_point);
     expect(deps.crearPreferencia).not.toHaveBeenCalled();
     expect(deps.reservar).toHaveBeenCalledTimes(1);
+  });
+
+  it("recupera la preferencia creada cuando la respuesta anterior quedó incierta", async () => {
+    const recuperada = { ...PREFERENCIA, external_reference: ID_INTENTO };
+    const { servicio, deps, reserva } = crearServicio({
+      buscarPreferencia: vi.fn(async () => recuperada),
+    });
+    reserva.status = "uncertain";
+    await expect(servicio.iniciar(TOKEN)).resolves.toBe(PREFERENCIA.sandbox_init_point);
+    expect(deps.buscarPreferencia).toHaveBeenCalledWith(ID_INTENTO);
+    expect(deps.guardarPreferencia).toHaveBeenCalledWith(ID_INTENTO, recuperada);
+    expect(deps.crearPreferencia).not.toHaveBeenCalled();
+  });
+
+  it("mantiene el intento bloqueado si la conciliación no encuentra la preferencia", async () => {
+    const { servicio, deps, reserva } = crearServicio();
+    reserva.status = "uncertain";
+    await expect(servicio.iniciar(TOKEN)).rejects.toThrow("pendiente de conciliación");
+    expect(deps.crearPreferencia).not.toHaveBeenCalled();
+    expect(deps.marcarIncierto).toHaveBeenCalledWith(ID_INTENTO);
   });
 
   it("conserva bloqueado un intento cuando la creación queda incierta", async () => {

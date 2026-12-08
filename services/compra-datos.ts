@@ -51,7 +51,7 @@ type FilaPedidoCreado = { order_number: string; public_token: string; total: num
 export async function crearPedidoEnBase(pedido: NuevoPedido): Promise<PedidoCreado> {
   const { datos, items, subtotal, total } = pedido;
   const admin = crearClienteAdmin();
-  const { data, error } = await admin.rpc("create_order", {
+  const argumentos = {
     p_client_request_id: datos.claveSolicitud,
     p_contact: {
       first_name: datos.nombre,
@@ -79,7 +79,10 @@ export async function crearPedidoEnBase(pedido: NuevoPedido): Promise<PedidoCrea
     })),
     p_subtotal: subtotal,
     p_total: total,
-  });
+  };
+  const { data, error } = pedido.paymentMethod === "MERCADO_PAGO"
+    ? await admin.rpc("create_order", { ...argumentos, p_payment_method: "MERCADO_PAGO" })
+    : await admin.rpc("create_order", argumentos);
   if (error) throw error;
 
   const filas = (data ?? []) as FilaPedidoCreado[];

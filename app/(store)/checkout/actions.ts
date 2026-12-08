@@ -36,13 +36,13 @@ export async function confirmarPedidoAction(entrada: unknown): Promise<Resultado
 /** Crea el pedido con la validación existente y luego reserva el primer intento de pago en Mercado Pago. */
 export async function iniciarPagoMercadoPagoAction(entrada: unknown): Promise<ResultadoInicioPagoMercadoPago> {
   if (!mercadoPagoDisponible()) return { tipo: "no-disponible" };
-  const pedido = await confirmarPedido(entrada, depsReales);
+  const pedido = await confirmarPedido(entrada, depsReales, "MERCADO_PAGO");
   if (pedido.tipo !== "ok") return pedido;
   try {
     const url = await iniciarPagoMercadoPago(pedido.token);
     return { tipo: "ok", token: pedido.token, url };
   } catch {
-    return { tipo: "error" };
+    return { tipo: "error", token: pedido.token };
   }
 }
 

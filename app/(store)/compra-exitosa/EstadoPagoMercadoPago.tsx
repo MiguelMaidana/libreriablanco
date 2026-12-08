@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   consultarEstadoPagoAction,
   reintentarPagoMercadoPagoAction,
@@ -37,11 +37,17 @@ function vaciarCarritoSiCorresponde(estado: EstadoPagoPublico): void {
 }
 
 function textoEstado(estado: EstadoPagoPublico): string {
-  if (estado.orderStatus === "CONFIRMED") return "Pago aprobado";
-  if (estado.paymentStatus === "rejected" || estado.paymentStatus === "failed") return "El pago no se completó";
   if (estado.paymentStatus === "refunded") return "El pago tiene una devolución en revisión";
   if (estado.paymentStatus === "charged_back") return "El pago tiene un contracargo en revisión";
+  if (estado.orderStatus === "CANCELLED") return "El pedido está cancelado. Si se recibió un pago, queda en revisión.";
+  if (estado.orderStatus === "COMPLETED") return estado.paymentStatus === "approved" ? "Pago aprobado · pedido finalizado" : "Pedido finalizado";
+  if (estado.paymentStatus === "approved" || estado.orderStatus === "CONFIRMED") return "Pago aprobado";
+  if (estado.paymentStatus === "rejected" || estado.paymentStatus === "failed") return "El pago no se completó";
   return "Estamos verificando tu pago";
+}
+
+function pagoAprobado(estado: EstadoPagoPublico): boolean {
+  return (estado.orderStatus === "CONFIRMED" || estado.orderStatus === "COMPLETED") && estado.paymentStatus === "approved";
 }
 
 export function EstadoPagoMercadoPago({ inicial }: { inicial: EstadoPagoPublico }) {
@@ -49,24 +55,36 @@ export function EstadoPagoMercadoPago({ inicial }: { inicial: EstadoPagoPublico 
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [reintentando, iniciarReintento] = useTransition();
   const carrito = useCarrito();
+  const consultas = useRef(0);
+  const estadoRef = useRef(estado);
+  estadoRef.current = estado;
+  const token = estado.token;
 
   useEffect(() => {
-    if (estado.orderStatus === "CONFIRMED" && carrito.cargado) {
-      vaciarCarritoSiCorresponde(estado);
-      return;
-    }
-    if (estado.paymentStatus === "rejected" || estado.paymentStatus === "failed") return;
+    if (carrito.cargado && pagoAprobado(estado)) vaciarCarritoSiCorresponde(estado);
+  }, [estado, carrito.cargado]);
 
-    let consultas = 0;
+  useEffect(() => {
+    const actual = estadoRef.current;
+    if (pagoAprobado(actual)) return;
+
     const timer = window.setInterval(() => {
-      consultas += 1;
-      void consultarEstadoPagoAction(estado.token).then((actualizado) => {
+      const actual = estadoRef.current;
+      if (pagoAprobado(actual) || actual.orderStatus === "CANCELLED" || actual.orderStatus === "COMPLETED" || ["rejected", "failed", "refunded", "charged_back"].includes(actual.paymentStatus ?? "")) {
+        window.clearInterval(timer);
+        return;
+      }
+      if (consultas.current >= MAXIMO_CONSULTAS) {
+        window.clearInterval(timer);
+        return;
+      }
+      consultas.current += 1;
+      void consultarEstadoPagoAction(token).then((actualizado) => {
         if (actualizado) setEstado(actualizado);
       });
-      if (consultas >= MAXIMO_CONSULTAS) window.clearInterval(timer);
     }, INTERVALO_CONSULTA_MS);
     return () => window.clearInterval(timer);
-  }, [estado, carrito.cargado]);
+  }, [token, carrito.cargado]);
 
   function reintentar() {
     setMensaje(null);

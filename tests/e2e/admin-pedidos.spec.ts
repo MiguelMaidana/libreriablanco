@@ -196,12 +196,19 @@ test("ORD-UI-04: arrepentimientos coteja email y pedido y permite atender sin as
 });
 
 test("ORD-UI-05: configuración previsualiza plantillas, avisa de cambios y compra pausada bloquea checkout", async ({ browser, page }) => {
+  // La prueba verifica una edición desde un estado conocido aunque una corrida anterior haya dejado otros textos guardados.
+  await modificar("settings?id=eq.1", { whatsapp_general_template: "Hola, quería hacer una consulta." });
   await loginAdminE2e(page, admin);
   await page.goto("/admin/configuracion");
   const mensajes = page.getByRole("form", { name: "Mensajes y textos de WhatsApp" });
   const campo = mensajes.getByLabel("Mensaje general de WhatsApp");
+  const vistaPrevia = mensajes.getByTestId("vista-previa-mensaje").first();
+  await expect(campo).toHaveValue("Hola, quería hacer una consulta.");
+  await expect(vistaPrevia).toHaveText("Hola, quería hacer una consulta.");
+  // Una sola edición: reescribir hasta que pase ocultaría una entrada perdida por la UI.
   await campo.fill("Hola {pedido}: total {total}");
-  await expect(mensajes.getByTestId("vista-previa-mensaje").first()).toHaveText("Hola PED-000123: total $ 25.000");
+  await expect(campo).toHaveValue("Hola {pedido}: total {total}");
+  await expect(vistaPrevia).toHaveText("Hola PED-000123: total $ 25.000");
   const salida = await page.evaluate(() => {
     const evento = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(evento);

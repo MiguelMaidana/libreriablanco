@@ -48,6 +48,7 @@ type DependenciasServicio = {
     total: number;
     tokenPedido: string;
   }): Promise<PreferenciaMercadoPago>;
+  buscarPreferencia(externalReference: string): Promise<PreferenciaMercadoPago | null>;
   obtenerPago(id: string): Promise<RecursoPagoMercadoPago>;
   obtenerIncidencia(tipo: "claim" | "chargeback", id: string): Promise<RecursoIncidenciaMercadoPago>;
 };
@@ -60,6 +61,14 @@ export function crearServicioMercadoPago(deps: DependenciasServicio) {
       if (reserva.sandboxInitPoint) return reserva.sandboxInitPoint;
 
       try {
+        const preferenciaRecuperada = await deps.buscarPreferencia(reserva.attemptId);
+        if (preferenciaRecuperada) {
+          await deps.guardarPreferencia(reserva.attemptId, preferenciaRecuperada);
+          return preferenciaRecuperada.sandbox_init_point;
+        }
+        if (reserva.status === "pending" || reserva.status === "uncertain") {
+          throw new ErrorMercadoPago("El resultado del intento sigue pendiente de conciliación", true);
+        }
         const preferencia = await deps.crearPreferencia({
           attemptId: reserva.attemptId,
           orderNumber: reserva.orderNumber,
@@ -191,17 +200,20 @@ function crearDependenciasReales(): DependenciasServicio {
       if (error) throw error;
     },
     async registrarIncidencia(tema, incidencia) {
-      if (incidencia.payment_id === undefined) throw new Error("La incidencia de Mercado Pago no identifica el pago asociado");
+      const pagoRelacionado = incidencia.payment_id ??
+        (incidencia.resource === "payment" ? incidencia.resource_id : undefined);
+      if (pagoRelacionado === undefined) throw new Error("La incidencia de Mercado Pago no identifica el pago asociado");
       const { error } = await admin.rpc("mp_registrar_incidencia", {
         p_event_key: tema + ":" + String(incidencia.id),
         p_topic: tema,
         p_incident_id: String(incidencia.id),
-        p_payment_id: String(incidencia.payment_id),
+        p_payment_id: String(pagoRelacionado),
         p_status: incidencia.status ?? "unknown",
       });
       if (error) throw error;
     },
     crearPreferencia: (datos) => obtenerCliente().crearPreferencia(datos),
+    buscarPreferencia: (externalReference) => obtenerCliente().buscarPreferencia(externalReference),
     obtenerPago: (id) => obtenerCliente().obtenerPago(id),
     obtenerIncidencia: (tipo, id) => obtenerCliente().obtenerIncidencia(tipo, id),
   };

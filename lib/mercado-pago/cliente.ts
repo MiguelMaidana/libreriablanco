@@ -58,6 +58,57 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
   const fetcher = configuracion.fetcher ?? fetch;
 
   return {
+    async buscarPreferencia(externalReference: string): Promise<PreferenciaMercadoPago | null> {
+      const url = new URL(API_MERCADO_PAGO + "/checkout/preferences/search");
+      url.searchParams.set("external_reference", externalReference);
+      url.searchParams.set("limit", "100");
+      const response = await fetcher(url.toString(), {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      const resultado: unknown = await leerRespuesta<unknown>(response);
+      if (!esObjeto(resultado) || !Array.isArray(resultado.results)) {
+        throw new ErrorMercadoPago("Mercado Pago devolvió una búsqueda de preferencias inválida", true);
+      }
+      if (
+        esObjeto(resultado.paging) &&
+        typeof resultado.paging.total === "number" &&
+        resultado.paging.total > resultado.results.length
+      ) {
+        throw new ErrorMercadoPago("La búsqueda de preferencias quedó incompleta", true);
+      }
+      const coincidencias = resultado.results.filter((fila): fila is Record<string, unknown> =>
+        esObjeto(fila) && fila.external_reference === externalReference,
+      );
+      if (coincidencias.length === 0) return null;
+      if (coincidencias.length !== 1) {
+        throw new ErrorMercadoPago("Mercado Pago devolvió más de una preferencia para el mismo intento", true);
+      }
+      const preferencia = coincidencias[0];
+      if (
+        typeof preferencia.id !== "string" ||
+        typeof preferencia.sandbox_init_point !== "string" ||
+        preferencia.external_reference !== externalReference
+      ) {
+        throw new ErrorMercadoPago("Mercado Pago devolvió una preferencia incompleta", true);
+      }
+      const enlacePrueba = new URL(preferencia.sandbox_init_point);
+      const dominioMercadoPago =
+        enlacePrueba.hostname === "mercadopago.com" ||
+        enlacePrueba.hostname.endsWith(".mercadopago.com") ||
+        enlacePrueba.hostname === "mercadopago.com.ar" ||
+        enlacePrueba.hostname.endsWith(".mercadopago.com.ar");
+      if (enlacePrueba.protocol !== "https:" || !dominioMercadoPago) {
+        throw new ErrorMercadoPago("Mercado Pago devolvió un enlace de prueba inválido", true);
+      }
+      return {
+        id: preferencia.id,
+        init_point: typeof preferencia.init_point === "string" ? preferencia.init_point : preferencia.sandbox_init_point,
+        sandbox_init_point: preferencia.sandbox_init_point,
+        external_reference: externalReference,
+      };
+    },
+
     async crearPreferencia(datos: {
       attemptId: string;
       orderNumber: string;
@@ -125,8 +176,10 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
     },
 
     async obtenerIncidencia(tipo: "claim" | "chargeback", id: string): Promise<RecursoIncidenciaMercadoPago> {
-      const endpoint = tipo === "claim" ? "claims" : "chargebacks";
-      const response = await fetcher(API_MERCADO_PAGO + "/v1/" + endpoint + "/" + encodeURIComponent(id), {
+      const endpoint = tipo === "claim"
+        ? "/post-purchase/v1/claims/"
+        : "/v1/chargebacks/";
+      const response = await fetcher(API_MERCADO_PAGO + endpoint + encodeURIComponent(id), {
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",
       });

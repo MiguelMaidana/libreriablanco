@@ -66,6 +66,13 @@ export async function cambiarEstadoPedido(entrada: unknown): Promise<ResultadoOp
   if (!contexto) return { ok: false, codigo: "sin_permiso", mensaje: "No tenés permiso para hacer esto." };
   try {
     const admin = crearClienteAdmin();
+    if (validacion.datos.hacia === "CONFIRMED") {
+      const { data: pedido, error: errorPedido } = await admin.from("orders").select("payment_method").eq("id", validacion.datos.pedidoId).maybeSingle();
+      if (errorPedido) throw errorPedido;
+      if (pedido?.payment_method === "MERCADO_PAGO") {
+        return { ok: false, codigo: "pedido_confirmacion_manual_no_permitida", mensaje: "Los pagos de Mercado Pago se confirman automáticamente al validar la notificación." };
+      }
+    }
     const { error } = await admin.rpc("admin_order_transition", { p_actor: contexto.perfil.id, p_order: validacion.datos.pedidoId,
       p_version: validacion.datos.version, p_to: validacion.datos.hacia, p_reason: validacion.datos.motivo });
     if (error) throw error;

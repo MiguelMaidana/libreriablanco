@@ -141,8 +141,8 @@ select throws_ok(
 
 select throws_ok(
   $$insert into public.orders (client_request_id, customer_id, payment_method, subtotal, total, contact_first_name, contact_last_name, contact_email, contact_phone)
-    values ('20000000-0000-0000-0000-000000000102', '20000000-0000-0000-0000-0000000000c1', 'MERCADO_PAGO', 10, 10, 'Pia', 'Soto', 'pia@pgtap.example', '1155550040')$$,
-  '23514', null, 'orders rechaza un método de pago distinto de BANK_TRANSFER (Mercado Pago es otra feature)'
+    values ('20000000-0000-0000-0000-000000000102', '20000000-0000-0000-0000-0000000000c1', 'CRIPTOMONEDA', 10, 10, 'Pia', 'Soto', 'pia@pgtap.example', '1155550040')$$,
+  '23514', null, 'orders rechaza un método de pago fuera de BANK_TRANSFER y MERCADO_PAGO'
 );
 
 select throws_ok(

@@ -32,6 +32,7 @@ export type PreferenciaMercadoPago = {
   id: string;
   init_point: string;
   sandbox_init_point: string;
+  external_reference?: string | null;
 };
 
 export type RecursoPagoMercadoPago = {
@@ -47,6 +48,8 @@ export type RecursoIncidenciaMercadoPago = {
   id: string | number;
   status?: string;
   payment_id?: string | number;
+  resource?: string;
+  resource_id?: string | number;
 };
 
 export type ResultadoInicioPagoMercadoPago =
@@ -56,6 +59,6 @@ export type ResultadoInicioPagoMercadoPago =
   | { tipo: "sin-whatsapp" }
   | { tipo: "no-disponible" }
   | { tipo: "compra-pausada" }
-  | { tipo: "error" };
+  | { tipo: "error"; token?: string };
 
 export type ResultadoConfirmacionTransferencia = import("./pedidos").ResultadoCheckout | { tipo: "pago-pendiente" };
