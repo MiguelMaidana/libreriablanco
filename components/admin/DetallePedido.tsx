@@ -17,6 +17,18 @@ function mensajeWhatsApp(pedido: PedidoAdmin): string {
   return `Hola ${pedido.nombreCliente}, te contactamos por el pedido ${pedido.numero} de ${formatearPrecio(pedido.total)}.`;
 }
 
+/** Textos legibles de Mercado Pago (el código interno no se muestra al comercio). */
+const ESTADOS_PAGO_MP: Record<string, string> = {
+  creating: "Iniciando", pending: "Pendiente", uncertain: "Sin confirmar", rejected: "Rechazado", approved: "Aprobado",
+  refunded: "Devuelto", charged_back: "Contracargo", failed: "Falló",
+};
+const TIPOS_INCIDENCIA_MP: Record<string, string> = {
+  late_approval: "Aprobación tardía", refund: "Devolución", chargeback: "Contracargo", claim: "Reclamo",
+  amount_mismatch: "Importe distinto", currency_mismatch: "Moneda distinta",
+};
+const ESTADOS_INCIDENCIA_MP: Record<string, string> = { opened: "Abierta", resolved: "Resuelta", closed: "Cerrada", additional_payment: "Pago adicional" };
+const textoMp = (mapa: Record<string, string>, valor: string | null | undefined) => (valor ? mapa[valor] ?? valor : "");
+
 export function DetallePedido({ pedido, permisos }: Props) {
   const celular = /^[+\d\s().-]+$/.test(pedido.telefono) ? pedido.telefono.replace(/\D/g, "") : "";
   const urlWhatsApp = armarUrlWhatsApp(celular, mensajeWhatsApp(pedido));
@@ -43,7 +55,7 @@ export function DetallePedido({ pedido, permisos }: Props) {
           <p>Subtotal: {formatearPrecio(pedido.subtotal)}</p>
           <p className="text-lg font-bold">Total: {formatearPrecio(pedido.total)}</p>
           <p>Medio de pago: {pedido.medioPago === "MERCADO_PAGO" ? "Mercado Pago" : "Transferencia"}</p>
-          {pedido.pagoMercadoPago ? <p>Estado del pago: {pedido.pagoMercadoPago.ultimoEstado ?? "Sin intento"}</p> : null}
+          {pedido.pagoMercadoPago ? <p>Estado del pago: {pedido.pagoMercadoPago.ultimoEstado ? textoMp(ESTADOS_PAGO_MP, pedido.pagoMercadoPago.ultimoEstado) : "Sin intento"}</p> : null}
           {pedido.pagoConfirmadoEn ? <p>Pago confirmado: {formatoFecha.format(new Date(pedido.pagoConfirmadoEn))}</p> : null}
           {pedido.completadoEn ? <p>Finalizado: {formatoFecha.format(new Date(pedido.completadoEn))}</p> : null}
           {pedido.motivoCancelacion ? <p>Motivo de cancelación: {pedido.motivoCancelacion}</p> : null}
@@ -57,7 +69,7 @@ export function DetallePedido({ pedido, permisos }: Props) {
           {pedido.pagoMercadoPago.intentos.length === 0 ? <p className="text-muted-foreground">Todavía no hay intentos de pago.</p> : (
             <ul className="flex flex-col gap-2">
               {pedido.pagoMercadoPago.intentos.map((intento) => <li key={intento.numero} className="flex flex-wrap gap-x-2 break-all text-sm">
-                <span>Intento {intento.numero}: {intento.estado}</span><span>{formatoFecha.format(new Date(intento.creadoEn))}</span>
+                <span>Intento {intento.numero}: {textoMp(ESTADOS_PAGO_MP, intento.estado)}</span><span>{formatoFecha.format(new Date(intento.creadoEn))}</span>
                 {intento.referencia ? <span>Referencia: {intento.referencia}</span> : null}
               </li>)}
             </ul>
@@ -66,7 +78,7 @@ export function DetallePedido({ pedido, permisos }: Props) {
           {pedido.pagoMercadoPago.incidencias.length === 0 ? <p className="text-muted-foreground">No hay incidencias registradas.</p> : (
             <ul className="flex flex-col gap-2">
               {pedido.pagoMercadoPago.incidencias.map((incidencia, indice) => <li key={`${incidencia.tipo}-${incidencia.referencia}-${indice}`} className="break-all rounded-md border border-border p-3 text-sm">
-                <span className="font-semibold">{incidencia.tipo}</span><span> · Estado: {incidencia.estado}</span>
+                <span className="font-semibold">{textoMp(TIPOS_INCIDENCIA_MP, incidencia.tipo)}</span><span> · Estado: {textoMp(ESTADOS_INCIDENCIA_MP, incidencia.estado)}</span>
                 <span className="block">Referencia: {incidencia.referencia}</span>
                 <span className="block text-muted-foreground">{formatoFecha.format(new Date(incidencia.creadaEn))}</span>
               </li>)}

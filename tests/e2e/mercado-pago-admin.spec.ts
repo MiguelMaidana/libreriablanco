@@ -51,7 +51,7 @@ test("detalle administrativo muestra intentos e incidencias ficticias de Mercado
   await loginAdminE2e(page, admin);
   await page.goto(`/admin/pedidos/${pedido.id}`);
   await expect(page.getByRole("heading", { name: "Mercado Pago" })).toBeVisible();
-  await expect(page.getByText("Estado del pago: charged_back")).toBeVisible();
+  await expect(page.getByText("Estado del pago: Contracargo")).toBeVisible();
   await expect(page.getByText("pay-e2e-ficticio")).toBeVisible();
   await expect(page.getByText("claim-e2e-ficticio")).toBeVisible();
   await expect(page.getByText("Incidencias para revisión manual")).toBeVisible();
