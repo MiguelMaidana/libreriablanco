@@ -10,6 +10,7 @@ import { almacenCarrito } from "@/lib/carrito/almacen";
 import { useCarrito } from "@/lib/carrito/useCarrito";
 import {
   MENSAJE_COMPRA_NO_DISPONIBLE,
+  MENSAJE_COMPRA_PAUSADA,
   MENSAJE_ERROR_AMIGABLE,
   textoNoDisponible,
   textoPrecioCambio,
@@ -30,6 +31,7 @@ type Props = {
   /** Enlace de WhatsApp para consultar por envío, ya armado; `null` si no hay número configurado. */
   urlConsultaEnvio: string | null;
   contacto: { phone: string | null; email: string | null };
+  mensajeNoDisponible: string;
 };
 
 type Valores = {
@@ -82,7 +84,7 @@ function mensajesDeCambios(cambios: CambioCarrito[], previas: readonly LineaCarr
 }
 
 /** Formulario de `/checkout`: datos del comprador, factura opcional y confirmación del pedido por una Server Action. */
-export function FormularioCheckout({ compraHabilitada, address, openingHours, pickupText, urlConsultaEnvio, contacto }: Props) {
+export function FormularioCheckout({ compraHabilitada, address, openingHours, pickupText, urlConsultaEnvio, contacto, mensajeNoDisponible }: Props) {
   const router = useRouter();
   const carrito = useCarrito();
   const [enviando, iniciarEnvio] = useTransition();
@@ -164,6 +166,9 @@ export function FormularioCheckout({ compraHabilitada, address, openingHours, pi
             return;
           case "sin-whatsapp":
             setMensajeGeneral(MENSAJE_COMPRA_NO_DISPONIBLE);
+            return;
+          case "compra-pausada":
+            setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);
             return;
           default:
             setMensajeGeneral(MENSAJE_ERROR_AMIGABLE);
@@ -318,7 +323,7 @@ export function FormularioCheckout({ compraHabilitada, address, openingHours, pi
           </button>
         ) : (
           <p className="rounded-lg border border-border bg-card p-4 text-accent-foreground">
-            {MENSAJE_COMPRA_NO_DISPONIBLE}
+            {mensajeNoDisponible}
             {contacto.phone ? ` Teléfono: ${contacto.phone}.` : ""}
             {contacto.email ? ` Email: ${contacto.email}.` : ""}
           </p>

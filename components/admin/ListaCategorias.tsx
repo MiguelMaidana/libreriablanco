@@ -57,6 +57,7 @@ export function ListaCategorias({ categorias, permisos }: { categorias: Categori
                 categoriaId={categoria.id}
                 nombre={categoria.nombre}
                 productos={categoria.productos}
+                productosVisibles={categoria.productosVisibles}
                 acciones={acciones}
                 primera={primera}
                 ultima={ultima}
@@ -95,6 +96,7 @@ export function ListaCategorias({ categorias, permisos }: { categorias: Categori
                       categoriaId={categoria.id}
                       nombre={categoria.nombre}
                       productos={categoria.productos}
+                      productosVisibles={categoria.productosVisibles}
                       acciones={acciones}
                       primera={primera}
                       ultima={ultima}

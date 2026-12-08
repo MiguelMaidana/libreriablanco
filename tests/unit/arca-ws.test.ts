@@ -29,6 +29,7 @@ describe("clientes de homologación ARCA con respuestas simuladas", () => {
   it("arma el XML escapado y procesa una respuesta de autorización sanitizada de WSFEv1", async () => {
     const pedido: PedidoFacturacionArca = {
       id: "pedido-1", numero: "LB-1001", totalCentavos: 12100, pagoConfirmado: true,
+      estadoPedido: "CONFIRMED",
       tipoDocumento: "CUIT", numeroDocumento: "30123456789", condicionFiscal: "RESPONSABLE_INSCRIPTO", razonSocial: "Librería & Blanco",
       items: [{ id: "item-1", productoId: "p1", nombre: "Cuaderno", cantidad: 1, subtotalCentavos: 12100, alicuotaSnapshot: 21 }],
     };

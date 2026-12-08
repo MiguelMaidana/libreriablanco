@@ -337,7 +337,7 @@ test("CA-10: reordenar cambia la foto principal en la tienda y quitar una foto g
   await loginAdminE2e(page, catalogo);
   await page.goto("/admin/productos/nuevo");
   await completarProductoMinimoE2e(page, { nombre, categoria: categoria.nombre, precio: "1500" });
-  await page.getByLabel("Publicado en la tienda").check();
+  await page.getByLabel("Mostrar en la tienda").check();
   for (let i = 0; i < 2; i += 1) {
     await page.getByTestId("entrada-fotos").setInputFiles({ name: `orden-${i}.png`, mimeType: "image/png", buffer: PNG_MINIMO });
     await expect(page.getByTestId("foto-producto")).toHaveCount(i + 1);
@@ -454,6 +454,7 @@ test("CA-26: el formulario de producto es usable en 375 px, con etiquetas, tecla
 
   const desborde = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(desborde, "sin scroll horizontal").toBeLessThanOrEqual(1);
+  await page.locator("details#mas-datos > summary").click();
 
   const analisis = await page.evaluate(() => {
     const campos = [...document.querySelectorAll<HTMLElement>("form input:not([type=hidden]), form select, form textarea")];
@@ -463,13 +464,12 @@ test("CA-26: el formulario de producto es usable en 375 px, con etiquetas, tecla
         return !(entrada.labels && entrada.labels.length > 0) && !campo.getAttribute("aria-label") && !campo.getAttribute("aria-labelledby");
       })
       .map((campo) => campo.id || campo.getAttribute("name") || campo.tagName);
-    // Botones: 44 px de alto táctil. Los campos de texto salen del componente compartido `CampoFormulario` (px-3 py-2 = 42 px,
-    // hallazgo de QA de severidad baja): acá se exige un mínimo de 40 px para que el test proteja contra una regresión.
+    // Botones y campos de texto: mínimo táctil de 44 px.
     const tactiles = [...document.querySelectorAll<HTMLElement>("form button")]
       .filter((control) => control.getBoundingClientRect().height > 0 && control.getBoundingClientRect().height < 43.5)
       .map((control) => `BUTTON#${control.id || control.textContent?.trim()}`);
     const camposBajos = [...document.querySelectorAll<HTMLElement>("form input:not([type=hidden]):not([type=checkbox]):not([type=file]), form select, form textarea")]
-      .filter((control) => control.getBoundingClientRect().height > 0 && control.getBoundingClientRect().height < 40)
+      .filter((control) => control.getBoundingClientRect().height > 0 && control.getBoundingClientRect().height < 43.5)
       .map((control) => `${control.tagName}#${control.id}`);
     const angostos = [...document.querySelectorAll<HTMLElement>("form input[type=text], form input:not([type]), form select, form textarea")]
       .filter((control) => control.getBoundingClientRect().height > 0 && control.getBoundingClientRect().width < 250)
@@ -478,7 +478,7 @@ test("CA-26: el formulario de producto es usable en 375 px, con etiquetas, tecla
   });
   expect(analisis.sinEtiqueta, "campos sin etiqueta").toEqual([]);
   expect(analisis.tactiles, "botones de menos de 44 px de alto").toEqual([]);
-  expect(analisis.camposBajos, "campos de menos de 40 px de alto").toEqual([]);
+  expect(analisis.camposBajos, "campos de menos de 44 px de alto").toEqual([]);
   expect(analisis.angostos, "campos que no ocupan la columna (una sola columna)").toEqual([]);
 
   // Teclado: desde el primer campo se llega al botón de guardar solo con Tab.
@@ -512,12 +512,8 @@ test("CA-26: el formulario de producto es usable en 375 px, con etiquetas, tecla
 
 // --- D-14 -------------------------------------------------------------------------------------------------------------------
 
-// DEFECTO DE QA (ver qa.md, QA-D01): D-14 pide que el aviso "N productos dejarán de verse en la tienda" cuente solo los productos
-// que hoy se ven (publicados y activos), pero la pantalla le pasa el total de productos de la categoría. Se deja marcado como
-// falla esperada (`test.fail`) para que la suite siga en verde: cuando se corrija el código, Playwright avisa que el test pasó
-// y hay que quitar la marca.
+// D-14: el aviso cuenta solo los productos publicados y activos que hoy se ven en la tienda.
 test("D-14: el aviso de deshabilitar una categoría cuenta solo los productos que se ven en la tienda", async ({ page }) => {
-  test.fail(true, "QA-D01: el aviso cuenta todos los productos de la categoría, no solo los publicados y activos (D-14).");
   const conteo = await crearCategoriaE2e("d14", { orden: 960 });
   await crearProductoE2e("d14-visible", conteo.id, { publicado: true });
   await crearProductoE2e("d14-oculto", conteo.id, { publicado: false });
@@ -528,6 +524,22 @@ test("D-14: el aviso de deshabilitar una categoría cuenta solo los productos qu
   const fila = page.locator("tr[data-testid='fila-categoria']").filter({ hasText: conteo.nombre });
   await fila.getByRole("button", { name: "Deshabilitar" }).click();
   await expect(fila.getByText("1 producto dejará de verse en la tienda")).toBeVisible();
+});
+
+test("QA-D02/D03: el formulario agrupa Más datos y publica por defecto en el alta", async ({ page }) => {
+  await loginAdminE2e(page, catalogo);
+  await page.goto("/admin/productos/nuevo");
+  await expect(page.getByRole("heading", { name: "Información principal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tienda online" })).toBeVisible();
+  await expect(page.getByLabel("¿Cuánto te cuesta?")).toBeVisible();
+  await expect(page.getByLabel("¿A cuánto lo vendés?")).toBeVisible();
+  await expect(page.getByLabel("Mostrar en la tienda")).toBeChecked();
+  await expect(page.getByLabel("Disponible en la tienda")).toBeChecked();
+  await expect(page.locator("details#mas-datos > summary")).toBeVisible();
+  await expect(page.locator("#mas-datos")).not.toHaveAttribute("open");
+  await expect(page.locator("#sku")).toBeHidden();
+  await page.locator("details#mas-datos > summary").click();
+  await expect(page.locator("#sku")).toBeVisible();
 });
 
 // --- CA-07, CA-12 y D-18 ----------------------------------------------------------------------------------------------------

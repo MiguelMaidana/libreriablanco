@@ -51,7 +51,7 @@ clientes, usuarios/roles y configuracion). En el MVP el pago es por **transferen
 links), con retiro coordinado por WhatsApp; Mercado Pago Checkout Pro y facturacion ARCA son evolutivos. Los datos viven
 en Supabase (Postgres, Auth, Storage).
 
-**Estado:** proyecto que se rehace desde cero en la rama `rehacer`. Existe la base técnica de la aplicación (Next.js App Router, TypeScript, Tailwind v4, Supabase, pnpm); ver `package.json` y `docs/desarrollo.md`. La tienda pública (inicio, tienda, producto, contacto y preguntas frecuentes), la compra como invitado (`/carrito`, `/checkout`, `/compra-exitosa` y `/arrepentimiento`, con pago por transferencia y comprobante por WhatsApp) el acceso administrativo (`/admin/login`, gestión de usuarios y roles) y la administración del catálogo (`/admin/productos`, `/admin/categorias`, carga por planilla CSV, fotos, costos e historial de precios) existen. El resto del backoffice (pedidos, clientes, configuración) se incorpora por features posteriores.
+**Estado:** proyecto que se rehace desde cero en la rama `rehacer`. Existe la base técnica de la aplicación (Next.js App Router, TypeScript, Tailwind v4, Supabase, pnpm); ver `package.json` y `docs/desarrollo.md`. La tienda pública (inicio, tienda, producto, contacto y preguntas frecuentes), la compra como invitado (`/carrito`, `/checkout`, `/compra-exitosa` y `/arrepentimiento`, con pago por transferencia y comprobante por WhatsApp), el acceso administrativo (`/admin/login`, gestión de usuarios y roles), catálogo (`/admin/productos`, `/admin/categorias` y planilla CSV para importar productos), fotos, costos e historial de precios, y backoffice de pedidos/clientes/arrepentimientos/configuración existen. Los costos internos viven aislados en `product_costs`; el historial se conserva en `product_price_history`. También están implementados los indicadores del dashboard, la pausa de compra y el módulo administrativo de facturación ARCA con representación privada QR; la emisión/homologación real y la aplicación de migraciones en ambientes quedan sujetas a sus pasos operativos.
 La fuente de verdad funcional y de arquitectura es `docs/referencia/LIBRERIA_BLANCO_MASTER_SPEC_v0.4.md`; sus
 "Principios no negociables" (seccion 2) y "Qué NO hacer" (seccion 68) se respetan salvo decision explicita del IA Maker.
 
@@ -78,7 +78,7 @@ Decidido por el equipo (versiones exactas en `package.json` y `pnpm-lock.yaml`):
 - Gestor de paquetes: pnpm
 - Deploy: Vercel (entornos local, preview por rama/PR y production)
 - Integraciones MVP: WhatsApp por enlaces directos (sin API)
-- Evolutivos (fuera del MVP): Mercado Pago Checkout Pro + webhooks, ARCA (facturacion electronica)
+- Evolutivos (fuera del MVP): Mercado Pago Checkout Pro + webhooks. El módulo administrativo de facturación ARCA está implementado, pero la homologación/emisión real por ambiente requiere preparación y validación manual autorizada.
 - Logging: `console.error` mediante `utils/errores.ts`, sin secretos ni datos personales. Metricas y serializacion: No verificado.
 
 ---
@@ -154,7 +154,7 @@ pantallas), se declara con `mcp-kit.mjs declarar <nombre>` y se anota aca con el
 
 ### Configuracion y pipeline
 
-Configuración en `next.config.ts`, `tsconfig.json` (strict) y `postcss.config.mjs` (Tailwind v4). Tokens de diseño solo en `app/globals.css`. Clientes de Supabase en `lib/supabase/`. `SUPABASE_SERVICE_ROLE_KEY` se lee únicamente en `lib/supabase/admin.ts` (solo servidor, con `import "server-only"`); lo usan `services/compra-datos.ts` para crear pedidos y guardar solicitudes de arrepentimiento, `services/admin-datos.ts` para la gestión administrativa y `services/admin-catalogo-datos.ts` para el catálogo (lecturas del panel, funciones `admin_catalog_*`, firma de subidas y borrado de fotos en Storage). El costo de los productos vive solo en `product_costs` (sin acceso público) y las escrituras del catálogo pasan por las funciones `admin_catalog_*` (transaccionales y auditadas, solo `service_role`). `proxy.ts` refresca la sesión; `lib/auth/` contiene la verificación de acceso junto a cada página y acción.
+Configuración en `next.config.ts`, `tsconfig.json` (strict) y `postcss.config.mjs` (Tailwind v4). Tokens de diseño solo en `app/globals.css`. Clientes de Supabase en `lib/supabase/`. `SUPABASE_SERVICE_ROLE_KEY` se lee únicamente en `lib/supabase/admin.ts` (solo servidor, con `import "server-only"`); lo usan `services/compra-datos.ts` para crear pedidos y guardar solicitudes de arrepentimiento, `services/admin-datos.ts` para la gestión administrativa y `services/admin-catalogo-datos.ts` para el catálogo (lecturas del panel, funciones `admin_catalog_*`, firma de subidas y borrado de fotos en Storage). El costo de los productos vive solo en `product_costs` (sin acceso público) y las escrituras del catálogo pasan por las funciones `admin_catalog_*` (transaccionales y auditadas, solo `service_role`). Pedidos, arrepentimientos, clientes y configuración se consultan y mutan mediante `services/admin-pedidos-datos.ts` y `services/admin-pedidos.ts`, con permisos en servidor y cambios transaccionales/versionados. Las métricas se calculan en `services/admin-pedidos-metricas.ts`; el acceso fiscal independiente y mínimo pasa por `services/admin-facturas-datos.ts` con `INVOICES:VIEW`/`INVOICES:CREATE`. El costo de pedidos requiere `ORDERS:VIEW` y `PRICES:VIEW` y sale de `unit_cost_snapshot`. Cancelación y reserva fiscal comparten el bloqueo de la fila del pedido. `proxy.ts` refresca la sesión; `lib/auth/` contiene la verificación de acceso junto a cada página y acción.
 
 ### Estado y manejo de errores
 
@@ -170,6 +170,7 @@ servidor. El MVP no maneja stock cuantitativo: antes de crear el pedido se valid
 - Esquema `public` con RLS habilitado en todas las tablas: el publico solo lee productos publicados, categorias activas y
   precios publicos; productos, precios, pedidos, clientes, configuracion y usuarios solo se modifican desde servidor/admin.
 - Entidades iniciales: ver spec seccion 49 (customers, products, categories, orders, order_items, etc.). Tablas en snake_case plural.
+- `products.vat_rate` admite 21, 10.5 o 0 (exento), por defecto 21; guarda la alícuota para la futura integración fiscal y no se muestra en la tienda.
 - Cliente != usuario: los compradores son `customers` sin login; Auth es para administradores.
 - Migraciones SQL versionadas en `supabase/migrations/` (Supabase CLI). Datos de ejemplo solo en local con
   `supabase/seed.sql` (`pnpm supabase:reset`); nunca en otros ambientes.
@@ -227,6 +228,7 @@ No configurado: pendiente de decision del IA Maker (skill `tsoft-quality-gate-ts
 - No implementar en el MVP stock cuantitativo ni Mercado Pago.
 - No hardcodear categorias ni configuraciones del comercio.
 - No dejar tablas sin RLS ni ejecutar pruebas contra la base de produccion.
+- Las fotos de producto se suben solo mediante URL firmada del servidor; al guardar se usa el path canónico resuelto y verificado en la base, nunca uno indicado libremente por el navegador.
 - No disenar solo para desktop.
 - No inventar funcionalidades ni cambiar decisiones de la spec maestra sin documentarlo y validarlo con el IA Maker.
 - No agregar dependencias sin aprobacion del IA Maker.

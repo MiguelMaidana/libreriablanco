@@ -58,7 +58,7 @@ No debe devolver filas: `anon` y `authenticated` no escriben en el bucket; solo 
 
 ## 4. Vigencia de la URL firmada
 
-La URL firmada de subida vale 2 horas (documentación de Supabase Storage). La aplicación limpia las reservas sin confirmar a las 3 horas, es decir, después de que la URL ya no sirve. Si el ambiente cambia esa vigencia, avisar al equipo de desarrollo.
+La vigencia de la URL firmada de subida está pendiente de confirmar en el ambiente. La aplicación limpia las reservas sin confirmar a las 3 horas; antes de depender de esa relación, confirmar la vigencia efectiva de la URL firmada en la documentación y configuración aplicables al ambiente. Si la vigencia es distinta, avisar al equipo de desarrollo.
 
 ## Rollback
 

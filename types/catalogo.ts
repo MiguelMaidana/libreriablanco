@@ -65,6 +65,7 @@ export type ConfiguracionTienda = {
   facebook_url: string | null;
   instagram_url: string | null;
   whatsapp_number: string | null;
+  whatsapp_general_template: string;
   hero_title: string;
   hero_subtitle: string;
   hero_button_text: string;

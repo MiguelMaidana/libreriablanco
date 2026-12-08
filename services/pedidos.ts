@@ -25,6 +25,7 @@ export type PedidoCreado = PedidoConfirmado & { token: string };
 export type DependenciasPedidos = {
   /** `true` si el comercio tiene un número de WhatsApp válido (sin él la compra online no está disponible). */
   compraHabilitada: () => Promise<boolean>;
+  compraPausada?: () => Promise<boolean>;
   /** Lee del catálogo público (criterio de la RLS) los productos y variantes de esos ids. */
   leerCatalogo: (
     ids: string[],
@@ -58,6 +59,7 @@ export async function confirmarPedido(entrada: unknown, deps: DependenciasPedido
       return { tipo: "campos", errores };
     }
 
+    if (deps.compraPausada && await deps.compraPausada()) return { tipo: "compra-pausada" };
     if (!(await deps.compraHabilitada())) return { tipo: "sin-whatsapp" };
 
     const ids = [...new Set(lineas.lineas.map((linea) => linea.productoId))];
@@ -73,6 +75,7 @@ export async function confirmarPedido(entrada: unknown, deps: DependenciasPedido
     const pedido = await deps.crearPedido({ datos: datos.datos, items: evaluacion.items, subtotal, total });
     return { tipo: "ok", token: pedido.token };
   } catch (error) {
+    if (error instanceof Error && error.message.includes("compra_pausada")) return { tipo: "compra-pausada" };
     deps.registrarError("pedidos.confirmar", error);
     return RESPUESTA_ERROR;
   }

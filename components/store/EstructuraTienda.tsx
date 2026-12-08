@@ -18,11 +18,11 @@ export async function EstructuraTienda({ children }: Readonly<{ children: React.
 
   return (
     <>
-      <BarraInformativa numeroWhatsApp={numeroWhatsApp} />
+      <BarraInformativa numeroWhatsApp={numeroWhatsApp} plantilla={config?.whatsapp_general_template} />
       <Encabezado />
       <main>{children}</main>
       <PieDePagina config={config} />
-      <WhatsAppFlotante numeroWhatsApp={numeroWhatsApp} />
+      <WhatsAppFlotante numeroWhatsApp={numeroWhatsApp} plantilla={config?.whatsapp_general_template} />
       <AvisoCarrito />
     </>
   );

@@ -268,8 +268,29 @@ async function contarProductosDeCategoria(categoriaId: string): Promise<number> 
   return count ?? 0;
 }
 
-function aCategoria(fila: FilaCategoria, productos: number): CategoriaAdmin {
-  return { id: fila.id, slug: fila.slug, nombre: fila.name, icono: fila.icon, orden: fila.sort_order, activa: fila.is_active, productos };
+async function contarProductosVisiblesDeCategoria(categoriaId: string): Promise<number> {
+  const admin = crearClienteAdmin();
+  const { count, error } = await admin
+    .from("products")
+    .select("id", { count: "exact", head: true })
+    .eq("category_id", categoriaId)
+    .eq("is_published", true)
+    .eq("is_active", true);
+  if (error) throw new Error(`No se pudieron contar los productos visibles (${error.code ?? "sin código"})`);
+  return count ?? 0;
+}
+
+function aCategoria(fila: FilaCategoria, productos: number, productosVisibles?: number): CategoriaAdmin {
+  return {
+    id: fila.id,
+    slug: fila.slug,
+    nombre: fila.name,
+    icono: fila.icon,
+    orden: fila.sort_order,
+    activa: fila.is_active,
+    productos,
+    ...(productosVisibles === undefined ? {} : { productosVisibles }),
+  };
 }
 
 export async function listarCategoriasAdmin(): Promise<Resultado<CategoriaAdmin[]>> {
@@ -278,8 +299,13 @@ export async function listarCategoriasAdmin(): Promise<Resultado<CategoriaAdmin[
     const { data, error } = await admin.from("categories").select("id,slug,name,icon,sort_order,is_active").order("sort_order").order("name");
     if (error) throw new Error(`No se pudieron leer las categorías (${error.code ?? "sin código"})`);
     const filas = (data ?? []) as FilaCategoria[];
-    const conteos = await Promise.all(filas.map((fila) => contarProductosDeCategoria(fila.id)));
-    return { ok: true, data: filas.map((fila, indice) => aCategoria(fila, conteos[indice] ?? 0)) };
+    const conteos = await Promise.all(
+      filas.map(async (fila) => Promise.all([contarProductosDeCategoria(fila.id), contarProductosVisiblesDeCategoria(fila.id)])),
+    );
+    return {
+      ok: true,
+      data: filas.map((fila, indice) => aCategoria(fila, conteos[indice]?.[0] ?? 0, conteos[indice]?.[1] ?? 0)),
+    };
   } catch (falla) {
     registrarError("admin-catalogo-datos.listarCategorias", falla);
     return { ok: false };
@@ -292,7 +318,8 @@ export async function obtenerCategoriaAdmin(id: string): Promise<Resultado<Categ
     const { data, error } = await admin.from("categories").select("id,slug,name,icon,sort_order,is_active").eq("id", id).maybeSingle();
     if (error) throw new Error(`No se pudo leer la categoría (${error.code ?? "sin código"})`);
     if (!data) return { ok: true, data: null };
-    return { ok: true, data: aCategoria(data as FilaCategoria, await contarProductosDeCategoria(id)) };
+    const [productos, productosVisibles] = await Promise.all([contarProductosDeCategoria(id), contarProductosVisiblesDeCategoria(id)]);
+    return { ok: true, data: aCategoria(data as FilaCategoria, productos, productosVisibles) };
   } catch (falla) {
     registrarError("admin-catalogo-datos.obtenerCategoria", falla);
     return { ok: false };
@@ -339,6 +366,34 @@ async function contar(tabla: "products" | "categories", activos: boolean): Promi
 /** Productos activos (los deshabilitados no cuentan). `null` si la consulta falla. */
 export function contarProductosActivos(): Promise<number | null> {
   return contar("products", true);
+}
+
+/** RF-43: productos publicados, activos y bajo una categoría activa; cada producto cuenta una sola vez. */
+export async function contarProductosPublicadosVisibles(): Promise<number | null> {
+  try {
+    const admin = crearClienteAdmin();
+    const { count, error } = await admin.from("admin_products_view").select("id", { count: "exact", head: true })
+      .eq("is_published", true).eq("is_active", true).eq("category_is_active", true);
+    if (error) throw error;
+    return count ?? 0;
+  } catch (falla) {
+    registrarError("admin-catalogo-datos.contar.publicados", falla);
+    return null;
+  }
+}
+
+/** RF-43: productos publicados pero no disponibles en la tienda, según la disponibilidad efectiva del view. */
+export async function contarProductosPublicadosNoDisponibles(): Promise<number | null> {
+  try {
+    const admin = crearClienteAdmin();
+    const { count, error } = await admin.from("admin_products_view").select("id", { count: "exact", head: true })
+      .eq("is_published", true).eq("is_active", true).eq("category_is_active", true).eq("is_available_effective", false);
+    if (error) throw error;
+    return count ?? 0;
+  } catch (falla) {
+    registrarError("admin-catalogo-datos.contar.no-disponibles", falla);
+    return null;
+  }
 }
 
 /** Categorías activas. `null` si la consulta falla. */

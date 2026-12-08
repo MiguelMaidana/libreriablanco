@@ -113,3 +113,23 @@ Rollback: la migración es transaccional y aditiva. Si ya existen comprobantes o
 - [ ] DEV — fecha: ____ · responsable: ____
 - [ ] QA — fecha: ____ · responsable: ____
 - [ ] PROD — fecha: ____ · responsable: ____
+
+## 2026-12-07 · admin-pedidos
+
+Propósito: habilitar pedidos, clientes, arrepentimientos y configuración administrativa, compra pausada, métricas RF-43 y representación fiscal privada con QR.
+Design: `tsoft-dev/admin-pedidos/design.md`
+
+Las migraciones SQL viven únicamente en `supabase/migrations/`; este manifiesto las referencia y no contiene copias. Depende de tienda pública, carrito/checkout, admin-acceso, correcciones de checkout, admin-catalogo y arca-facturacion aplicadas en ese orden.
+
+| Orden | Artefacto | Tipo | Propósito | Depende de | Resultado esperado | Validación |
+|-------|-----------|------|-----------|------------|--------------------|------------|
+| 1 | `supabase/migrations/20261211120000_admin_pedidos.sql` | SQL (migración) | Estados e historial de pedidos, transiciones/CAS, arrepentimientos, configuración de compra, control de compra pausada, coordinación fiscal y auditoría acumulativa. Las cuatro RPC administrativas quedan `SECURITY INVOKER`, `search_path` vacío y ejecución restringida a `service_role`; se preservan las listas acumuladas de acciones/entidades auditables. | Migraciones previas del proyecto, en especial `20261210120000_arca_facturacion.sql` | RPC protegidas, historial privado, `CONFIRMED`, versión de entidades, `purchase_enabled` inicializado en true y auditoría compatible con admin-acceso/admin-catalogo. | Verificar RLS/permisos; correr pgTAP local y comprobar transiciones, CAS, pausa e interbloqueo fiscal según `02-validar-panel-y-compra.md`. |
+| 2 | `build/2026-12-07-admin-pedidos/01-aplicar-migracion.md` | Paso manual | Aplicar y verificar la migración única después de sus prerequisitos. | 1 | Migración `20261211120000` aplicada al ambiente por su responsable. | Seguir el paso 01 y registrar resultado del flujo de migración del ambiente. |
+| 3 | `build/2026-12-07-admin-pedidos/02-validar-panel-y-compra.md` | Paso manual | Validar roles, panel, compra pausada, conciliación fiscal y comprobante privado. | 1 y 2 | Flujo administrativo y fiscal revisado con datos ficticios y en homologación autorizada cuando corresponda. | Completar el recorrido del paso 02; nunca usar producción para pruebas ni certificados reales en automatización. |
+
+Rollback: migración transaccional y aditiva. Antes de tener actividad posterior, coordinar una reversión integral revisada que restaure `create_order`, RPC ARCA y restricciones. Con pedidos, auditoría o facturas posteriores, no borrar datos: aplicar migración correctiva.
+
+### Ejecución por ambiente (lo marca el responsable humano)
+- [ ] DEV — fecha: ____ · responsable: ____
+- [ ] QA — fecha: ____ · responsable: ____
+- [ ] PROD — fecha: ____ · responsable: ____

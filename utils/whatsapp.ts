@@ -9,8 +9,8 @@ export function armarUrlWhatsApp(numero: string | null | undefined, mensaje: str
   return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
 }
 
-export function mensajeConsultaGeneral(): string {
-  return "Hola, quería hacer una consulta.";
+export function mensajeConsultaGeneral(plantilla = "Hola, quería hacer una consulta."): string {
+  return plantilla;
 }
 
 export function mensajeProducto(nombre: string, variante?: string | null): string {

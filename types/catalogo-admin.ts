@@ -99,6 +99,8 @@ export type CategoriaAdmin = {
   orden: number;
   activa: boolean;
   productos: number;
+  /** Solo se informa en el detalle: productos publicados y activos que hoy se ven en la tienda. */
+  productosVisibles?: number;
 };
 
 export type OpcionCategoria = { id: string; nombre: string; activa: boolean };

@@ -34,7 +34,7 @@ export default async function PaginaProductos({ searchParams }: Props) {
   const sinProductos = lista.ok && lista.data.total === 0 && !hayFiltros;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-bold">Productos</h1>
         <div className="flex flex-wrap items-center gap-2">

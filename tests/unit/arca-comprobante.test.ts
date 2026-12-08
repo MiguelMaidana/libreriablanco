@@ -10,6 +10,7 @@ function pedido(): PedidoFacturacionArca {
     numero: "LB-1001",
     totalCentavos: 10000,
     pagoConfirmado: true,
+    estadoPedido: "CONFIRMED",
     tipoDocumento: "DNI",
     numeroDocumento: "12345678",
     condicionFiscal: "CONSUMIDOR_FINAL",

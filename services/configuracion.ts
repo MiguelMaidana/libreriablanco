@@ -4,7 +4,7 @@ import type { ConfiguracionTienda } from "@/types/catalogo";
 import { registrarError, type Resultado } from "@/utils/errores";
 
 const COLUMNAS_CONFIGURACION =
-  "store_name,branch_name,address,phone,email,opening_hours,facebook_url,instagram_url,whatsapp_number,hero_title,hero_subtitle,hero_button_text,hero_button_href";
+  "store_name,branch_name,address,phone,email,opening_hours,facebook_url,instagram_url,whatsapp_number,whatsapp_general_template,hero_title,hero_subtitle,hero_button_text,hero_button_href";
 
 /**
  * Lee la fila única de `settings`. Con `cache` de React se hace una sola lectura por petición

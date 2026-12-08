@@ -19,6 +19,7 @@ type Props = {
   categoriaId: string;
   nombre: string;
   productos: number;
+  productosVisibles?: number;
   acciones: AccionesCategoriaPermitidas;
   /** Posición en la lista: la primera no sube y la última no baja. */
   primera?: boolean;
@@ -28,7 +29,7 @@ type Props = {
 };
 
 /** Subir, bajar, deshabilitar (con "N productos dejarán de verse"), rehabilitar y eliminar una categoría. */
-export function AccionesCategoria({ categoriaId, nombre, productos, acciones, primera = false, ultima = false, alEliminar }: Props) {
+export function AccionesCategoria({ categoriaId, nombre, productos, productosVisibles = productos, acciones, primera = false, ultima = false, alEliminar }: Props) {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
   const [resultado, setResultado] = useState<ResultadoAdmin | null>(null);
@@ -85,7 +86,7 @@ export function AccionesCategoria({ categoriaId, nombre, productos, acciones, pr
           <BotonConfirmar
             etiqueta="Deshabilitar"
             etiquetaConfirmar="Sí, deshabilitar"
-            pregunta={textoAvisoDeshabilitarCategoria(productos)}
+            pregunta={textoAvisoDeshabilitarCategoria(productosVisibles)}
             deshabilitado={pendiente}
             onConfirmar={() => ejecutar(() => cambiarEstadoCategoriaAction(categoriaId, false))}
           />
