@@ -260,3 +260,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 La feature usa Resend desde servidor. Variables por ambiente: `RESEND_API_KEY` (secreto, sin prefijo público) y `SITE_URL` (origen canónico del ambiente para enlaces administrativos; HTTPS salvo localhost). En local, el responsable las carga manualmente en su configuración local ignorada por git y reinicia el servidor. En Vercel, las carga en los ámbitos Preview y Production que correspondan; los cambios requieren un nuevo deployment. Nunca documentar valores ni leer archivos `.env*`.
 
 La configuración funcional se administra en `/admin/configuracion`: la casilla privada de notificaciones tiene prioridad y usa `settings.email` como fallback si está vacía; el remitente y el interruptor de correo al cliente también se configuran allí. La casilla privada no se expone en la tienda. El cliente empieza apagado y solo se habilita después de verificar dominio y remitente en Resend. Aplicar la migración única `supabase/migrations/20261212120000_notificaciones_mail.sql` según `/build`; el SQL no se duplica. Los avisos se programan tras responder el checkout con `after()`, sin reenvíos; una interrupción abrupta puede perder el aviso y su log.
+
+## Infraestructura
+
+Antes de tocar Vercel, Supabase remoto o ramas de despliegue, leer `docs/infraestructura.md` (producción se despliega desde `main`; preview usa Supabase staging).

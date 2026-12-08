@@ -191,3 +191,7 @@ El checkout programa notificaciones únicamente para pedidos recién creados y u
 ### Validación externa informada — 2026-12-08
 
 El IA Maker reportó typecheck sin errores, Vitest 725/725, pgTAP 602/602 después de un reset limpio, E2E 291/291 y build OK. Para ejecutar las validaciones localmente, usá `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm exec supabase test db` y `pnpm test:e2e`. pgTAP y E2E requieren Supabase local con seed; nunca ejecutes pruebas contra producción.
+
+## Infraestructura
+
+Ambientes, bases, variables por ambiente, reglas para no romper producción y operaciones de staging: ver [`docs/infraestructura.md`](infraestructura.md).
