@@ -83,13 +83,14 @@ describe("cliente HTTP de Mercado Pago", () => {
 
   it("recupera solo una preferencia con la referencia externa exacta", async () => {
     process.env.MP_TEST_ACCESS_TOKEN = credencialSandboxFicticia;
-    const fetcher = vi.fn<typeof fetch>(async () => Response.json({
-      results: [{
+    // Formato real de la API: la búsqueda devuelve un resumen ({ elements, total }) y el detalle trae los enlaces.
+    const fetcher = vi.fn<typeof fetch>(async (entrada) => String(entrada).includes("/checkout/preferences/search")
+      ? Response.json({ elements: [{ id: "preference-recovered", external_reference: "11111111-1111-4111-8111-111111111111" }], total: 1, next_offset: 1 })
+      : Response.json({
         id: "preference-recovered",
         external_reference: "11111111-1111-4111-8111-111111111111",
         sandbox_init_point: "https://sandbox.mercadopago.com.ar/checkout/recovered",
-      }],
-    }));
+      }));
     const cliente = crearClienteMercadoPago({ fetcher });
 
     await expect(cliente.buscarPreferencia("11111111-1111-4111-8111-111111111111")).resolves.toMatchObject({
@@ -100,6 +101,7 @@ describe("cliente HTTP de Mercado Pago", () => {
     const [url] = fetcher.mock.calls[0];
     expect(String(url)).toContain("/checkout/preferences/search?");
     expect(String(url)).toContain("external_reference=11111111-1111-4111-8111-111111111111");
+    expect(String(fetcher.mock.calls[1][0])).toContain("/checkout/preferences/preference-recovered");
   });
 
   it("mantiene incertidumbre si la referencia coincide con más de una preferencia", async () => {
