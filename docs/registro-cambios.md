@@ -37,7 +37,13 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 ## Pendientes conocidos
 
 - ARCA en el preview: CUIT y punto de venta **ficticios** cargados solo para Preview (2026-12-08) para previsualizar; la emisión real requiere el certificado de homologación.
-- Mail en el preview: verificar entrega tras cargar la casilla de notificaciones y actualizar `RESEND_API_KEY` en Vercel.
+
+## Verificado en el preview (2026-12-08)
+
+- Compra con Mercado Pago de punta a punta (LB-1011 y LB-1013): pago aprobado y pedido confirmado automáticamente.
+- Compra por transferencia (LB-1014) y aviso por mail recibido por el responsable (casilla de notificaciones cargada en el panel y `RESEND_API_KEY` actualizada en Vercel).
+- Reintento de un pedido con enlace viejo (LB-1004): redirige al checkout vigente.
+- Previsualización de factura B con CUIT ficticio (LB-1013): neto, IVA y total correctos. La emisión requiere el certificado de homologación.
 
 ## Lecciones
 
