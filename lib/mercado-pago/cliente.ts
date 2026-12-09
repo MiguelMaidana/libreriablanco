@@ -56,8 +56,16 @@ function validarUrlPublica(valor: string): URL {
 
 async function leerRespuesta<T>(respuesta: Response): Promise<T> {
   if (!respuesta.ok) {
+    // Se registra el código y el motivo que informa Mercado Pago (sin token ni datos del comprador) para poder diagnosticar.
+    let motivo = "";
+    try {
+      const cuerpo: unknown = await respuesta.json();
+      if (esObjeto(cuerpo)) motivo = [cuerpo.error, cuerpo.message, cuerpo.cause && JSON.stringify(cuerpo.cause)].filter(Boolean).join(" · ").slice(0, 300);
+    } catch {
+      // sin cuerpo legible
+    }
     throw new ErrorMercadoPago(
-      "Mercado Pago no pudo completar la operación",
+      `Mercado Pago no pudo completar la operación (HTTP ${respuesta.status}${motivo ? `: ${motivo}` : ""})`,
       respuesta.status >= 500 || respuesta.status === 429,
     );
   }
