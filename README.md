@@ -100,6 +100,7 @@ docs/                 Documentación del proyecto
 | [Documentación funcional](docs/DOCUMENTACION_FUNCIONAL.md) | Recorrido de cada pantalla de la tienda y del panel, para el comercio |
 | [Infraestructura y despliegue](docs/infraestructura.md) | Ambientes, bases de datos, variables por ambiente y reglas para no afectar producción |
 | [Guía de desarrollo](docs/desarrollo.md) | Entorno local, convenciones y comandos |
+| [Registro de cambios](docs/registro-cambios.md) | Correcciones posteriores a la integración (revisión y pruebas en el preview), con su commit |
 | [Manifest de build](build/manifest.md) | Migraciones y pasos manuales por feature y ambiente |
 | [Spec maestra](docs/referencia/LIBRERIA_BLANCO_MASTER_SPEC_v0.4.md) | Especificación funcional original del producto |
 | [Estudio de mercado](docs/referencia/estudio-de-mercado.md) | Cómo vender en el rubro librería escolar y comercial |

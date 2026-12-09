@@ -1,0 +1,41 @@
+# Registro de cambios posteriores a la integración
+
+Correcciones y ajustes hechos **después** de cerrar cada feature con el flujo completo del kit (relevamiento → plan firmado →
+desarrollo → documentación → QA). Surgen de la revisión del responsable y de las pruebas reales en el preview
+(Vercel + Supabase staging + servicios externos). Cada fila tiene su commit en la rama `rehacer`, con la explicación completa.
+
+**Criterio:** un ajuste chico y acotado (sin cambio de alcance ni de datos) se registra acá. Un cambio de alcance o de
+modelo de datos vuelve al flujo del kit como feature o ronda nueva.
+
+## 2026-12-08 · Revisión del responsable y pruebas en el preview
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| `9335fbd` | Tienda | Los botones no mostraban la "manito"; el aviso de carrito quedaba tapado. | Tailwind v4 no pone `cursor: pointer` en botones; el aviso estaba abajo a la izquierda. | Cursor en la capa base; efecto al presionar y ✓ en el botón; aviso arriba a la derecha con animación. | E2E tienda 87/87 |
+| `5242a2e` | Mails | El mail decía "Medio de pago: BANK_TRANSFER". | Se mostraba el código interno. | Nombre legible ("Transferencia bancaria", "Mercado Pago"). | Prueba real con Resend |
+| `3e93d97` | Panel · Mercado Pago | El detalle del pedido mostraba "approved", "charged_back". | Códigos internos sin traducir. | Estados e incidencias en español. | E2E mercado-pago-admin |
+| `b235bfa` | Tienda | El botón del carrito "a veces" llevaba a la ficha. | Productos con variantes llevan a elegir la variante, con el mismo ícono que agregar. | Botón contorneado "Elegir" con ayuda al pasar el mouse. | E2E inicio y tienda 36/36 |
+| `eb9addb` | Mercado Pago | La opción aparecía deshabilitada con credenciales de prueba. | Mercado Pago cambió el prefijo de las credenciales de prueba (`TEST-` → `APP_USR-`). | `MP_MODO_PRUEBA` + verificación `test_user` de la cuenta vendedora; pago `live_mode` sin cuenta de prueba queda como incidencia. Migración `20261215121000`. | Vitest, pgTAP, e2e |
+| `62f93ce` | Mercado Pago | "No pudimos abrir el pago" sin causa visible. | El log no incluía la respuesta de la API. | Se registra código HTTP y motivo (sin token ni datos del comprador). | Logs del preview |
+| `468f00d` | Mercado Pago | 400 `invalid_limit_search_query`. | La búsqueda de preferencias usaba `limit=100`. | `limit=10`. | Logs del preview |
+| `8372b63` | Mercado Pago | "Búsqueda de preferencias inválida". | El código y su test suponían `{results, paging}`; la API responde `{elements, total}` sin enlaces. | Formato real y lectura de la preferencia completa por id; test corregido. | Compra en el preview |
+| `dad0423` | Mercado Pago | El checkout de sandbox fallaba al iniciar sesión el comprador de prueba. | Con credenciales `APP_USR-` de vendedor de prueba corresponde `init_point`, no `sandbox_init_point`. | Redirección a `init_point` en ese caso. | Compra en el preview |
+| `8aed9fb` | Mercado Pago | Pago aprobado y pedido "Estamos verificando tu pago". | El aviso (webhook) no llegó: el panel de Mercado Pago no registró envíos en este modelo de prueba. | Conciliación activa: al consultar el estado, el servidor busca los pagos del intento en Mercado Pago y los procesa como el webhook. | LB-1011 confirmado |
+| `7d711eb` | Mercado Pago | El pago se retenía como "pago real". | Con vendedor de prueba, Mercado Pago informa `live_mode=true` sin dinero real. | Se acepta solo si la cuenta vendedora está verificada como `test_user`. | LB-1011 y LB-1013 confirmados |
+| `b47812a` | Panel · acceso | Al ingresar aparecía un instante "No pudimos completar la operación". | El redirect dentro de la Server Action llegaba al formulario como error. | La acción devuelve el destino y el formulario navega (ingreso y cambio de contraseña). | Test de alertas + e2e admin-acceso 7/7 |
+| `1d39942` | Mails | El aviso no llegaba en el preview (`mail_fallo_interno`). | Resend rechaza el envío; el motivo no se registraba. | Se registra el tipo de error de Resend (código fijo). | Pendiente de nueva prueba |
+
+## Pendientes conocidos
+
+- Mensaje claro cuando el cliente tiene un pago de Mercado Pago en curso (hoy es genérico).
+- Vencimiento de intentos de Mercado Pago abandonados (decisión de plazo del responsable).
+- "Reintentar pago" en pedidos creados con el enlace de sandbox anterior.
+- Texto "una vez confirmada la transferencia" en pedidos pagados con Mercado Pago.
+- Configuración de ARCA (CUIT y punto de venta) en el preview.
+
+## Lecciones
+
+- Los supuestos sobre APIs externas (formato de respuestas, límites, modo de prueba) deben verificarse contra el servicio
+  real: el desarrollo y el QA pasaron en verde con mocks que repetían el mismo supuesto equivocado.
+- Probar en un ambiente desplegado (preview) detectó problemas que local no muestra: avisos que no llegan, protección del
+  despliegue, credenciales del modelo nuevo.
