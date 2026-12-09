@@ -60,19 +60,19 @@ export default async function ProductoPage({ params }: Props) {
   ].filter((dato) => dato.valor);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      <Link href="/tienda" className="font-semibold text-primary hover:underline">
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:py-8">
+      <Link href="/tienda" className="inline-block py-1 font-semibold text-primary hover:underline">
         ← Volver a la tienda
       </Link>
 
-      <div className="mt-6 grid gap-8 md:grid-cols-2">
+      <div className="mt-3 grid gap-5 sm:mt-6 sm:gap-8 md:grid-cols-2">
         <GaleriaProducto fotos={fotos} icono={producto.category_icon} />
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:gap-4">
           {producto.brand ? (
             <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{producto.brand}</p>
           ) : null}
-          <h1 className="font-heading text-3xl font-bold">{producto.name}</h1>
+          <h1 className="font-heading text-2xl font-bold sm:text-3xl">{producto.name}</h1>
           <p className="flex flex-wrap items-baseline gap-x-3">
             <span data-testid="precio" className="text-3xl font-bold text-primary">
               {formatearPrecio(producto.effective_price)}

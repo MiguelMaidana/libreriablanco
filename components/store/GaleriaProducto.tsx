@@ -23,7 +23,7 @@ export function GaleriaProducto({ fotos, icono }: Props) {
       <div
         data-testid="imagen-generica"
         aria-hidden="true"
-        className="flex aspect-square w-full items-center justify-center rounded-md bg-accent text-6xl"
+        className="flex aspect-[4/3] w-full items-center justify-center rounded-md bg-accent text-6xl md:aspect-square"
       >
         {icono ?? "📦"}
       </div>
@@ -35,7 +35,8 @@ export function GaleriaProducto({ fotos, icono }: Props) {
 
   return (
     <div className="flex flex-col gap-3" data-testid="galeria-producto">
-      <div className="relative aspect-square w-full overflow-hidden rounded-md bg-secondary">
+      {/* Mobile: 4:3 con la foto entera (contain) para que precio y compra queden cerca; desde md, cuadrada. */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md bg-secondary md:aspect-square">
         <Image
           key={foto.url}
           src={foto.url}
@@ -44,7 +45,7 @@ export function GaleriaProducto({ fotos, icono }: Props) {
           sizes="(min-width: 768px) 50vw, 100vw"
           unoptimized
           priority={indice === 0}
-          className="object-cover"
+          className="object-contain md:object-cover"
           data-testid="foto-principal"
         />
       </div>

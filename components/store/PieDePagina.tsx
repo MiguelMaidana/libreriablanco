@@ -11,7 +11,8 @@ const ENLACES = [
   { href: "/arrepentimiento", texto: "Botón de arrepentimiento" },
 ] as const;
 
-const CLASE_ENLACE = "text-background/80 hover:text-background hover:underline";
+// inline-block + py-1.5: área de toque cómoda en mobile sin cambiar el aspecto.
+const CLASE_ENLACE = "inline-block py-1.5 text-background/80 hover:text-background hover:underline";
 
 /**
  * Footer común. Cada dato nulo (o sin formato válido) no genera enlace ni fila vacía.
@@ -37,7 +38,7 @@ export function PieDePagina({ config }: { config: ConfiguracionTienda | null }) 
 
         <nav aria-label="Navegación del pie de página">
           <p className="font-heading font-semibold">Navegación</p>
-          <ul className="mt-3 space-y-2 text-sm">
+          <ul className="mt-2 space-y-0.5 text-sm">
             {ENLACES.map((enlace) => (
               <li key={enlace.href}>
                 <Link href={enlace.href} className={CLASE_ENLACE}>
@@ -72,7 +73,7 @@ export function PieDePagina({ config }: { config: ConfiguracionTienda | null }) 
         {hayRedes ? (
           <div>
             <p className="font-heading font-semibold">Seguinos</p>
-            <ul className="mt-3 space-y-2 text-sm">
+            <ul className="mt-2 space-y-0.5 text-sm">
               {facebook ? (
                 <li>
                   <a href={facebook} target="_blank" rel="noopener noreferrer" className={CLASE_ENLACE}>

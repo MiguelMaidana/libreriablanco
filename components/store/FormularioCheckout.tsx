@@ -18,10 +18,13 @@ import {
 import { CAMPO_TRAMPA, LARGOS_MAXIMOS } from "@/lib/validations/campos";
 import { validarCheckout } from "@/lib/validations/checkout";
 import type { CambioCarrito, LineaCarrito } from "@/types/pedidos";
-import { claveDe } from "@/utils/carrito";
+import { claveDe, totalCarrito } from "@/utils/carrito";
 import { formatearPrecio } from "@/utils/formato";
 import { ResumenPedido } from "./ResumenPedido";
 import { SeccionFactura, type ValoresFactura } from "./SeccionFactura";
+
+const CLASE_OPCION_PAGO = "flex items-start gap-3 rounded-md border border-border p-3";
+const CLASE_RADIO = "mt-0.5 size-5 shrink-0 accent-primary";
 
 type Props = {
   compraHabilitada: boolean;
@@ -393,21 +396,27 @@ export function FormularioCheckout({
 
         <fieldset className="grid gap-3 rounded-lg border border-border bg-card p-4">
           <legend className="px-1 font-heading text-lg font-bold">Medio de pago</legend>
-          <label className="flex cursor-pointer items-start gap-3">
+          <label className={`${CLASE_OPCION_PAGO} cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-accent`}>
             <input
               type="radio"
               name="medio-pago"
               value="BANK_TRANSFER"
               checked={metodoPago === "BANK_TRANSFER"}
               onChange={() => setMetodoPago("BANK_TRANSFER")}
-              className="mt-1"
+              className={CLASE_RADIO}
             />
             <span>
               <span className="block font-semibold">Transferencia bancaria</span>
               <span className="text-sm text-muted-foreground">Recibís los datos y enviás el comprobante por WhatsApp.</span>
             </span>
           </label>
-          <label className={mercadoPagoHabilitado ? "flex cursor-pointer items-start gap-3" : "flex cursor-not-allowed items-start gap-3 opacity-60"}>
+          <label
+            className={
+              mercadoPagoHabilitado
+                ? `${CLASE_OPCION_PAGO} cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-accent`
+                : `${CLASE_OPCION_PAGO} cursor-not-allowed opacity-60`
+            }
+          >
             <input
               type="radio"
               name="medio-pago"
@@ -415,7 +424,7 @@ export function FormularioCheckout({
               checked={metodoPago === "MERCADO_PAGO"}
               onChange={() => setMetodoPago("MERCADO_PAGO")}
               disabled={!mercadoPagoHabilitado}
-              className="mt-1"
+              className={CLASE_RADIO}
             />
             <span>
               <span className="block font-semibold">Mercado Pago</span>
@@ -445,6 +454,14 @@ export function FormularioCheckout({
         </section>
 
         <CampoTrampa valor={trampa} onCambiar={setTrampa} />
+
+        {compraHabilitada && carrito.cargado && carrito.lineas.length > 0 ? (
+          // En mobile el resumen queda debajo del botón: el total se repite acá para confirmar sabiendo cuánto es.
+          <p data-testid="total-antes-de-confirmar" className="flex justify-between text-lg font-bold lg:hidden">
+            <span>Total</span>
+            <span>{formatearPrecio(totalCarrito(carrito.lineas))}</span>
+          </p>
+        ) : null}
 
         {compraHabilitada ? (
           <button

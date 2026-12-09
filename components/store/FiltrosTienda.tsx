@@ -1,7 +1,9 @@
 import type { Categoria } from "@/types/catalogo";
 import { ETIQUETAS_ORDEN, ORDEN_POR_DEFECTO, ORDENES, type ParametrosTienda } from "@/utils/tienda-params";
 
-const CLASE_CAMPO = "w-full rounded-md border border-input bg-card px-3 py-2 text-sm";
+// 16 px en mobile: con menos, Safari de iPhone hace zoom al tocar el campo.
+const CLASE_CAMPO = "w-full rounded-md border border-input bg-card px-3 py-2 text-base sm:text-sm";
+const CLASE_BOTON = "shrink-0 rounded-lg bg-primary px-5 py-2 font-semibold text-primary-foreground hover:opacity-90";
 
 /**
  * Búsqueda y filtros como un solo formulario GET (sin JavaScript): enviar siempre vuelve a la página 1
@@ -12,7 +14,7 @@ export function FiltrosTienda({ params, categorias }: { params: ParametrosTienda
 
   return (
     <form method="get" action="/tienda" role="search" aria-label="Buscar productos" className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex gap-2">
         <label htmlFor="tienda-q" className="sr-only">
           Buscar productos
         </label>
@@ -23,8 +25,12 @@ export function FiltrosTienda({ params, categorias }: { params: ParametrosTienda
           defaultValue={params.q}
           placeholder="Buscar productos…"
           maxLength={100}
-          className={`${CLASE_CAMPO} sm:flex-1`}
+          enterKeyHint="search"
+          className={`${CLASE_CAMPO} min-w-0 flex-1`}
         />
+        <button type="submit" className={CLASE_BOTON}>
+          Buscar
+        </button>
       </div>
 
       <details open={hayFiltros} className="rounded-lg border border-border bg-card">
@@ -55,14 +61,13 @@ export function FiltrosTienda({ params, categorias }: { params: ParametrosTienda
               ))}
             </select>
           </div>
+          <div className="sm:col-span-2">
+            <button type="submit" className={CLASE_BOTON}>
+              Aplicar
+            </button>
+          </div>
         </div>
       </details>
-
-      <div>
-        <button type="submit" className="rounded-lg bg-primary px-5 py-2 font-semibold text-primary-foreground hover:opacity-90">
-          Aplicar
-        </button>
-      </div>
     </form>
   );
 }

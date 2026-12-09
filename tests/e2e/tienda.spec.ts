@@ -39,7 +39,7 @@ test.describe("CA-04 búsqueda, filtro, órdenes y URL", () => {
   test("la búsqueda funciona escribiendo en el formulario", async ({ page }) => {
     await page.goto("/tienda");
     await page.getByRole("searchbox", { name: "Buscar productos" }).fill("RIVADAVÍA");
-    await page.getByRole("button", { name: "Aplicar" }).click();
+    await page.getByRole("button", { name: "Buscar" }).click();
     await expect(page).toHaveURL(/q=RIVADAV/);
     expect(await contador(page)).toBe("2 productos");
   });
@@ -256,7 +256,7 @@ test.describe("CA-19 paginación", () => {
   test("enviar el formulario vuelve a la página 1", async ({ page }) => {
     await page.goto("/tienda?pagina=2");
     await page.getByRole("searchbox", { name: "Buscar productos" }).fill("cuaderno");
-    await page.getByRole("button", { name: "Aplicar" }).click();
+    await page.getByRole("button", { name: "Buscar" }).click();
     await expect(page).toHaveURL(/q=cuaderno/);
     expect(page.url()).not.toContain("pagina=");
   });
