@@ -38,7 +38,7 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
 |---|---|---|---|---|---|
-| pendiente | Facturación ARCA | "Confirmar y emitir" mostraba "No pudimos completar la operación" sin ningún log. | WSAA devuelve el ticket **escapado** dentro de `<loginCmsReturn>` del sobre SOAP; el código buscaba `<token>` literal (el mock del test repetía ese supuesto). Además, el error se descartaba sin registrarse. | Se lee y decodifica `loginCmsReturn`; el error HTTP de WSAA incluye su `faultstring`; emisión y reconciliación registran el motivo (`[arca.emitir]`, `[arca.reconciliar]`) sin credenciales. Tests con la forma real de la respuesta. | Diagnóstico local contra WSAA de homologación con el certificado del responsable; Vitest |
+| `61043c6` | Facturación ARCA | "Confirmar y emitir" mostraba "No pudimos completar la operación" sin ningún log. | WSAA devuelve el ticket **escapado** dentro de `<loginCmsReturn>` del sobre SOAP; el código buscaba `<token>` literal (el mock del test repetía ese supuesto). Además, el error se descartaba sin registrarse. | Se lee y decodifica `loginCmsReturn`; el error HTTP de WSAA incluye su `faultstring`; emisión y reconciliación registran el motivo (`[arca.emitir]`, `[arca.reconciliar]`) sin credenciales. Tests con la forma real de la respuesta. | Diagnóstico local contra WSAA de homologación con el certificado del responsable; Vitest |
 
 ## Pendientes conocidos
 
