@@ -29,14 +29,15 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
 |---|---|---|---|---|---|
-| pendiente | Checkout | El pago en curso podía aparecer como error genérico. | Mercado Pago dependía del bloqueo en base y transferencia solo consultaba si había un intento. | Ambos medios muestran el número y un enlace al pedido que coincide con el email. | Tests unitarios y pgTAP |
-| pendiente | Mercado Pago | Un intento abandonado impedía volver a comprar. | Los intentos abiertos carecían de vencimiento. | Después de 30 minutos, conciliar al consultar y marcar como fallido si el proveedor confirma una búsqueda vacía. | Tests unitarios y pgTAP |
-| pendiente | Mercado Pago | Reintentar podía abrir el enlace de sandbox anterior. | Se devolvía el enlace persistido sin consultar la preferencia. | Con `APP_USR-`, recuperar el `init_point` vigente y actualizar el enlace. | Test unitario |
-| pendiente | Tienda | El pedido de Mercado Pago mencionaba confirmar la transferencia para retirar. | Compartía el texto configurable de retiro de transferencia. | Mostrar instrucciones de retiro para un pago aprobado. | Test unitario |
+| `cde258b` | Checkout | El pago en curso podía aparecer como error genérico. | Mercado Pago dependía del bloqueo en base y transferencia solo consultaba si había un intento. | Ambos medios muestran el número y un enlace al pedido que coincide con el email. | Tests unitarios y pgTAP |
+| `cde258b` | Mercado Pago | Un intento abandonado impedía volver a comprar. | Los intentos abiertos carecían de vencimiento. | Después de 30 minutos, conciliar al consultar y marcar como fallido si el proveedor confirma una búsqueda vacía. | Tests unitarios y pgTAP |
+| `cde258b` | Mercado Pago | Reintentar podía abrir el enlace de sandbox anterior. | Se devolvía el enlace persistido sin consultar la preferencia. | Con `APP_USR-`, recuperar el `init_point` vigente y actualizar el enlace. | Test unitario |
+| `cde258b` | Tienda | El pedido de Mercado Pago mencionaba confirmar la transferencia para retirar. | Compartía el texto configurable de retiro de transferencia. | Mostrar instrucciones de retiro para un pago aprobado. | Test unitario |
 
 ## Pendientes conocidos
 
-- Configuración de ARCA (CUIT y punto de venta) en el preview.
+- ARCA en el preview: CUIT y punto de venta **ficticios** cargados solo para Preview (2026-12-08) para previsualizar; la emisión real requiere el certificado de homologación.
+- Mail en el preview: verificar entrega tras cargar la casilla de notificaciones y actualizar `RESEND_API_KEY` en Vercel.
 
 ## Lecciones
 
