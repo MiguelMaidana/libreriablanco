@@ -244,6 +244,22 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
       return preferencia;
     },
 
+    /** Ids de pagos asociados a un intento (external_reference), del más nuevo al más viejo. */
+    async buscarPagosPorReferencia(externalReference: string): Promise<string[]> {
+      const url = new URL(API_MERCADO_PAGO + "/v1/payments/search");
+      url.searchParams.set("external_reference", externalReference);
+      url.searchParams.set("sort", "date_created");
+      url.searchParams.set("criteria", "desc");
+      url.searchParams.set("limit", "10");
+      const response = await fetcher(url.toString(), { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+      const resultado: unknown = await leerRespuesta<unknown>(response);
+      const filas = esObjeto(resultado) && Array.isArray(resultado.results) ? resultado.results : [];
+      return filas
+        .filter((fila): fila is Record<string, unknown> => esObjeto(fila) && fila.external_reference === externalReference)
+        .map((fila) => String(fila.id))
+        .filter((id) => /^[0-9]+$/.test(id));
+    },
+
     async obtenerPago(id: string): Promise<RecursoPagoMercadoPago> {
       const response = await fetcher(API_MERCADO_PAGO + "/v1/payments/" + encodeURIComponent(id), {
         headers: { Authorization: "Bearer " + token },

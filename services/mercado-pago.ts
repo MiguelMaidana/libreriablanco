@@ -257,8 +257,41 @@ export async function iniciarPagoMercadoPago(tokenPedido: string): Promise<strin
   }
 }
 
+const ultimaConciliacion = new Map<string, number>();
+const ESPERA_CONCILIACION_MS = 15_000;
+
+/**
+ * Conciliación activa: mientras el pedido Mercado Pago siga Nuevo, consulta a Mercado Pago (con la credencial del servidor,
+ * sin confiar en datos del navegador) los pagos de sus intentos y los procesa igual que el webhook. Cubre avisos que no
+ * llegan o se demoran (p. ej. sandbox, protección de Vercel). Como máximo una consulta cada 15 s por pedido y proceso.
+ */
+export async function conciliarPagoMercadoPago(tokenPedido: string): Promise<void> {
+  if (!mercadoPagoDisponible()) return;
+  const ahora = Date.now();
+  if ((ultimaConciliacion.get(tokenPedido) ?? 0) > ahora - ESPERA_CONCILIACION_MS) return;
+  ultimaConciliacion.set(tokenPedido, ahora);
+  try {
+    const admin = crearClienteAdmin();
+    const { data: pedido, error } = await admin.from("orders").select("id,payment_method,status").eq("public_token", tokenPedido).maybeSingle();
+    if (error) throw error;
+    if (!pedido || pedido.payment_method !== "MERCADO_PAGO" || pedido.status !== "NEW") return;
+    const { data: intentos, error: errorIntentos } = await admin.from("mp_payment_attempts").select("id").eq("order_id", pedido.id);
+    if (errorIntentos) throw errorIntentos;
+    const cliente = crearClienteMercadoPago();
+    const servicio = crearServicioMercadoPago(crearDependenciasReales());
+    for (const intento of intentos ?? []) {
+      for (const pagoId of await cliente.buscarPagosPorReferencia(String(intento.id))) {
+        await servicio.procesarWebhook("payment", pagoId);
+      }
+    }
+  } catch (error) {
+    registrarError("mercado-pago.conciliar", error);
+  }
+}
+
 export async function obtenerEstadoPagoMercadoPago(tokenPedido: string): Promise<EstadoPagoPublico | null> {
   try {
+    await conciliarPagoMercadoPago(tokenPedido);
     return await crearServicioMercadoPago(crearDependenciasReales()).estado(tokenPedido);
   } catch (error) {
     registrarError("mercado-pago.estado", error);

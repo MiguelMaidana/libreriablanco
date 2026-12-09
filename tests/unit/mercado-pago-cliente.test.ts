@@ -76,6 +76,20 @@ describe("cliente HTTP de Mercado Pago", () => {
     expect(resultado.sandbox_init_point).toBe("https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=preference-2");
   });
 
+  it("busca los pagos de un intento por referencia externa y devuelve solo ids válidos de esa referencia", async () => {
+    process.env.MP_TEST_ACCESS_TOKEN = credencialSandboxFicticia;
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({
+      results: [
+        { id: 193048024179, external_reference: "33333333-3333-4333-8333-333333333333" },
+        { id: 555, external_reference: "otra-referencia" },
+      ],
+      paging: { total: 2 },
+    }));
+    const ids = await crearClienteMercadoPago({ fetcher }).buscarPagosPorReferencia("33333333-3333-4333-8333-333333333333");
+    expect(ids).toEqual(["193048024179"]);
+    expect(String(fetcher.mock.calls[0][0])).toContain("/v1/payments/search?external_reference=33333333-3333-4333-8333-333333333333");
+  });
+
   it("rechaza credenciales que no están identificadas como prueba", () => {
     vi.stubEnv("MP_MODO_PRUEBA", undefined);
     process.env.MP_TEST_ACCESS_TOKEN = credencialActivaFicticia;
