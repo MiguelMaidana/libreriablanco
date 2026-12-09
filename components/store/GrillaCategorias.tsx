@@ -7,11 +7,11 @@ export function GrillaCategorias({ categorias }: { categorias: Categoria[] }) {
   if (categorias.length === 0) return null;
 
   return (
-    <section aria-labelledby="titulo-categorias" className="mx-auto max-w-7xl px-4 py-10">
+    <section aria-labelledby="titulo-categorias" className="mx-auto max-w-7xl px-4 py-6 sm:py-10">
       <h2 id="titulo-categorias" className="font-heading text-2xl font-bold">
         Categorías
       </h2>
-      <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <ul className="mt-4 grid sm:mt-5 grid-cols-2 gap-3 md:grid-cols-4">
         {categorias.map((categoria) => (
           <li key={categoria.id}>
             <Link

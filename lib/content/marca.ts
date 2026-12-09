@@ -16,10 +16,11 @@ export const BARRA_INFORMATIVA = {
 
 export type IconoBeneficio = "tienda" | "billetera" | "chat";
 
-export const BENEFICIOS: ReadonlyArray<{ titulo: string; detalle: string; icono: IconoBeneficio }> = [
-  { titulo: "Retiro en el local", detalle: "Envíos a consultar por WhatsApp", icono: "tienda" },
-  { titulo: "Pago por transferencia", detalle: "Con comprobante por WhatsApp", icono: "billetera" },
-  { titulo: "Atención por WhatsApp", detalle: "Consultanos lo que necesites", icono: "chat" },
+/** `corto`: rótulo que se ve en mobile, donde los 3 beneficios van en una sola fila. */
+export const BENEFICIOS: ReadonlyArray<{ titulo: string; corto: string; detalle: string; icono: IconoBeneficio }> = [
+  { titulo: "Retiro en el local", corto: "Retiro en el local", detalle: "Envíos a consultar por WhatsApp", icono: "tienda" },
+  { titulo: "Pago por transferencia", corto: "Transferencia", detalle: "Con comprobante por WhatsApp", icono: "billetera" },
+  { titulo: "Atención por WhatsApp", corto: "WhatsApp", detalle: "Consultanos lo que necesites", icono: "chat" },
 ];
 
 export const LISTA_UTILES = {

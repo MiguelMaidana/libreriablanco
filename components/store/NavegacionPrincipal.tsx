@@ -16,7 +16,7 @@ export function NavegacionPrincipal() {
 
   return (
     <nav aria-label="Principal">
-      <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-semibold md:text-base">
+      <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap text-sm font-semibold sm:gap-x-5 md:text-base">
         {ITEMS.map((item) => {
           const exacto = pathname === item.href;
           const activo = exacto || (item.href === "/tienda" && pathname.startsWith("/producto/"));
@@ -25,7 +25,7 @@ export function NavegacionPrincipal() {
               <Link
                 href={item.href}
                 aria-current={exacto ? "page" : undefined}
-                className={activo ? "text-primary" : "text-foreground hover:text-primary"}
+                className={`inline-block py-1 ${activo ? "text-primary" : "text-foreground hover:text-primary"}`}
               >
                 {item.texto}
               </Link>
