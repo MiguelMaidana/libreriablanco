@@ -244,6 +244,16 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
       return preferencia;
     },
 
+    /** true si la cuenta dueña de la credencial está verificada como test_user (cacheado; sin dinero real posible). */
+    async esCuentaDePrueba(): Promise<boolean> {
+      try {
+        await exigirCuentaDePrueba(token, fetcher);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
     /** Ids de pagos asociados a un intento (external_reference), del más nuevo al más viejo. */
     async buscarPagosPorReferencia(externalReference: string): Promise<string[]> {
       const url = new URL(API_MERCADO_PAGO + "/v1/payments/search");

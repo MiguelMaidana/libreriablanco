@@ -39,6 +39,8 @@ type DependenciasServicio = {
   obtenerEstado(token: string): Promise<EstadoPagoPublico | null>;
   registrarPago(tema: TemaNotificacionMercadoPago, pago: RecursoPagoMercadoPago): Promise<void>;
   registrarPagoReal?(pago: RecursoPagoMercadoPago): Promise<void>;
+  /** Con credenciales APP_USR- de vendedor de prueba, Mercado Pago informa live_mode=true aunque no haya dinero real. */
+  cuentaVendedoraDePrueba?(): Promise<boolean>;
   registrarIncidencia(
     tema: Exclude<TemaNotificacionMercadoPago, "payment">,
     incidencia: RecursoIncidenciaMercadoPago,
@@ -95,7 +97,7 @@ export function crearServicioMercadoPago(deps: DependenciasServicio) {
     async procesarWebhook(tema: TemaNotificacionMercadoPago, recursoId: string): Promise<void> {
       if (tema === "payment") {
         const pago = await deps.obtenerPago(recursoId);
-        if (pago.live_mode === true) {
+        if (pago.live_mode === true && !(deps.cuentaVendedoraDePrueba && await deps.cuentaVendedoraDePrueba())) {
           if (!deps.registrarPagoReal) throw new Error("Falta el registro de pagos reales de Mercado Pago");
           await deps.registrarPagoReal(pago);
           return;
@@ -229,6 +231,7 @@ function crearDependenciasReales(): DependenciasServicio {
     crearPreferencia: (datos) => obtenerCliente().crearPreferencia(datos),
     buscarPreferencia: (externalReference) => obtenerCliente().buscarPreferencia(externalReference),
     obtenerPago: (id) => obtenerCliente().obtenerPago(id),
+    cuentaVendedoraDePrueba: () => obtenerCliente().esCuentaDePrueba(),
     obtenerIncidencia: (tipo, id) => obtenerCliente().obtenerIncidencia(tipo, id),
   };
 }
