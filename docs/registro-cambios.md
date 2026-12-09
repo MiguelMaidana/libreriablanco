@@ -34,6 +34,12 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 | `cde258b` | Mercado Pago | Reintentar podía abrir el enlace de sandbox anterior. | Se devolvía el enlace persistido sin consultar la preferencia. | Con `APP_USR-`, recuperar el `init_point` vigente y actualizar el enlace. | Test unitario |
 | `cde258b` | Tienda | El pedido de Mercado Pago mencionaba confirmar la transferencia para retirar. | Compartía el texto configurable de retiro de transferencia. | Mostrar instrucciones de retiro para un pago aprobado. | Test unitario |
 
+## 2026-12-08 · Inicio en mobile (revisión del responsable)
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| `7a2facb` | Tienda | En mobile la primera pantalla no mostraba catálogo: las categorías empezaban a 641 px de 812. | Hero (288 px) y franja de beneficios (204 px, 3 ítems apilados en rojo) usaban el tamaño de escritorio. | Mobile: hero más bajo con botón a todo el ancho; beneficios en una fila sobre fondo claro con rótulo corto (el detalle queda para lectores de pantalla); menú en una línea desde 360 px; menos margen en categorías. Desde `sm` sin cambios. Categorías ahora a 413 px. | Capturas 360/375/1280, typecheck, Vitest 801, E2E inicio/humo/estructura 33 |
+
 ## Pendientes conocidos
 
 - ARCA en el preview: CUIT y punto de venta **ficticios** cargados solo para Preview (2026-12-08) para previsualizar; la emisión real requiere el certificado de homologación.
