@@ -4,8 +4,16 @@ import type {
   RecursoIncidenciaMercadoPago,
   RecursoPagoMercadoPago,
 } from "@/types/mercado-pago";
+import { registrarError } from "@/utils/errores";
 
 const API_MERCADO_PAGO = "https://api.mercadopago.com";
+const VIGENCIA_VERIFICACION_MS = 5 * 60 * 1000;
+let verificacion: {
+  token: string;
+  fetcher: typeof fetch;
+  vence: number;
+  resultado: Promise<boolean>;
+} | undefined;
 
 export class ErrorMercadoPago extends Error {
   constructor(
@@ -22,10 +30,15 @@ type ConfiguracionCliente = {
   fetcher?: typeof fetch;
 };
 
+export function credencialMercadoPagoAdmitida(token: string | undefined): token is string {
+  return Boolean(token?.startsWith("TEST-") ||
+    (token?.startsWith("APP_USR-") && process.env.MP_MODO_PRUEBA === "true"));
+}
+
 function leerAccessToken(token?: string): string {
   const valor = token ?? process.env.MP_TEST_ACCESS_TOKEN;
   if (!valor) throw new Error("Falta configurar MP_TEST_ACCESS_TOKEN");
-  if (!valor.startsWith("TEST-")) throw new Error("MP_TEST_ACCESS_TOKEN debe ser una credencial de prueba");
+  if (!credencialMercadoPagoAdmitida(valor)) throw new Error("MP_TEST_ACCESS_TOKEN debe ser una credencial de prueba");
   return valor;
 }
 
@@ -51,6 +64,38 @@ async function leerRespuesta<T>(respuesta: Response): Promise<T> {
   const contenido: unknown = await respuesta.json();
   if (!esObjeto(contenido)) throw new ErrorMercadoPago("Mercado Pago devolvió una respuesta inválida", true);
   return contenido as T;
+}
+
+async function consultarCuentaDePrueba(token: string, fetcher: typeof fetch): Promise<boolean> {
+  try {
+    const respuesta = await fetcher(API_MERCADO_PAGO + "/users/me", {
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+    const cuenta = await leerRespuesta<Record<string, unknown>>(respuesta);
+    if (Array.isArray(cuenta.tags) && cuenta.tags.includes("test_user")) return true;
+    registrarError("mercado-pago.verificar-cuenta", "La cuenta no está identificada como cuenta de prueba");
+  } catch {
+    registrarError("mercado-pago.verificar-cuenta", "No se pudo verificar la cuenta de prueba");
+  }
+  return false;
+}
+
+async function exigirCuentaDePrueba(token: string, fetcher: typeof fetch): Promise<void> {
+  const ahora = Date.now();
+  if (verificacion?.token !== token || verificacion.fetcher !== fetcher || verificacion.vence <= ahora) {
+    verificacion = {
+      token,
+      fetcher,
+      vence: ahora + VIGENCIA_VERIFICACION_MS,
+      resultado: consultarCuentaDePrueba(token, fetcher),
+    };
+  }
+  if (!await verificacion.resultado) {
+    throw new ErrorMercadoPago("Mercado Pago requiere una cuenta vendedora de prueba verificada", false);
+  }
 }
 
 export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}) {
@@ -121,6 +166,7 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
       validarUrlPublica(notificationUrl);
       const returnUrl = new URL("/compra-exitosa", validarUrlPublica(returnBaseUrl));
       returnUrl.searchParams.set("token", datos.tokenPedido);
+      await exigirCuentaDePrueba(token, fetcher);
       const response = await fetcher(API_MERCADO_PAGO + "/checkout/preferences", {
         method: "POST",
         headers: {

@@ -1,6 +1,6 @@
 import "server-only";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import { crearClienteMercadoPago, ErrorMercadoPago } from "@/lib/mercado-pago/cliente";
+import { crearClienteMercadoPago, credencialMercadoPagoAdmitida, ErrorMercadoPago } from "@/lib/mercado-pago/cliente";
 import { verificarFirmaWebhookMercadoPago } from "@/lib/mercado-pago/firma";
 import type {
   EstadoIntentoMercadoPago,
@@ -38,6 +38,7 @@ type DependenciasServicio = {
   marcarFallido(attemptId: string): Promise<void>;
   obtenerEstado(token: string): Promise<EstadoPagoPublico | null>;
   registrarPago(tema: TemaNotificacionMercadoPago, pago: RecursoPagoMercadoPago): Promise<void>;
+  registrarPagoReal?(pago: RecursoPagoMercadoPago): Promise<void>;
   registrarIncidencia(
     tema: Exclude<TemaNotificacionMercadoPago, "payment">,
     incidencia: RecursoIncidenciaMercadoPago,
@@ -94,6 +95,11 @@ export function crearServicioMercadoPago(deps: DependenciasServicio) {
     async procesarWebhook(tema: TemaNotificacionMercadoPago, recursoId: string): Promise<void> {
       if (tema === "payment") {
         const pago = await deps.obtenerPago(recursoId);
+        if (pago.live_mode === true) {
+          if (!deps.registrarPagoReal) throw new Error("Falta el registro de pagos reales de Mercado Pago");
+          await deps.registrarPagoReal(pago);
+          return;
+        }
         await deps.registrarPago(tema, pago);
         return;
       }
@@ -199,6 +205,14 @@ function crearDependenciasReales(): DependenciasServicio {
       });
       if (error) throw error;
     },
+    async registrarPagoReal(pago) {
+      const { error } = await admin.rpc("mp_registrar_pago_real", {
+        p_payment_id: String(pago.id),
+        p_external_reference: pago.external_reference,
+        p_status: pago.status,
+      });
+      if (error) throw error;
+    },
     async registrarIncidencia(tema, incidencia) {
       const pagoRelacionado = incidencia.payment_id ??
         (incidencia.resource === "payment" ? incidencia.resource_id : undefined);
@@ -222,7 +236,7 @@ function crearDependenciasReales(): DependenciasServicio {
 export function mercadoPagoDisponible(): boolean {
   const accessToken = process.env.MP_TEST_ACCESS_TOKEN;
   return Boolean(
-    accessToken?.startsWith("TEST-") &&
+    credencialMercadoPagoAdmitida(accessToken) &&
       process.env.MP_WEBHOOK_SECRET &&
       process.env.MP_WEBHOOK_URL &&
       process.env.MP_RETURN_URL_BASE,

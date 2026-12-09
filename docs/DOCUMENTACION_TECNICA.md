@@ -398,7 +398,9 @@ Para imprimir o guardar PDF desde el navegador, la ruta privada verifica sesión
 
 ### 5.7. Mercado Pago Checkout Pro de prueba
 
-La integración mantiene transferencia y exige una credencial de prueba con prefijo `TEST-`. El cliente HTTP de servidor crea una preferencia en ARS por el total persistido del pedido, usa el ID del intento como `external_reference` y `X-Idempotency-Key`, y entrega exclusivamente el enlace `sandbox_init_point` validado como HTTPS de Mercado Pago.
+La integración mantiene transferencia. El panel de Mercado Pago puede emitir credenciales de prueba con prefijo `APP_USR-`. El servidor admite los tokens `TEST-` y exige `MP_MODO_PRUEBA=true` para admitir `APP_USR-`. Antes de crear una preferencia consulta `GET /users/me` y exige la etiqueta `test_user` en la cuenta vendedora. Comparte el resultado por token durante cinco minutos en cada proceso. Si falta la etiqueta o la consulta falla, bloquea la creación.
+
+El cliente HTTP de servidor crea una preferencia en ARS por el total persistido del pedido, usa el ID del intento como `external_reference` y `X-Idempotency-Key`, y entrega exclusivamente el enlace `sandbox_init_point` validado como HTTPS de Mercado Pago.
 
 Antes de crear otra preferencia, busca una existente por referencia. Si hay más de una coincidencia o la búsqueda es incompleta, conserva incertidumbre. Los intentos abiertos `creating`, `pending` y `uncertain` se reutilizan; un reintento elegible después de rechazo/fallo pertenece al mismo pedido. No se crea a ciegas otra preferencia para resolver un resultado ambiguo.
 
@@ -409,6 +411,7 @@ El webhook implementa esta secuencia:
 1. Resolver tema e ID del recurso. Los temas soportados son `payment`, `topic_claims_integration_wh` y `topic_chargebacks_wh`; los demás se acusan sin procesar.
 2. Verificar `x-signature` y `x-request-id` con HMAC-SHA256 sobre el manifiesto canónico y comparación de tiempo constante. Una firma inválida devuelve 401.
 3. Consultar el recurso en la API de Mercado Pago con la credencial privada. El cuerpo recibido no es autoridad para importe ni aprobación.
+   Si el recurso trae `live_mode: true`, registrar una incidencia `live_payment` para revisión manual y terminar el procesamiento sin confirmar. Si el intento no se puede asociar, queda un evento `live_payment_unmatched`.
 4. Procesar la RPC bajo bloqueos de pago, pedido e intento; deduplicar el evento, comprobar referencia, moneda ARS e importe exacto.
 5. Si el pago está aprobado y el pedido sigue `NEW`, confirmar una sola vez con fecha de pago, versión e historial de origen Mercado Pago. Un error de procesamiento devuelve 503 para permitir reentrega del proveedor.
 
@@ -451,6 +454,7 @@ Los nombres siguientes describen el contrato del código; los valores se cargan 
 | `ARCA_CERTIFICATE_PEM` | Servidor, material de credencial | Certificado de homologación WSAA. |
 | `ARCA_PRIVATE_KEY_PEM` | Servidor, secreta | Clave privada para firmar el TRA. |
 | `MP_TEST_ACCESS_TOKEN` | Servidor, secreta | Credencial de prueba para API de Mercado Pago. |
+| `MP_MODO_PRUEBA` | Servidor | Habilita el prefijo `APP_USR-` con el valor exacto `true`. |
 | `MP_WEBHOOK_SECRET` | Servidor, secreta | Validación HMAC de notificaciones. |
 | `MP_WEBHOOK_URL` | Servidor | Dirección HTTPS pública del receptor de notificaciones. |
 | `MP_RETURN_URL_BASE` | Servidor | Base HTTPS para formar el retorno con token del pedido. |

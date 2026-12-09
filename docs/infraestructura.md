@@ -41,6 +41,7 @@ Las carga el responsable (Vercel → Settings → Environment Variables, o `.env
 | `ARCA_CUIT`, `ARCA_PUNTO_VENTA`, `ARCA_EMISOR_CONDICION` | Emisor de factura electrónica | ⏳ reales | ⏳ homologación | ficticios (solo previsualizar) |
 | `ARCA_CERTIFICATE_PEM`, `ARCA_PRIVATE_KEY_PEM` | Certificado y clave de ARCA | ⏳ | ⏳ homologación | — |
 | `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Mercado Pago (Checkout Pro, modo prueba) | — | ⏳ credenciales de prueba | — |
+| `MP_MODO_PRUEBA` | Flag de servidor. Usar `true` para el Access Token de prueba con prefijo `APP_USR-` | — | Según el prefijo del token | — |
 | `MP_WEBHOOK_URL`, `MP_RETURN_URL_BASE` | URLs públicas de webhook y retorno | — | ⏳ URL del preview | — |
 
 ✅ cargada · ⏳ pendiente · — no aplica. Sin las variables de ARCA la facturación muestra "no configurada"; sin las de

@@ -11,6 +11,7 @@ const credencialSandboxFicticia = "TEST-" + "x".repeat(24);
 const credencialActivaFicticia = ["APP", "USR"].join("_") + "-" + "x".repeat(24);
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   if (variablesPrevias.webhook === undefined) delete process.env.MP_WEBHOOK_URL;
   else process.env.MP_WEBHOOK_URL = variablesPrevias.webhook;
   if (variablesPrevias.retorno === undefined) delete process.env.MP_RETURN_URL_BASE;
@@ -24,13 +25,13 @@ describe("cliente HTTP de Mercado Pago", () => {
     process.env.MP_WEBHOOK_URL = "https://tienda.example/api/mercado-pago/webhook";
     process.env.MP_RETURN_URL_BASE = "https://tienda.example";
     process.env.MP_TEST_ACCESS_TOKEN = credencialSandboxFicticia;
-    const fetcher = vi.fn<typeof fetch>(async () =>
-      Response.json({
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ tags: ["test_user"] }))
+      .mockImplementation(async () => Response.json({
         id: "preference-1",
         init_point: "https://www.mercadopago.com.ar/checkout",
         sandbox_init_point: "https://sandbox.mercadopago.com.ar/checkout",
-      }),
-    );
+      }));
     const cliente = crearClienteMercadoPago({ fetcher });
     const resultado = await cliente.crearPreferencia({
       attemptId: "11111111-1111-4111-8111-111111111111",
@@ -39,8 +40,9 @@ describe("cliente HTTP de Mercado Pago", () => {
       tokenPedido: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
     });
     expect(resultado.sandbox_init_point).toBe("https://sandbox.mercadopago.com.ar/checkout");
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    const [url, opciones] = fetcher.mock.calls[0];
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[0][0]).toBe("https://api.mercadopago.com/users/me");
+    const [url, opciones] = fetcher.mock.calls[1];
     expect(url).toBe("https://api.mercadopago.com/checkout/preferences");
     expect(opciones?.headers).toMatchObject({
       Authorization: "Bearer " + credencialSandboxFicticia,
@@ -53,10 +55,30 @@ describe("cliente HTTP de Mercado Pago", () => {
   });
 
   it("rechaza credenciales que no están identificadas como prueba", () => {
+    vi.stubEnv("MP_MODO_PRUEBA", undefined);
     process.env.MP_TEST_ACCESS_TOKEN = credencialActivaFicticia;
     expect(() => crearClienteMercadoPago()).toThrow(
       "debe ser una credencial de prueba",
     );
+  });
+
+  it.each(["cuenta real", "API caída"])("bloquea la preferencia y cachea el resultado ante %s", async (caso) => {
+    vi.stubEnv("MP_MODO_PRUEBA", "true");
+    vi.stubEnv("MP_WEBHOOK_URL", "https://tienda.example/webhook");
+    vi.stubEnv("MP_RETURN_URL_BASE", "https://tienda.example");
+    const fetcher = vi.fn<typeof fetch>(async () => caso === "cuenta real"
+      ? Response.json({ tags: ["user_info_verified"] })
+      : new Response(null, { status: 503 }));
+    const datos = { attemptId: "intento", orderNumber: "LB-1", total: 1, tokenPedido: "pedido" };
+
+    for (const resultado of await Promise.allSettled([
+      crearClienteMercadoPago({ accessToken: credencialActivaFicticia, fetcher }).crearPreferencia(datos),
+      crearClienteMercadoPago({ accessToken: credencialActivaFicticia, fetcher }).crearPreferencia(datos),
+    ])) {
+      expect(resultado).toMatchObject({ status: "rejected", reason: { name: "ErrorMercadoPago" } });
+    }
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][0]).toBe("https://api.mercadopago.com/users/me");
   });
 
   it("recupera solo una preferencia con la referencia externa exacta", async () => {

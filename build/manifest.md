@@ -180,3 +180,11 @@ Artefactos asociados a esta secuencia:
 | 1 | `build/2026-12-15-mercado-pago/01-aplicar-migracion.md` | Aplicar después de admin-pedidos y ARCA; referencia única al SQL en `supabase/migrations/`. |
 | 2 | `build/2026-12-15-mercado-pago/02-configurar-prueba.md` | Configurar variables de prueba del servidor y webhook. |
 | 3 | `build/2026-12-15-mercado-pago/03-validar-sandbox-preview.md` | Validación manual diferida hasta disponer de Preview público. |
+
+### Ejecución del ajuste de modo prueba
+
+Antes de desplegar la aplicación en Preview, aplicar `supabase/migrations/20261215121000_mercado_pago_modo_prueba.sql` después de `20261215120000_mercado_pago.sql`. La migración registra pagos reales para revisión manual. Verificar con un recurso simulado que el webhook registra la incidencia una sola vez y deja el pedido sin confirmar.
+
+La etiqueta `test_user` en `/users/me` identifica al vendedor. La documentación del proveedor no garantiza que las credenciales de prueba emitidas desde cualquier aplicación devuelvan esa etiqueta. Si no aparece, la creación queda bloqueada. Validar en Preview con credenciales de una cuenta vendedora de prueba. [Consulta Usuarios](https://developers.mercadolibre.com.mx/consulta-usuarios)
+
+- [ ] Migración y configuración del ajuste verificadas en Preview — fecha: ____ · responsable: ____

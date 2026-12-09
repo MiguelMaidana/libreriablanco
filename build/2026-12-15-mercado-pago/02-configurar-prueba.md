@@ -5,6 +5,7 @@ El responsable carga las variables solo en el entorno servidor del Preview públ
 Variables necesarias:
 
 - `MP_TEST_ACCESS_TOKEN`
+- `MP_MODO_PRUEBA=true` si el Access Token de prueba tiene prefijo `APP_USR-`. Usar credenciales de una cuenta vendedora de prueba.
 - `MP_WEBHOOK_SECRET`
 - `MP_WEBHOOK_URL`
 - `MP_RETURN_URL_BASE`

@@ -37,6 +37,7 @@ export type PreferenciaMercadoPago = {
 
 export type RecursoPagoMercadoPago = {
   id: number;
+  live_mode?: boolean;
   status: string;
   external_reference: string | null;
   transaction_amount: number;
