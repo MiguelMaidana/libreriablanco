@@ -16,11 +16,16 @@ async function enviarConPlazo(resend: Resend, datos: { from: string; to: string;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const resultado = await Promise.race([
-      resend.emails.send(datos).then((result) => result.error ? "error" : "ok"),
+      resend.emails.send(datos).then((result) => {
+        if (!result.error) return "ok" as const;
+        // Solo el tipo de error del proveedor (código fijo, p. ej. validation_error): sin destinatarios ni datos del pedido.
+        const tipo = typeof result.error.name === "string" && /^[a-z_]{1,60}$/.test(result.error.name) ? result.error.name : "desconocido";
+        registrarCodigo(`${audiencia === "interno" ? "mail_fallo_interno" : "mail_fallo_cliente"}:${tipo}`);
+        return "error" as const;
+      }),
       new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), PLAZO_MS); }),
     ]);
     if (resultado === "timeout") registrarCodigo(audiencia === "interno" ? "mail_timeout_interno" : "mail_timeout_cliente");
-    else if (resultado === "error") registrarCodigo(audiencia === "interno" ? "mail_fallo_interno" : "mail_fallo_cliente");
   } catch {
     registrarCodigo(audiencia === "interno" ? "mail_excepcion_interno" : "mail_excepcion_cliente");
   } finally {
