@@ -35,6 +35,16 @@ export function credencialMercadoPagoAdmitida(token: string | undefined): token 
     (token?.startsWith("APP_USR-") && process.env.MP_MODO_PRUEBA === "true"));
 }
 
+/**
+ * Enlace de pago a usar. Con credenciales TEST- (modelo anterior) es sandbox_init_point. Con credenciales APP_USR- de un
+ * vendedor de prueba (modelo actual de Mercado Pago, solo con MP_MODO_PRUEBA y cuenta test_user verificada) hay que usar
+ * init_point: el checkout de sandbox rechaza el login del comprador de prueba. Se guarda en el campo sandbox_init_point.
+ */
+function enlaceDePago(preferencia: Record<string, unknown>, token: string): unknown {
+  if (token.startsWith("APP_USR-") && typeof preferencia.init_point === "string") return preferencia.init_point;
+  return preferencia.sandbox_init_point;
+}
+
 function leerAccessToken(token?: string): string {
   const valor = token ?? process.env.MP_TEST_ACCESS_TOKEN;
   if (!valor) throw new Error("Falta configurar MP_TEST_ACCESS_TOKEN");
@@ -149,7 +159,7 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
       });
       const completa: unknown = await leerRespuesta<unknown>(detalle);
       if (!esObjeto(completa)) throw new ErrorMercadoPago("Mercado Pago devolvió una preferencia incompleta", true);
-      coincidencias[0] = completa;
+      coincidencias[0] = { ...completa, sandbox_init_point: enlaceDePago(completa, token) };
       const preferencia = coincidencias[0];
       if (
         typeof preferencia.id !== "string" ||
@@ -216,7 +226,9 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
         }),
         cache: "no-store",
       });
-      const preferencia = await leerRespuesta<PreferenciaMercadoPago>(response);
+      const creada = await leerRespuesta<PreferenciaMercadoPago>(response);
+      const enlace = enlaceDePago(creada as unknown as Record<string, unknown>, token);
+      const preferencia: PreferenciaMercadoPago = { ...creada, sandbox_init_point: typeof enlace === "string" ? enlace : creada.sandbox_init_point };
       if (!preferencia.id || !preferencia.sandbox_init_point) {
         throw new ErrorMercadoPago("Mercado Pago no devolvió el enlace de prueba", true);
       }

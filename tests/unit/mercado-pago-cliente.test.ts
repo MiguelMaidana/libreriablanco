@@ -54,6 +54,28 @@ describe("cliente HTTP de Mercado Pago", () => {
     });
   });
 
+  it("con credenciales APP_USR- de vendedor de prueba redirige al checkout normal (init_point)", async () => {
+    vi.stubEnv("MP_MODO_PRUEBA", "true");
+    process.env.MP_WEBHOOK_URL = "https://tienda.example/api/mercado-pago/webhook";
+    process.env.MP_RETURN_URL_BASE = "https://tienda.example";
+    process.env.MP_TEST_ACCESS_TOKEN = credencialActivaFicticia;
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ tags: ["test_user"] }))
+      .mockImplementation(async () => Response.json({
+        id: "preference-2",
+        init_point: "https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=preference-2",
+        sandbox_init_point: "https://sandbox.mercadopago.com.ar/checkout/v1/redirect?pref_id=preference-2",
+      }));
+    const resultado = await crearClienteMercadoPago({ fetcher }).crearPreferencia({
+      attemptId: "22222222-2222-4222-8222-222222222222",
+      orderNumber: "LB-1002",
+      total: 4500,
+      tokenPedido: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    });
+    // El checkout de sandbox rechaza el login del comprador de prueba con credenciales del modelo actual.
+    expect(resultado.sandbox_init_point).toBe("https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=preference-2");
+  });
+
   it("rechaza credenciales que no están identificadas como prueba", () => {
     vi.stubEnv("MP_MODO_PRUEBA", undefined);
     process.env.MP_TEST_ACCESS_TOKEN = credencialActivaFicticia;
