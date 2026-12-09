@@ -135,6 +135,11 @@ function construirPayload(
   };
 }
 
+// Solo el mensaje (sin stack ni datos del pedido); los mensajes de WSAA/WSFE no incluyen credenciales.
+function motivoError(error: unknown): string {
+  return error instanceof Error ? error.message.slice(0, 300) : "error desconocido";
+}
+
 async function obtenerCredenciales() {
   return {
     cuit: requireEnv("ARCA_CUIT", process.env.ARCA_CUIT),
@@ -241,11 +246,13 @@ export async function emitirFacturaConActor(
       await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "authorized", { cae: respuesta.cae, cae_expires_on: `${respuesta.vencimiento.slice(0, 4)}-${respuesta.vencimiento.slice(4, 6)}-${respuesta.vencimiento.slice(6, 8)}` });
       const factura = await leerFacturaEnBase(actor.id, pedido.id);
       return factura ? { ok: true, data: factura } : { ok: false, codigo: "incierto" };
-    } catch {
+    } catch (error) {
+      console.error("[arca.emitir] Falla al solicitar el CAE; el intento queda incierto:", motivoError(error));
       await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "uncertain").catch(() => undefined);
       return { ok: false, codigo: "incierto" };
     }
-  } catch {
+  } catch (error) {
+    console.error("[arca.emitir] Falla antes de solicitar el CAE:", motivoError(error));
     return { ok: false, codigo: "error" };
   }
 }
@@ -291,7 +298,8 @@ export async function reconciliarFactura(orderId: string): Promise<RespuestaArca
     await actualizarIntentoEnBase(actor.id, factura.attemptId, "authorized", { cae: resultado.datos.cae, cae_expires_on: fechaSql(resultado.datos.vencimiento) });
     const actualizada = await leerFacturaEnBase(actor.id, orderId);
     return actualizada ? { ok: true, data: actualizada } : { ok: false, codigo: "error" };
-  } catch {
+  } catch (error) {
+    console.error("[arca.reconciliar] Falla al consultar el comprobante:", motivoError(error));
     return { ok: false, codigo: "incierto" };
   }
 }

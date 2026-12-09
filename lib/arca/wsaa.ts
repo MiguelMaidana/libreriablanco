@@ -38,7 +38,24 @@ function firmarTra(tra: string, certificadoPem: string, clavePrivadaPem: string)
   return forge.util.encode64(forge.asn1.toDer(signed.toAsn1()).getBytes());
 }
 
-function valoresXml(xml: string): { token: string; sign: string; expirationTime: number } {
+function decodificarEntidades(texto: string): string {
+  return texto.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+}
+
+// WSAA devuelve el loginTicketResponse escapado como texto dentro de <loginCmsReturn> del sobre SOAP.
+function ticketDesdeRespuesta(xml: string): string {
+  const retorno = /<(?:\w+:)?loginCmsReturn[^>]*>([\s\S]*?)<\/(?:\w+:)?loginCmsReturn>/i.exec(xml)?.[1];
+  return retorno === undefined ? xml : decodificarEntidades(retorno);
+}
+
+export function motivoFallaWsaa(xml: string): string | null {
+  const motivo = /<faultstring>([^<]{1,300})<\/faultstring>/i.exec(xml)?.[1];
+  return motivo ? decodificarEntidades(motivo).trim() : null;
+}
+
+function valoresXml(respuestaXml: string): { token: string; sign: string; expirationTime: number } {
+  if (/<!DOCTYPE|<!ENTITY/i.test(respuestaXml)) throw new Error("ARCA devolvió XML no permitido");
+  const xml = ticketDesdeRespuesta(respuestaXml);
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error("ARCA devolvió XML no permitido");
   const token = /<token>([^<]+)<\/token>/i.exec(xml)?.[1];
   const sign = /<sign>([^<]+)<\/sign>/i.exec(xml)?.[1];
@@ -69,8 +86,12 @@ export async function obtenerTicketAcceso(
       signal: controlador.signal,
       cache: "no-store",
     });
-    if (!respuesta.ok) throw new Error(`WSAA respondió HTTP ${respuesta.status}`);
-    const resultado = valoresXml(await respuesta.text());
+    const cuerpo = await respuesta.text();
+    if (!respuesta.ok) {
+      const motivo = motivoFallaWsaa(cuerpo);
+      throw new Error(`WSAA respondió HTTP ${respuesta.status}${motivo ? `: ${motivo}` : ""}`);
+    }
+    const resultado = valoresXml(cuerpo);
     ticketCache = { token: resultado.token, sign: resultado.sign, venceEn: resultado.expirationTime };
     return ticketCache;
   } finally {

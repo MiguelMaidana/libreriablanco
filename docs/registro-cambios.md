@@ -34,9 +34,15 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 | `cde258b` | Mercado Pago | Reintentar podía abrir el enlace de sandbox anterior. | Se devolvía el enlace persistido sin consultar la preferencia. | Con `APP_USR-`, recuperar el `init_point` vigente y actualizar el enlace. | Test unitario |
 | `cde258b` | Tienda | El pedido de Mercado Pago mencionaba confirmar la transferencia para retirar. | Compartía el texto configurable de retiro de transferencia. | Mostrar instrucciones de retiro para un pago aprobado. | Test unitario |
 
+## 2026-12-09 · ARCA homologación con certificado real
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| pendiente | Facturación ARCA | "Confirmar y emitir" mostraba "No pudimos completar la operación" sin ningún log. | WSAA devuelve el ticket **escapado** dentro de `<loginCmsReturn>` del sobre SOAP; el código buscaba `<token>` literal (el mock del test repetía ese supuesto). Además, el error se descartaba sin registrarse. | Se lee y decodifica `loginCmsReturn`; el error HTTP de WSAA incluye su `faultstring`; emisión y reconciliación registran el motivo (`[arca.emitir]`, `[arca.reconciliar]`) sin credenciales. Tests con la forma real de la respuesta. | Diagnóstico local contra WSAA de homologación con el certificado del responsable; Vitest |
+
 ## Pendientes conocidos
 
-- ARCA en el preview: CUIT y punto de venta **ficticios** cargados solo para Preview (2026-12-08) para previsualizar; la emisión real requiere el certificado de homologación.
+- ARCA: el certificado de homologación ya está cargado en Preview (2026-12-09). WSAA rechaza un ticket nuevo mientras el anterior siga vigente (~12 h) y el ticket hoy vive solo en la memoria de cada instancia: hay que **persistirlo** (cambio de datos → flujo del kit) antes de producción.
 
 ## Verificado en el preview (2026-12-08)
 

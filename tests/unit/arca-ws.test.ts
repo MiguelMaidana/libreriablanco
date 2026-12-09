@@ -26,6 +26,28 @@ describe("clientes de homologación ARCA con respuestas simuladas", () => {
     expect(resultado).toMatchObject({ token: "token-sanitizado", sign: "firma-sanitizada" });
   });
 
+  it("lee el ticket escapado dentro del sobre SOAP, como responde WSAA de homologación", async () => {
+    // Forma real observada el 2026-12-09: loginTicketResponse escapado como texto en <loginCmsReturn>.
+    const interno = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><loginTicketResponse version="1.0"><header><source>CN=wsaahomo, O=AFIP, C=AR</source><expirationTime>2026-12-05T23:59:00.000-03:00</expirationTime></header><credentials><token>PD94bWwgdG9rZW4=</token><sign>c2lnbg==</sign></credentials></loginTicketResponse>';
+    const escapado = interno.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const sobre = `<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"><soapenv:Body><loginCmsResponse xmlns="http://wsaa.view.sua.dvadac.desein.afip.gov"><loginCmsReturn>${escapado}</loginCmsReturn></loginCmsResponse></soapenv:Body></soapenv:Envelope>`;
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(sobre, { status: 200 }));
+    const resultado = await obtenerTicketAcceso(
+      { cuit: "30123456789", certificadoPem: "", clavePrivadaPem: "" },
+      { ahora: Date.parse("2026-12-05T12:00:00Z"), fetcher, firmador: () => "cms-simulado" },
+    );
+    expect(resultado).toMatchObject({ token: "PD94bWwgdG9rZW4=", sign: "c2lnbg==", venceEn: Date.parse("2026-12-05T23:59:00.000-03:00") });
+  });
+
+  it("incluye el motivo del fault de WSAA en el error (p. ej. ticket todavía vigente)", async () => {
+    const fault = '<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"><soapenv:Body><soapenv:Fault><faultcode xmlns:ns1="http://xml.apache.org/axis/">ns1:coe.alreadyAuthenticated</faultcode><faultstring>El CEE ya posee un TA valido para el acceso al WSN solicitado</faultstring></soapenv:Fault></soapenv:Body></soapenv:Envelope>';
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(fault, { status: 500 }));
+    await expect(obtenerTicketAcceso(
+      { cuit: "30123456789", certificadoPem: "", clavePrivadaPem: "" },
+      { fetcher, firmador: () => "cms-simulado" },
+    )).rejects.toThrow("WSAA respondió HTTP 500: El CEE ya posee un TA valido para el acceso al WSN solicitado");
+  });
+
   it("arma el XML escapado y procesa una respuesta de autorización sanitizada de WSFEv1", async () => {
     const pedido: PedidoFacturacionArca = {
       id: "pedido-1", numero: "LB-1001", totalCentavos: 12100, pagoConfirmado: true,
