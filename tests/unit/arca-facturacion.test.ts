@@ -7,6 +7,9 @@ const dependencias = vi.hoisted(() => ({
   leerFacturaEnBase: vi.fn(), consultarComprobante: vi.fn(), fechaArca: vi.fn(),
   interpretarConsultaComprobante: vi.fn(), obtenerUltimoAutorizado: vi.fn(), solicitarCae: vi.fn(), obtenerTicketAcceso: vi.fn(),
 }));
+vi.mock("@/lib/auth/sesion", () => ({ exigirPermiso: vi.fn(async () => ({
+  perfil: { id: "actor-test" }, permisos: new Set(["INVOICES:CREATE"]), esSuperadmin: false,
+})) }));
 
 vi.mock("@/services/arca-datos", () => ({
   leerPedidoParaFactura: dependencias.leerPedidoParaFactura,
@@ -22,7 +25,7 @@ vi.mock("@/lib/arca/wsfe", () => ({
   obtenerUltimoAutorizado: dependencias.obtenerUltimoAutorizado,
   solicitarCae: dependencias.solicitarCae,
 }));
-import { emitirFacturaConActor, prepararFacturaConActor } from "@/services/arca-facturacion";
+import { emitirFacturaConActor, prepararFacturaConActor, reconciliarFactura } from "@/services/arca-facturacion";
 import type { ActorFacturacionArca, ComprobanteArca, PedidoFacturacionArca } from "@/types/arca";
 
 const payload = {
@@ -135,5 +138,20 @@ describe("orquestación de emisión fiscal", () => {
     expect(resultado).toEqual({ ok: false, codigo: "incierto" });
     expect(dependencias.actualizarIntentoEnBase).toHaveBeenCalledWith(actor.id, "attempt-test", "uncertain");
     expect(dependencias.leerFacturaEnBase).not.toHaveBeenCalled();
+  });
+
+  it("propaga el código de ticket vigente sin filtrar detalles sensibles en emisión ni reconciliación", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    dependencias.obtenerTicketAcceso.mockRejectedValue(new Error("ticket_arca_ya_vigente"));
+    const emision = await emitirFacturaConActor({ orderId: pedido.id, alicuotas: [] }, actor);
+    expect(emision).toEqual({ ok: false, codigo: "ticket_arca_ya_vigente" });
+
+    dependencias.leerFacturaEnBase.mockResolvedValue({
+      ...factura, estado: "incierto", attemptId: "attempt-test", payload: { total: 100 },
+    });
+    const reconciliacion = await reconciliarFactura(pedido.id);
+    expect(reconciliacion).toEqual({ ok: false, codigo: "ticket_arca_ya_vigente" });
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain("fixture-token");
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain("fixture-sign");
   });
 });

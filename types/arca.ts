@@ -60,7 +60,7 @@ export type ComprobanteArca = {
   attemptId?: string;
 };
 
-export type RespuestaArca<T> = { ok: true; data: T } | { ok: false; codigo: "no_encontrado" | "sin_permiso" | "sin_configuracion" | "invalido" | "ocupado" | "incierto" | "rechazado" | "error" };
+export type RespuestaArca<T> = { ok: true; data: T } | { ok: false; codigo: "no_encontrado" | "sin_permiso" | "sin_configuracion" | "invalido" | "ocupado" | "incierto" | "rechazado" | "ticket_arca_ya_vigente" | "error" };
 
 export type RespuestaWsfeArca = {
   resultado: "A" | "R";

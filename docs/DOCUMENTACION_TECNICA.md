@@ -1,6 +1,6 @@
 # Documentación técnica — Librería Blanco
 
-Este documento describe el sistema reconstruido de la rama `rehacer`, según el código y las migraciones disponibles al 8 de diciembre de 2026. Consolida las decisiones técnicas de las funcionalidades implementadas para que puedan consultarse desde el repositorio, sin depender de documentación local no versionada.
+Este documento describe el sistema reconstruido de la rama `rehacer`, según el código y las migraciones disponibles al 9 de diciembre de 2026. Consolida las decisiones técnicas de las funcionalidades implementadas para que puedan consultarse desde el repositorio, sin depender de documentación local no versionada.
 
 La presencia de una integración en el código no acredita su habilitación en un ambiente. Mercado Pago está limitado a pruebas; ARCA apunta a homologación; la entrega de correos depende de la configuración y verificación del proveedor. Producción todavía corresponde a la versión anterior, según el estado registrado en [Infraestructura](infraestructura.md).
 
@@ -286,7 +286,7 @@ Reglas que requieren especial atención:
 
 ### 4.4. Funciones SQL y auditoría
 
-Las RPC de acceso, catálogo, operación, correo y ARCA usan `SECURITY INVOKER` con `search_path` vacío y ejecución limitada a `service_role`. Las funciones de Mercado Pago incluyen `SECURITY DEFINER`, también con `search_path` vacío y revocación de ejecución para `public`, `anon` y `authenticated`; son una excepción explícita al patrón general. El estado final debe evaluarse después de aplicar todas las migraciones: algunas propiedades se ajustan al final del archivo o en una migración posterior.
+Las RPC de acceso, catálogo, operación, correo y facturación ARCA usan `SECURITY INVOKER` con `search_path` vacío y ejecución limitada a `service_role`. Las funciones de Mercado Pago y las RPC de acceso a tickets ARCA usan `SECURITY DEFINER`, también con `search_path` vacío y ejecución revocada para `public`, `anon` y `authenticated`; `service_role` es el único rol autorizado. El estado final debe evaluarse después de aplicar todas las migraciones: algunas propiedades se ajustan al final del archivo o en una migración posterior.
 
 Las funciones administrativas reciben el actor obtenido de la sesión verificada y vuelven a comprobar sus atribuciones. Las escrituras auditadas insertan `audit_logs` en la misma transacción: si falla esa auditoría, se revierte el cambio. La auditoría usa datos acotados; no registra contraseñas, secretos ni costo en el JSON general de cambios del producto. El historial de precios y costos es privado y separado.
 
@@ -380,7 +380,7 @@ La selección implementada usa factura A para receptores responsables inscriptos
 El flujo de emisión es:
 
 1. Verificar `INVOICES:CREATE`, configuración del emisor y datos del pedido; recalcular importes en centavos y comprobar que el total fiscal coincida con el pedido.
-2. Obtener un ticket WSAA mediante TRA firmado como CMS con certificado y clave privada. El ticket se cachea en memoria del proceso hasta cerca de su vencimiento; no es una caché distribuida.
+2. Obtener un ticket WSAA mediante TRA firmado como CMS con certificado y clave privada. El ticket se persiste en `public.arca_access_tickets`, identificado por CUIT, servicio `wsfe` y huella SHA-256 del certificado. La clave privada no se almacena. El acceso está limitado al servidor mediante `service_role`.
 3. Consultar `FECompUltimoAutorizado` en WSFEv1.
 4. Reservar numeración e intento en PostgreSQL, con bloqueo por serie emisor/punto de venta/tipo y sobre el pedido. No se mantiene una transacción SQL abierta durante la llamada de red.
 5. Solicitar CAE con `FECAESolicitar`. Persistir autorización, CAE, vencimiento y detalle, o conservar un resultado rechazado/incierto según la respuesta y su consulta.
@@ -389,6 +389,8 @@ El flujo de emisión es:
 Los estados persistidos de factura son `reserved`, `uncertain`, `authorized`, `rejected`, `requires_review` y `absent`. Los intentos también distinguen `occupied`. Un timeout no equivale a rechazo ni autoriza otra emisión. Una ausencia solo se registra con evidencia concluyente del mismo intento y numeración; un reintento posterior a ausencia o numeración ocupada exige nueva confirmación. Una resolución tardía no puede liberar una reserva posterior.
 
 Cancelación y reserva fiscal bloquean primero la misma fila de pedido. No se cancela si hay factura o intento activo reservado, incierto o en revisión, ni con factura autorizada. Si la cancelación gana la carrera, la reserva ve el pedido cancelado y falla; si la reserva gana, la cancelación encuentra el bloqueo fiscal. Una factura autorizada requiere el futuro circuito de nota de crédito.
+
+La persistencia de tickets permite reutilizarlos entre procesos y despliegues. PostgreSQL coordina la renovación con una reserva de 30 segundos y control de propietario y versión. Cada llamada HTTP a WSAA tiene timeout de 15 segundos; se intenta renovar cuando quedan diez minutos o menos de vigencia. Si WSAA devuelve HTTP 500 con `faultcode` `coe.alreadyAuthenticated`, se relee la fila y se reutiliza el ticket aún vigente. La aceptación de un ticket nuevo antes del vencimiento anterior depende de WSAA. Si no hay un ticket vigente recuperable, el resultado fiscal es `ticket_arca_ya_vigente`. Los logs de solicitud y fallo omiten token, firma, certificado, CUIT y huella.
 
 Los clientes WSAA/WSFE actuales usan endpoints de homologación y plazos de 15 segundos por llamada. Se rechazan XML con declaraciones de entidades/DOCTYPE y se validan respuestas WSFE. No existe selección automática de endpoints productivos por cargar credenciales distintas.
 
@@ -528,7 +530,7 @@ Las variables de Supabase deben pertenecer al ámbito correcto de Vercel. La con
 
 ### 8.2. Secuencia SQL vigente
 
-El orden válido lo determinan los nombres de las migraciones y sus dependencias, no las fechas de las carpetas de build. Actualmente hay doce archivos:
+El orden válido lo determinan los nombres de las migraciones y sus dependencias, no las fechas de las carpetas de build. Actualmente hay quince archivos:
 
 | Orden | Migración | Cambio principal |
 |---|---|---|
@@ -544,6 +546,9 @@ El orden válido lo determinan los nombres de las migraciones y sus dependencias
 | 10 | `20261211120000_admin_pedidos.sql` | Operación, versiones, historial, pausa y coordinación fiscal. |
 | 11 | `20261212120000_notificaciones_mail.sql` | Configuración privada y RPC de correo. |
 | 12 | `20261215120000_mercado_pago.sql` | Intentos/eventos/incidencias, webhook y extensión del checkout. |
+| 13 | `20261215121000_mercado_pago_modo_prueba.sql` | Restricciones para Mercado Pago en modo de prueba. |
+| 14 | `20261215122000_mercado_pago_ajustes_preview.sql` | Funciones privadas para consultas y vencimiento de intentos en Preview. |
+| 15 | `20261215123000_arca_ticket_acceso.sql` | Persistencia privada de tickets WSAA y coordinación de renovación. |
 
 El SQL vive únicamente en [supabase/migrations](../supabase/migrations). [build/manifest.md](../build/manifest.md) referencia archivos, orden, verificaciones y pasos manuales de Auth, Storage, configuración e integraciones. No se deben copiar migraciones a `/build` ni modificar una migración ya aplicada como método de actualización de ambientes; los cambios posteriores requieren una migración correctiva revisada.
 
@@ -601,7 +606,7 @@ Con datos reales, una reversión no consiste en borrar tablas, pedidos, intentos
 
 ## 11. Fuentes y mantenimiento
 
-La descripción se contrastó con los servicios, tipos, rutas, configuración de pruebas y las doce migraciones vigentes. Se consolidaron las fichas técnicas y decisiones de diseño locales de base, tienda, compra, acceso, catálogo, operación y correo. Para ARCA y Mercado Pago se consultaron directamente sus implementaciones, requisitos versionados y paquetes de build, dado que sus fichas locales no están disponibles en este checkout.
+La descripción se contrastó con los servicios, tipos, rutas, configuración de pruebas y las quince migraciones vigentes. Se consolidaron las fichas técnicas y decisiones de diseño locales de base, tienda, compra, acceso, catálogo, operación y correo. Para ARCA y Mercado Pago se consultaron directamente sus implementaciones, requisitos versionados y paquetes de build, dado que sus fichas locales no están disponibles en este checkout.
 
 Referencias versionadas para continuar el mantenimiento:
 

@@ -137,7 +137,12 @@ function construirPayload(
 
 // Solo el mensaje (sin stack ni datos del pedido); los mensajes de WSAA/WSFE no incluyen credenciales.
 function motivoError(error: unknown): string {
-  return error instanceof Error ? error.message.slice(0, 300) : "error desconocido";
+  const mensaje = error instanceof Error ? error.message : "";
+  return /^[a-z0-9_]{1,80}$/.test(mensaje) ? mensaje : "error_controlado";
+}
+
+function esTicketArcaVigente(error: unknown): boolean {
+  return error instanceof Error && error.message === "ticket_arca_ya_vigente";
 }
 
 async function obtenerCredenciales() {
@@ -252,6 +257,7 @@ export async function emitirFacturaConActor(
       return { ok: false, codigo: "incierto" };
     }
   } catch (error) {
+    if (esTicketArcaVigente(error)) return { ok: false, codigo: "ticket_arca_ya_vigente" };
     console.error("[arca.emitir] Falla antes de solicitar el CAE:", motivoError(error));
     return { ok: false, codigo: "error" };
   }
@@ -299,6 +305,7 @@ export async function reconciliarFactura(orderId: string): Promise<RespuestaArca
     const actualizada = await leerFacturaEnBase(actor.id, orderId);
     return actualizada ? { ok: true, data: actualizada } : { ok: false, codigo: "error" };
   } catch (error) {
+    if (esTicketArcaVigente(error)) return { ok: false, codigo: "ticket_arca_ya_vigente" };
     console.error("[arca.reconciliar] Falla al consultar el comprobante:", motivoError(error));
     return { ok: false, codigo: "incierto" };
   }

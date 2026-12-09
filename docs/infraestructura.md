@@ -67,6 +67,8 @@ Recrear el superadmin con `build/2026-12-04-admin-acceso/03-crear-primer-superad
 **Preview en Vercel:** pushear la rama (`git push origin rehacer`). Vercel crea el deploy de Preview con las variables
 de Preview. Para Mercado Pago sandbox, cargar `MP_*` con la URL del preview y repetir el deploy.
 
+**ARCA — ticket persistente:** está pendiente aplicar `supabase/migrations/20261215123000_arca_ticket_acceso.sql` en staging después de `20261215122000_mercado_pago_ajustes_preview.sql` y antes de desplegar la versión compatible. El responsable debe seguir [el paso de aplicación y validación](../build/2026-12-09-arca-ticket-acceso/01-aplicar-y-validar-migracion.md) y después [la prueba de reutilización en Preview](../build/2026-12-09-arca-ticket-acceso/02-validar-homologacion-preview.md). Los checkboxes operativos están en `build/manifest.md`.
+
 ## Historial de cambios de infraestructura
 
 | Fecha | Cambio |
