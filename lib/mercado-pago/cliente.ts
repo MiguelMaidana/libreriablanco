@@ -114,7 +114,7 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
     async buscarPreferencia(externalReference: string): Promise<PreferenciaMercadoPago | null> {
       const url = new URL(API_MERCADO_PAGO + "/checkout/preferences/search");
       url.searchParams.set("external_reference", externalReference);
-      url.searchParams.set("limit", "100");
+      url.searchParams.set("limit", "10"); // Mercado Pago rechaza límites altos (400 invalid_limit_search_query); por referencia se espera una sola preferencia.
       const response = await fetcher(url.toString(), {
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",
