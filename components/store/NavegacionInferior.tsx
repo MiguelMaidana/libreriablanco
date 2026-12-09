@@ -1,0 +1,124 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { IconoCarrito, IconoTienda, IconoWhatsApp } from "@/components/shared/Iconos";
+import { useCarrito } from "@/lib/carrito/useCarrito";
+import type { ConfiguracionTienda } from "@/types/catalogo";
+import { armarUrlWhatsApp, mensajeConsultaGeneral } from "@/utils/whatsapp";
+import { ContenidoMas } from "./ContenidoMas";
+
+type Item = "inicio" | "tienda" | "carrito" | "mas";
+
+function itemActivo(pathname: string): Item {
+  if (pathname === "/") return "inicio";
+  if (pathname === "/tienda" || pathname.startsWith("/producto/")) return "tienda";
+  if (["/carrito", "/checkout", "/compra-exitosa"].includes(pathname)) return "carrito";
+  return "mas";
+}
+
+function IconoInicio() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[26px]" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" /></svg>;
+}
+
+function IconoMenu() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[26px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
+}
+
+export function NavegacionInferior({ config }: { config: ConfiguracionTienda | null }) {
+  const pathname = usePathname();
+  const carrito = useCarrito();
+  const [abierto, setAbierto] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const disparador = useRef<HTMLButtonElement>(null);
+  const whatsapp = armarUrlWhatsApp(config?.whatsapp_number ?? null, mensajeConsultaGeneral(config?.whatsapp_general_template));
+  const activo = itemActivo(pathname);
+
+  useEffect(() => {
+    if (!abierto) return;
+    panel.current?.focus();
+    function cerrarConEscape(evento: KeyboardEvent) {
+      if (evento.key === "Escape") {
+        setAbierto(false);
+        disparador.current?.focus();
+      } else if (evento.key === "Tab") {
+        const elementos = panel.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), [tabindex="0"]');
+        if (!elementos?.length) return;
+        const primero = elementos[0];
+        const ultimo = elementos[elementos.length - 1];
+        if (evento.shiftKey && (document.activeElement === primero || document.activeElement === panel.current)) {
+          evento.preventDefault();
+          ultimo.focus();
+        } else if (!evento.shiftKey && document.activeElement === ultimo) {
+          evento.preventDefault();
+          primero.focus();
+        }
+      }
+    }
+    window.addEventListener("keydown", cerrarConEscape);
+    return () => window.removeEventListener("keydown", cerrarConEscape);
+  }, [abierto]);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const actualizarOffsetTeclado = () => {
+      const diferencia = viewport ? window.innerHeight - viewport.height - viewport.offsetTop : 0;
+      const offset = window.innerWidth < 768 && diferencia > 100 ? diferencia : 0;
+      document.body.style.setProperty("--teclado-offset", `${offset}px`);
+    };
+    actualizarOffsetTeclado();
+    viewport?.addEventListener("resize", actualizarOffsetTeclado);
+    viewport?.addEventListener("scroll", actualizarOffsetTeclado);
+    window.addEventListener("resize", actualizarOffsetTeclado);
+    return () => {
+      viewport?.removeEventListener("resize", actualizarOffsetTeclado);
+      viewport?.removeEventListener("scroll", actualizarOffsetTeclado);
+      window.removeEventListener("resize", actualizarOffsetTeclado);
+      document.body.style.removeProperty("--teclado-offset");
+    };
+  }, []);
+
+  function cerrar() {
+    setAbierto(false);
+  }
+
+  const accesos = [
+    { id: "inicio" as const, texto: "Inicio", href: "/", icono: <IconoInicio /> },
+    { id: "tienda" as const, texto: "Tienda", href: "/tienda", icono: <IconoTienda className="size-[26px]" /> },
+    { id: "carrito" as const, texto: "Carrito", href: "/carrito", icono: <IconoCarrito className="size-[26px]" /> },
+  ];
+
+  return (
+    <>
+      {abierto ? (
+        <div className="fixed inset-0 z-[70] flex items-end bg-foreground/30 md:hidden" onMouseDown={(evento) => { if (evento.target === evento.currentTarget) cerrar(); }}>
+          <div id="panel-mas" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="titulo-panel-mas" className="w-full rounded-t-2xl bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-card-hover">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 id="titulo-panel-mas" className="font-heading text-lg font-bold">Más</h2>
+              <button type="button" onClick={() => { cerrar(); disparador.current?.focus(); }} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-md border border-border">
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
+            </div>
+            <ContenidoMas config={config} onNavigate={cerrar} />
+          </div>
+        </div>
+      ) : null}
+      <nav aria-label="Navegación principal mobile" data-testid="navegacion-inferior" className="fixed inset-x-0 bottom-[var(--teclado-offset)] z-[60] flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-card-hover md:hidden">
+        <ul className="mx-auto flex min-h-16 w-full max-w-xl items-stretch">
+          {accesos.map(({ id, texto, href, icono }) => (
+            <li key={id} className="min-w-0 flex-1">
+              <Link href={href} aria-label={texto} aria-current={activo === id ? "page" : undefined} onClick={cerrar} className={`relative flex min-h-16 min-w-0 w-full items-center justify-center ${activo === id ? "text-primary" : "text-muted-foreground"}`}>
+                {icono}
+                {id === "carrito" && carrito.cargado && carrito.unidades > 0 ? <span data-testid="contador-nav" className="absolute right-1/4 top-1 min-w-5 rounded-full bg-primary px-1 text-center text-[11px] leading-5 text-primary-foreground" aria-label={`${carrito.unidades} unidades en el carrito`}>{carrito.unidades}</span> : null}
+                {activo === id ? <span data-testid="indicador-nav-activo" aria-hidden="true" className="absolute bottom-1 h-1 w-6 rounded-full bg-primary" /> : null}
+              </Link>
+            </li>
+          ))}
+          {whatsapp ? <li className="min-w-0 flex-1"><a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="flex min-h-16 min-w-0 w-full items-center justify-center text-muted-foreground"><IconoWhatsApp className="size-[26px]" /></a></li> : null}
+          <li className="min-w-0 flex-1"><button ref={disparador} type="button" aria-label="Más" aria-expanded={abierto} aria-controls="panel-mas" aria-current={activo === "mas" ? "page" : undefined} onClick={() => setAbierto((valor) => !valor)} className={`relative flex min-h-16 min-w-0 w-full items-center justify-center ${activo === "mas" ? "text-primary" : "text-muted-foreground"}`}><IconoMenu />{activo === "mas" ? <span data-testid="indicador-nav-activo" aria-hidden="true" className="absolute bottom-1 h-1 w-6 rounded-full bg-primary" /> : null}</button></li>
+        </ul>
+      </nav>
+    </>
+  );
+}

@@ -102,6 +102,7 @@ Los datos faltantes o los errores esperados se traducen a estados amigables. Los
 | `/carrito`, `/checkout` | Carrito local y confirmación mediante Server Actions. |
 | `/compra-exitosa?token=...` | Proyección mínima del pedido y pago; no permite consultar por número correlativo. |
 | `/arrepentimiento` | Registro de solicitud y entrega de constancia. |
+| `/manifest.webmanifest` | Manifest de instalación de la tienda. El Route Handler responde el JSON; el enlace se declara únicamente en metadata del layout `(store)`. |
 | `/admin/login`, `/admin/cambiar-contrasena`, `/admin/salir` | Autenticación y ciclo de contraseña administrativa. |
 | `/admin/productos`, `/admin/categorias`, `/admin/productos/planilla` | Gestión de catálogo, precios, fotos e importación. |
 | `/admin/pedidos`, `/admin/clientes`, `/admin/arrepentimientos`, `/admin/configuracion` | Operación comercial. |
@@ -476,6 +477,7 @@ La validación de variables de Supabase ocurre al pedir el cliente. Esto permite
 | Vitest | `tests/unit/`: validación, cálculo, permisos, servicios con dependencias simuladas, firma, plantillas, QR y guardas documentales/SQL. | `pnpm test` |
 | pgTAP | `supabase/tests/database/`: RLS, grants, restricciones, funciones, auditoría, snapshots, concurrencia lógica y estados. | `pnpm supabase:test` |
 | Playwright | `tests/e2e/`: flujos públicos y administrativos, datos locales, privacidad, acciones forzadas y comportamiento en distintas resoluciones. | `pnpm test:e2e --workers=2` |
+| Playwright mobile | `mobile-chromium`: ejecuta únicamente `experiencia-mobile.spec.ts` en viewport de 360 × 800 px. | `corepack pnpm test:e2e -- --project=mobile-chromium --workers=1` |
 | TypeScript | Contratos y tipos estrictos de toda la aplicación. | `pnpm typecheck` |
 | Build | Compilación de producción y resolución de rutas/componentes. | `pnpm build` |
 
@@ -501,6 +503,8 @@ pnpm build
 ```
 
 Chromium se instala una vez con `pnpm exec playwright install chromium`. Si pnpm no está en PATH se usa `corepack pnpm`. El build necesita red para descargar las fuentes; pgTAP y E2E requieren servicios locales disponibles.
+
+El proyecto `mobile-chromium` valida navegación y flujos públicos en viewport mobile y excluye ese spec de `chromium` para no duplicarlo. El corte funcional responsive es menor de 768 px; la comparación desde ese ancho se cubre en la regresión de escritorio. Para pruebas visuales con poco consumo de memoria, correr mobile por separado y usar `--workers=1`.
 
 ### 7.3. Aislamiento y cadena de E2E
 

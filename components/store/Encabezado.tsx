@@ -15,7 +15,7 @@ export function Encabezado() {
           <span className="font-heading text-base font-bold text-foreground md:text-xl">{NOMBRE_MARCA}</span>
         </Link>
 
-        <div className="order-3 w-full md:order-none md:w-auto">
+        <div className="order-3 hidden w-full md:order-none md:block md:w-auto">
           <NavegacionPrincipal />
         </div>
 

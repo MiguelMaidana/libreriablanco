@@ -331,6 +331,7 @@ test.describe("CA-07 cambios al confirmar", () => {
       const objetivo = await caso.objetivo();
       const estable = await lineaDe(PRODUCTOS.bic.slug, { cantidad: 1 });
       const comprador = compradorPrueba("cambio");
+      if (caso.precioNuevo) await page.setViewportSize({ width: 360, height: 800 });
       await sembrarCarrito(page, [objetivo, estable]);
       await page.goto("/checkout");
       await completarDatos(page, comprador);
@@ -348,6 +349,15 @@ test.describe("CA-07 cambios al confirmar", () => {
         await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue(comprador.nombre);
 
         const esperado = caso.precioNuevo ? caso.precioNuevo + estable.precio : estable.precio;
+        if (caso.precioNuevo) {
+          const barra = page.locator("[data-mobile-action]");
+          await expect(barra.getByTestId("total-checkout-mobile")).toHaveText(formatearPrecio(esperado));
+          await expect(barra.getByRole("button", { name: "Confirmar pedido" })).toBeInViewport({ ratio: 1 });
+          await expect(aviso).toBeInViewport({ ratio: 1 });
+          const avisoCaja = await aviso.boundingBox();
+          const barraCaja = await barra.boundingBox();
+          expect(avisoCaja && barraCaja && avisoCaja.y + avisoCaja.height <= barraCaja.y).toBe(true);
+        }
         const lineasEsperadas = caso.precioNuevo ? 2 : 1;
         const guardado = (await leerCarritoGuardado(page)) as LineaSembrada[];
         expect(guardado).toHaveLength(lineasEsperadas);

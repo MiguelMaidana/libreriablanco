@@ -74,7 +74,7 @@ test.describe("CA-04 búsqueda, filtro, órdenes y URL", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("details").first()).toHaveAttribute("open", "");
 
-    await page.getByLabel("Categoría").selectOption({ label: "Arte" });
+    await page.getByLabel("Categoría", { exact: true }).selectOption({ label: "Arte" });
     await page.getByRole("button", { name: "Aplicar" }).click();
 
     await expect(page).toHaveURL(/categoria=arte/);

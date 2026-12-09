@@ -26,7 +26,7 @@ La operatoria por transferencia se completa con el envío del comprobante y la c
 
 ## 2. Tienda pública
 
-El encabezado da acceso al catálogo, la búsqueda y el carrito. El pie reúne enlaces de ayuda, contacto y arrepentimiento. Los accesos de WhatsApp dependen del número configurado por la librería.
+Desde 768 px, el encabezado da acceso al catálogo, la búsqueda y el carrito; el pie reúne enlaces de ayuda, contacto y arrepentimiento. En pantallas menores de 768 px, una barra inferior con iconos permite ir a Inicio, Tienda, Carrito, WhatsApp (si está configurado) y Más. El acceso activo se identifica visualmente y cada icono conserva un nombre accesible. El panel Más reúne contacto, horarios, redes sociales disponibles y enlaces a contacto, preguntas frecuentes y arrepentimiento. En mobile, el pie y el botón flotante de WhatsApp se ocultan para dar lugar a esta navegación.
 
 ![Navegación y carrito de la tienda pública](capturas/tienda-navegacion.png)
 
@@ -50,13 +50,15 @@ La ficha muestra fotos, nombre, precio, descripción y datos complementarios cua
 
 ### Carrito
 
-El carrito conserva la selección en el navegador. Muestra los artículos, sus variantes, cantidades, subtotales y total. El comprador puede cambiar cantidades, quitar artículos, seguir comprando o avanzar al checkout. Si queda vacío, la pantalla ofrece volver a la tienda.
+El carrito conserva la selección en el navegador. Muestra los artículos, sus variantes, cantidades, subtotales y total. El comprador puede cambiar cantidades, quitar artículos, seguir comprando o avanzar al checkout. En mobile, cada línea se compacta y una barra inferior presenta total y acceso al checkout cuando hay artículos y la compra está habilitada. El enlace al Botón de arrepentimiento sigue disponible incluso si el carrito está vacío. Si queda vacío, la pantalla también ofrece volver a la tienda.
 
 ![Carrito con artículos y resumen de importes](capturas/tienda-carrito.png)
 
 ### Checkout
 
 El comprador completa nombre, apellido, email y teléfono, y revisa el resumen del pedido. La sección **¿Necesitás factura?** es opcional. Al abrirla se solicita tipo y número de documento (DNI o CUIT) y se pueden completar condición fiscal y razón social.
+
+En mobile, el total y la acción de confirmación permanecen en una barra inferior mientras se completa el formulario. La tienda adapta su altura al teclado virtual para mantener accesibles los campos y los avisos; esta interacción debe verificarse en dispositivo real.
 
 - **Transferencia bancaria.** El pedido queda registrado antes de pagar. Se transfiere con los datos informados por la librería y se envía el comprobante por WhatsApp.
 - **Mercado Pago.** Cuando está configurado para pruebas, la tienda abre Checkout Pro para completar el pago. La orden conserva su importe y el medio elegido. Si existe un pago de Mercado Pago en curso para el email ingresado, el sistema puede bloquear la creación de un pedido por transferencia.

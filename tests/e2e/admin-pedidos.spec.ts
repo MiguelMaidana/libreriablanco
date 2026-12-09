@@ -234,8 +234,18 @@ test("ORD-UI-05: configuración previsualiza plantillas, avisa de cambios y comp
     expect(await filas(`orders?select=id&contact_email=eq.${encodeURIComponent(comprador.email)}`)).toHaveLength(0);
     expect(await leerCarritoGuardado(checkout)).toHaveLength(1);
     await checkout.goto("/checkout");
-    await expect(checkout.getByText("El comercio pausó las compras por el momento. Tu carrito sigue guardado; podés volver a intentarlo más tarde.")).toBeVisible();
+    // El mensaje también está en la barra mobile (oculta en escritorio): se busca el del formulario.
+    await expect(checkout.locator("#checkout-form").getByText("El comercio pausó las compras por el momento. Tu carrito sigue guardado; podés volver a intentarlo más tarde.")).toBeVisible();
     await expect(checkout.getByRole("button", { name: "Confirmar pedido" })).toHaveCount(0);
+    await checkout.setViewportSize({ width: 360, height: 800 });
+    const barraMobile = checkout.locator("[data-mobile-action]");
+    await expect(barraMobile).toBeInViewport({ ratio: 1 });
+    await expect(barraMobile).toContainText("El comercio pausó las compras");
+    await expect(barraMobile.getByTestId("total-checkout-mobile")).toBeVisible();
+    await checkout.goto("/carrito");
+    await expect(barraMobile).toBeInViewport({ ratio: 1 });
+    await expect(barraMobile).toContainText("El comercio pausó las compras");
+    await expect(checkout.getByRole("link", { name: "Finalizar compra" })).toHaveCount(0);
   } finally {
     await modificar("settings?id=eq.1", { purchase_enabled: true });
     await contextoCompra.close();

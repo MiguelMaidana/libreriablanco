@@ -5,6 +5,7 @@ import { BarraInformativa } from "./BarraInformativa";
 import { Encabezado } from "./Encabezado";
 import { PieDePagina } from "./PieDePagina";
 import { WhatsAppFlotante } from "./WhatsAppFlotante";
+import { NavegacionInferior } from "./NavegacionInferior";
 
 /**
  * Estructura común del portal público: barra, encabezado, contenido, footer, botón flotante y aviso del carrito.
@@ -20,9 +21,10 @@ export async function EstructuraTienda({ children }: Readonly<{ children: React.
     <>
       <BarraInformativa numeroWhatsApp={numeroWhatsApp} plantilla={config?.whatsapp_general_template} />
       <Encabezado />
-      <main>{children}</main>
+      <main className="store-main">{children}</main>
       <PieDePagina config={config} />
       <WhatsAppFlotante numeroWhatsApp={numeroWhatsApp} plantilla={config?.whatsapp_general_template} />
+      <NavegacionInferior config={config} />
       <AvisoCarrito />
     </>
   );

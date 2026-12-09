@@ -6,6 +6,7 @@ import { SelectorCantidad } from "@/components/shared/SelectorCantidad";
 import { almacenCarrito } from "@/lib/carrito/almacen";
 import type { Variante } from "@/types/catalogo";
 import { CANTIDAD_MINIMA } from "@/utils/cantidad";
+import { formatearPrecio } from "@/utils/formato";
 import { armarUrlWhatsApp, mensajeProducto } from "@/utils/whatsapp";
 
 type Props = {
@@ -89,11 +90,16 @@ export function PanelCompra({ productoId, slug, precio, nombre, variantes, dispo
           type="button"
           disabled={!hayDisponibilidad}
           onClick={agregarAlCarrito}
-          className="w-full rounded-lg bg-primary px-6 py-2.5 font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+          className="hidden w-full rounded-lg bg-primary px-6 py-2.5 font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 md:inline-flex md:w-auto"
         >
           Agregar al carrito
         </button>
         <BotonWhatsApp url={urlWhatsApp}>Consultar por WhatsApp</BotonWhatsApp>
+      </div>
+
+      <div data-mobile-action className="barra-accion-mobile md:hidden">
+        <p data-testid="precio-accion-mobile" className="min-w-0 text-lg font-bold text-primary">{formatearPrecio(precio)}</p>
+        <button type="button" disabled={!hayDisponibilidad} onClick={agregarAlCarrito} className="min-h-11 flex-1 rounded-lg bg-primary px-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">Agregar al carrito</button>
       </div>
 
       {sku ? <p className="text-sm text-muted-foreground">SKU: {sku}</p> : null}

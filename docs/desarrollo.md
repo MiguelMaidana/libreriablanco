@@ -70,9 +70,10 @@ Cómo levantar el proyecto en tu máquina. El contexto general del proyecto est�
      `mutaciones` (`cambios-en-base`, `pedidos` y `arrepentimiento`) escribe en la base local con la service role local y
      limpia lo que crea (los pedidos, clientes y solicitudes de prueba usan emails `@e2e.example`) y restaura lo que
      modifica; corre al final y en serie. Los e2e abortan si la base no es local.
+   - El proyecto `mobile-chromium` ejecuta solo `tests/e2e/experiencia-mobile.spec.ts` a 360 × 800 px, separado del proyecto de escritorio. Para correrlo de forma aislada, usá `corepack pnpm test:e2e -- --project=mobile-chromium --workers=1`; requiere la misma Supabase local con seed.
    - `mercado-pago-admin.spec.ts` también escribe intentos e incidencias ficticias; Playwright lo encadena después de
      `admin-pedidos-qa` y limpia los registros de pago y el pedido de prueba.
-   - En PCs con poca memoria: `pnpm test:e2e --workers=2`.
+   - En PCs con poca memoria, ejecutá la regresión completa con pocos workers (`pnpm test:e2e --workers=1`); los proyectos de mutaciones ya están encadenados para proteger la base local.
 
 ### Compra como invitado
 

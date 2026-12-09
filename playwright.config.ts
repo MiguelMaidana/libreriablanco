@@ -60,6 +60,7 @@ export default defineConfig({
           name: "chromium",
           use: { ...devices["Desktop Chrome"] },
           testIgnore: [
+            "**/experiencia-mobile.spec.ts",
             "**/cambios-en-base.spec.ts",
             "**/pedidos.spec.ts",
             "**/arrepentimiento.spec.ts",
@@ -75,6 +76,11 @@ export default defineConfig({
             "**/mercado-pago-admin.spec.ts",
             "**/sin-configuracion.spec.ts",
           ],
+        },
+        {
+          name: "mobile-chromium",
+          use: { ...devices["Pixel 7"], viewport: { width: 360, height: 800 } },
+          testMatch: "**/experiencia-mobile.spec.ts",
         },
         {
           // Modifica datos de la base local y los restaura: corre al final y en serie.

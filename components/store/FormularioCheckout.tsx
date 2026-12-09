@@ -336,7 +336,7 @@ export function FormularioCheckout({
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
-      <form onSubmit={confirmar} noValidate className="relative flex flex-col gap-5">
+      <form id="checkout-form" onSubmit={confirmar} noValidate className="relative flex flex-col gap-5">
         {avisos}
 
         {hayErroresDeCampos || mensajeGeneral ? (
@@ -457,7 +457,7 @@ export function FormularioCheckout({
 
         {compraHabilitada && carrito.cargado && carrito.lineas.length > 0 ? (
           // En mobile el resumen queda debajo del botón: el total se repite acá para confirmar sabiendo cuánto es.
-          <p data-testid="total-antes-de-confirmar" className="flex justify-between text-lg font-bold lg:hidden">
+          <p data-testid="total-antes-de-confirmar" className="hidden justify-between text-lg font-bold md:flex lg:hidden">
             <span>Total</span>
             <span>{formatearPrecio(totalCarrito(carrito.lineas))}</span>
           </p>
@@ -467,7 +467,7 @@ export function FormularioCheckout({
           <button
             type="submit"
             disabled={enviando}
-            className="rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="hidden rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:inline-flex"
           >
             {enviando
               ? metodoPago === "MERCADO_PAGO"
@@ -485,6 +485,15 @@ export function FormularioCheckout({
           </p>
         )}
       </form>
+
+      <div data-mobile-action className="barra-accion-mobile md:hidden">
+        <p className="min-w-0"><span className="block text-xs text-muted-foreground">Total</span><span data-testid="total-checkout-mobile" className="font-bold">{formatearPrecio(totalCarrito(carrito.lineas))}</span></p>
+        {compraHabilitada ? (
+          <button form="checkout-form" type="submit" disabled={enviando} className="min-h-11 flex-1 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">
+            {enviando ? (metodoPago === "MERCADO_PAGO" ? "Abriendo Mercado Pago…" : "Confirmando…") : metodoPago === "MERCADO_PAGO" ? "Pagar con Mercado Pago" : "Confirmar pedido"}
+          </button>
+        ) : <span className="max-w-[55%] text-xs font-semibold text-accent-foreground">{mensajeNoDisponible}</span>}
+      </div>
 
       <ResumenPedido lineas={carrito.lineas} />
     </div>

@@ -37,12 +37,8 @@ export default async function TiendaPage({ searchParams }: { searchParams: Promi
       <h1 className="font-heading text-3xl font-bold">Tienda</h1>
 
       <div className="mt-5">
-        <FiltrosTienda params={params} categorias={categorias.data} />
+        <FiltrosTienda params={params} categorias={categorias.data} contador={textoCantidadProductos(total)} />
       </div>
-
-      <p data-testid="contador" aria-live="polite" className="mt-6 font-semibold text-muted-foreground">
-        {textoCantidadProductos(total)}
-      </p>
 
       {productos.length > 0 ? (
         <>

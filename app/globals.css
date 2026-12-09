@@ -29,6 +29,107 @@
   --badge-new: 142 76% 30%;
 }
 
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom) + 4.5rem + 1rem);
+  }
+
+  body {
+    --nav-mobile-height: calc(4rem + env(safe-area-inset-bottom));
+    --accion-mobile-height: 4.5rem;
+    --teclado-offset: 0px;
+  }
+
+  .store-main {
+    padding-bottom: var(--nav-mobile-height);
+    scroll-padding-bottom: calc(var(--nav-mobile-height) + 1rem);
+  }
+
+  .barra-accion-mobile {
+    position: fixed;
+    z-index: 55;
+    inset-inline: 0;
+    bottom: calc(var(--nav-mobile-height) + var(--teclado-offset));
+    display: flex;
+    min-height: var(--accion-mobile-height);
+    align-items: center;
+    gap: .75rem;
+    border-top: 1px solid hsl(var(--border));
+    background: hsl(var(--card));
+    padding: .5rem 1rem;
+    padding-bottom: max(.5rem, env(safe-area-inset-bottom));
+    box-shadow: 0 -2px 12px hsl(0 0% 0% / .08);
+    backdrop-filter: blur(12px);
+  }
+
+  .store-main:has(.barra-accion-mobile) {
+    padding-bottom: calc(var(--nav-mobile-height) + var(--accion-mobile-height));
+    scroll-padding-bottom: calc(var(--nav-mobile-height) + var(--accion-mobile-height) + 1rem);
+  }
+
+  .store-main :is(input, select, textarea, [role="alert"]) {
+    scroll-margin-bottom: calc(var(--nav-mobile-height) + var(--accion-mobile-height) + 1rem);
+  }
+
+  .barra-accion-mobile {
+    backdrop-filter: none;
+  }
+
+  .linea-carrito {
+    min-height: 0;
+    grid-template-areas: "producto subtotal" "cantidad eliminar";
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: .5rem;
+    row-gap: .125rem;
+    padding-block: .125rem;
+  }
+
+  .linea-producto {
+    grid-area: producto;
+  }
+
+  .linea-producto > a {
+    font-size: .875rem;
+    line-height: 1.25rem;
+  }
+
+  .linea-producto > p.text-sm {
+    font-size: .75rem;
+    line-height: 1rem;
+  }
+
+  .acciones-linea {
+    display: contents;
+  }
+
+  .acciones-linea [role="group"] {
+    grid-area: cantidad;
+    justify-self: start;
+    gap: .25rem;
+  }
+
+  .acciones-linea [role="group"] button {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .acciones-linea [role="group"] output {
+    min-width: 1.5rem;
+  }
+
+  .acciones-linea [data-testid="subtotal-linea"] {
+    grid-area: subtotal;
+    align-self: end;
+    min-width: 0;
+    font-size: .875rem;
+  }
+
+  .acciones-linea .accion-eliminar {
+    grid-area: eliminar;
+    justify-self: end;
+  }
+}
+
 /* Expone los tokens como utilidades de Tailwind (bg-primary, text-foreground, shadow-card, rounded-lg, font-heading...). */
 @theme inline {
   --color-background: hsl(var(--background));

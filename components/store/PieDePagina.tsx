@@ -28,7 +28,7 @@ export function PieDePagina({ config }: { config: ConfiguracionTienda | null }) 
   const hayRedes = Boolean(facebook || instagram);
 
   return (
-    <footer className="mt-16 bg-foreground text-background">
+    <footer className="mt-16 hidden bg-foreground text-background md:block">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <p className="font-heading text-lg font-bold">{config?.store_name ?? NOMBRE_MARCA}</p>

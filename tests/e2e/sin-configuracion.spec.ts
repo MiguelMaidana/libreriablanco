@@ -67,3 +67,16 @@ for (const ruta of RUTAS) {
     expect(texto).not.toMatch(/\bat\s+\S+\s+\(/);
   });
 }
+
+test("inicio mobile sin configuración conserva arrepentimiento y barra de cuatro ítems", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("No pudimos cargar esta página");
+  const nav = page.getByTestId("navegacion-inferior");
+  await expect(nav).toBeVisible();
+  await expect(nav.locator("a,button")).toHaveCount(4);
+  await expect(nav.getByRole("link", { name: "WhatsApp" })).toHaveCount(0);
+  const legal = page.getByRole("main").getByRole("link", { name: "Botón de arrepentimiento" });
+  await expect(legal).toHaveAttribute("href", "/arrepentimiento");
+  await expect(page.getByRole("contentinfo")).toBeHidden();
+});
