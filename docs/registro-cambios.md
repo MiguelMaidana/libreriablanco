@@ -39,6 +39,10 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
 |---|---|---|---|---|---|
 | `7a2facb` | Tienda | En mobile la primera pantalla no mostraba catálogo: las categorías empezaban a 641 px de 812. | Hero (288 px) y franja de beneficios (204 px, 3 ítems apilados en rojo) usaban el tamaño de escritorio. | Mobile: hero más bajo con botón a todo el ancho; beneficios en una fila sobre fondo claro con rótulo corto (el detalle queda para lectores de pantalla); menú en una línea desde 360 px; menos margen en categorías. Desde `sm` sin cambios. Categorías ahora a 413 px. | Capturas 360/375/1280, typecheck, Vitest 801, E2E inicio/humo/estructura 33 |
+| `c9ed0bb` | Tienda | Buscador y filtros hacían zoom en iPhone; "Aplicar" quedaba suelto. | Campos de 14 px (Safari agranda los menores a 16 px). | Campos a 16 px en mobile, botón "Buscar" junto al buscador y "Aplicar" dentro de Filtros (tests de búsqueda pasan a usar "Buscar"). | E2E tienda |
+| `c9ed0bb` | Producto | En mobile el precio y la compra quedaban debajo de una foto cuadrada a todo el ancho. | Foto `aspect-square` y título `text-3xl` también en mobile. | Foto 4:3 (`object-contain`) y título más chico en mobile; desde `md` sin cambios. | Capturas 360 px, E2E producto |
+| `c9ed0bb` | Checkout | En mobile se confirmaba sin ver el total y los radios de medio de pago medían 13 px. | El resumen va debajo del formulario en mobile; radios nativos sin estilo. | Total arriba del botón (solo bajo `lg`); radios de 20 px y opción elegida resaltada. | Capturas 360 px, E2E pedidos/carrito |
+| `c9ed0bb` | Tienda | El botón flotante de WhatsApp tapaba tarjetas y el formulario del checkout. | Botón de 56 px fijo en todas las páginas. | En mobile, 48 px y oculto en `/checkout`; pie con enlaces de 32 px de alto. | E2E estructura/ajustes (291 en total) |
 
 ## Pendientes conocidos
 
