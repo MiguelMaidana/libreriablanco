@@ -68,7 +68,9 @@ export default async function CompraExitosaPage({ searchParams }: { searchParams
           <h2 id="titulo-retiro" className="font-heading text-lg font-bold">Retiro en el local</h2>
           {address ? <p className="mt-2">{address}</p> : null}
           {openingHours ? <p className="text-muted-foreground">{openingHours}</p> : null}
-          <p className="mt-2 text-muted-foreground">{pickupText}</p>
+          <p className="mt-2 text-muted-foreground">
+            Retirás en el local una vez aprobado el pago. Te avisamos por WhatsApp cuándo podés acercarte.
+          </p>
           {urlConsultaEnvio ? (
             <p className="mt-2">
               ¿Necesitás envío?{" "}

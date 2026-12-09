@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { confirmarPedidoAction, iniciarPagoMercadoPagoAction } from "@/app/(store)/checkout/actions";
 import { CampoFormulario } from "@/components/shared/CampoFormulario";
 import { CampoTrampa } from "@/components/shared/CampoTrampa";
@@ -84,6 +84,16 @@ function mensajesDeCambios(cambios: CambioCarrito[], previas: readonly LineaCarr
   );
 }
 
+function mensajePagoEnCurso(numeroPedido: string, token: string): ReactNode {
+  return (
+    <>
+      Tenés un pago de Mercado Pago en curso para el pedido {numeroPedido}.{" "}
+      <Link href={`/compra-exitosa?token=${token}`} className="font-semibold underline">Retomalo desde tu pedido</Link>
+      {" "}o esperá unos minutos.
+    </>
+  );
+}
+
 /** Formulario de `/checkout`: datos del comprador, factura opcional y confirmación del pedido por una Server Action. */
 export function FormularioCheckout({
   compraHabilitada,
@@ -102,7 +112,7 @@ export function FormularioCheckout({
   const [facturaAbierta, setFacturaAbierta] = useState(false);
   const [trampa, setTrampa] = useState("");
   const [errores, setErrores] = useState<Record<string, string>>({});
-  const [mensajeGeneral, setMensajeGeneral] = useState<string | null>(null);
+  const [mensajeGeneral, setMensajeGeneral] = useState<ReactNode>(null);
   const [avisosCambios, setAvisosCambios] = useState<string[]>([]);
   const [tokenPedido, setTokenPedido] = useState<string | null>(null);
   const [metodoPago, setMetodoPago] = useState<"BANK_TRANSFER" | "MERCADO_PAGO">("BANK_TRANSFER");
@@ -200,6 +210,9 @@ export function FormularioCheckout({
             case "compra-pausada":
               setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);
               return;
+            case "pago-pendiente":
+              setMensajeGeneral(mensajePagoEnCurso(resultado.numeroPedido, resultado.token));
+              return;
             default:
               if ("token" in resultado && resultado.token) {
                 try {
@@ -250,7 +263,7 @@ export function FormularioCheckout({
             setMensajeGeneral(MENSAJE_COMPRA_NO_DISPONIBLE);
             return;
           case "pago-pendiente":
-            setMensajeGeneral("Tenés un pago de Mercado Pago en curso. Retomalo desde el enlace de ese pedido antes de elegir otro medio.");
+            setMensajeGeneral(mensajePagoEnCurso(resultado.numeroPedido, resultado.token));
             return;
           case "compra-pausada":
             setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);

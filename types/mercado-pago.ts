@@ -60,6 +60,8 @@ export type ResultadoInicioPagoMercadoPago =
   | { tipo: "sin-whatsapp" }
   | { tipo: "no-disponible" }
   | { tipo: "compra-pausada" }
+  | PagoPendienteMercadoPago
   | { tipo: "error"; token?: string };
 
-export type ResultadoConfirmacionTransferencia = import("./pedidos").ResultadoCheckout | { tipo: "pago-pendiente" };
+export type PagoPendienteMercadoPago = { tipo: "pago-pendiente"; numeroPedido: string; token: string };
+export type ResultadoConfirmacionTransferencia = import("./pedidos").ResultadoCheckout | PagoPendienteMercadoPago;

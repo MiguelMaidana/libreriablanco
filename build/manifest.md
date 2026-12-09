@@ -188,3 +188,9 @@ Antes de desplegar la aplicación en Preview, aplicar `supabase/migrations/20261
 La etiqueta `test_user` en `/users/me` identifica al vendedor. La documentación del proveedor no garantiza que las credenciales de prueba emitidas desde cualquier aplicación devuelvan esa etiqueta. Si no aparece, la creación queda bloqueada. Validar en Preview con credenciales de una cuenta vendedora de prueba. [Consulta Usuarios](https://developers.mercadolibre.com.mx/consulta-usuarios)
 
 - [ ] Migración y configuración del ajuste verificadas en Preview — fecha: ____ · responsable: ____
+
+### Ejecución de los ajustes de Preview del 2026-12-08
+
+Aplicar `supabase/migrations/20261215122000_mercado_pago_ajustes_preview.sql` después de `20261215121000_mercado_pago_modo_prueba.sql` y antes de desplegar la aplicación. La migración añade las RPC privadas para consultar el pago abierto por email y vencer intentos conciliados sin pago. Validar con pgTAP y comprobar el checkout y el reintento en Preview. Para revertir, volver a la versión anterior de la aplicación y conservar los intentos e historial.
+
+- [ ] Migración y ajustes de Preview verificados — fecha: ____ · responsable: ____

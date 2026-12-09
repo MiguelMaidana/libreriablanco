@@ -4,11 +4,10 @@ import { depsReales } from "@/services/compra-datos";
 import { confirmarPedido } from "@/services/pedidos";
 import {
   iniciarPagoMercadoPago,
-  hayPagoPendienteMercadoPago,
+  buscarPagoPendienteMercadoPago,
   mercadoPagoDisponible,
   obtenerEstadoPagoMercadoPago,
 } from "@/services/mercado-pago";
-import type { ResultadoCheckout } from "@/types/pedidos";
 import type {
   EstadoPagoPublico,
   ResultadoConfirmacionTransferencia,
@@ -44,22 +43,38 @@ const depsConAvisoPorMail: typeof depsReales = {
  * Confirma la compra. Una Server Action es un POST accesible directamente: la entrada es `unknown` y se valida otra vez
  * en el servidor. Solo devuelve un `ResultadoCheckout` serializable (nunca filas de la base).
  */
-export async function confirmarPedidoAction(entrada: unknown): Promise<ResultadoConfirmacionTransferencia> {
-  if (typeof entrada === "object" && entrada !== null && "email" in entrada) {
-    const email = validarEmail((entrada as { email: unknown }).email);
+async function confirmarConControlPago(
+  entrada: unknown,
+  medio: "BANK_TRANSFER" | "MERCADO_PAGO",
+): Promise<ResultadoConfirmacionTransferencia> {
+  const email = validarEmail(
+    typeof entrada === "object" && entrada !== null && "email" in entrada ? entrada.email : undefined,
+  );
+  try {
     if (email.ok) {
-      const hayPagoAbierto = await hayPagoPendienteMercadoPago(email.valor);
-      if (hayPagoAbierto === null) return { tipo: "error" };
-      if (hayPagoAbierto) return { tipo: "pago-pendiente" };
+      const pendiente = await buscarPagoPendienteMercadoPago(email.valor);
+      if (pendiente) return pendiente;
     }
+    const pedido = await confirmarPedido(entrada, depsConAvisoPorMail, medio);
+    // El bloqueo transaccional puede encontrar un intento abierto después de la consulta inicial.
+    if (pedido.tipo === "error" && email.ok) {
+      return await buscarPagoPendienteMercadoPago(email.valor) ?? pedido;
+    }
+    return pedido;
+  } catch (error) {
+    registrarError("mercado-pago.pago-abierto", error);
+    return { tipo: "error" };
   }
-  return confirmarPedido(entrada, depsConAvisoPorMail);
+}
+
+export async function confirmarPedidoAction(entrada: unknown): Promise<ResultadoConfirmacionTransferencia> {
+  return confirmarConControlPago(entrada, "BANK_TRANSFER");
 }
 
 /** Crea el pedido con la validación existente y luego reserva el primer intento de pago en Mercado Pago. */
 export async function iniciarPagoMercadoPagoAction(entrada: unknown): Promise<ResultadoInicioPagoMercadoPago> {
   if (!mercadoPagoDisponible()) return { tipo: "no-disponible" };
-  const pedido = await confirmarPedido(entrada, depsConAvisoPorMail, "MERCADO_PAGO");
+  const pedido = await confirmarConControlPago(entrada, "MERCADO_PAGO");
   if (pedido.tipo !== "ok") return pedido;
   try {
     const url = await iniciarPagoMercadoPago(pedido.token);

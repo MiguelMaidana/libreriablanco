@@ -5,6 +5,7 @@ import { verificarFirmaWebhookMercadoPago } from "@/lib/mercado-pago/firma";
 import type {
   EstadoIntentoMercadoPago,
   EstadoPagoPublico,
+  PagoPendienteMercadoPago,
   PreferenciaMercadoPago,
   RecursoIncidenciaMercadoPago,
   RecursoPagoMercadoPago,
@@ -52,6 +53,7 @@ type DependenciasServicio = {
     tokenPedido: string;
   }): Promise<PreferenciaMercadoPago>;
   buscarPreferencia(externalReference: string): Promise<PreferenciaMercadoPago | null>;
+  actualizarEnlace?(preferenceId: string, externalReference: string): Promise<PreferenciaMercadoPago>;
   obtenerPago(id: string): Promise<RecursoPagoMercadoPago>;
   obtenerIncidencia(tipo: "claim" | "chargeback", id: string): Promise<RecursoIncidenciaMercadoPago>;
 };
@@ -61,7 +63,15 @@ export function crearServicioMercadoPago(deps: DependenciasServicio) {
     async iniciar(tokenPedido: string): Promise<string> {
       const reserva = await deps.reservar(tokenPedido);
       if (!reserva) throw new Error("Pedido no disponible para iniciar un pago");
-      if (reserva.sandboxInitPoint) return reserva.sandboxInitPoint;
+      if (reserva.sandboxInitPoint) {
+        if (!deps.actualizarEnlace) return reserva.sandboxInitPoint;
+        if (!reserva.preferenceId) throw new ErrorMercadoPago("Falta identificar la preferencia guardada", true);
+        const actualizada = await deps.actualizarEnlace(reserva.preferenceId, reserva.attemptId);
+        if (actualizada.sandbox_init_point !== reserva.sandboxInitPoint) {
+          await deps.guardarPreferencia(reserva.attemptId, actualizada);
+        }
+        return actualizada.sandbox_init_point;
+      }
 
       try {
         const preferenciaRecuperada = await deps.buscarPreferencia(reserva.attemptId);
@@ -230,6 +240,9 @@ function crearDependenciasReales(): DependenciasServicio {
     },
     crearPreferencia: (datos) => obtenerCliente().crearPreferencia(datos),
     buscarPreferencia: (externalReference) => obtenerCliente().buscarPreferencia(externalReference),
+    actualizarEnlace: process.env.MP_TEST_ACCESS_TOKEN?.startsWith("APP_USR-")
+      ? (id, referencia) => obtenerCliente().obtenerPreferencia(id, referencia)
+      : undefined,
     obtenerPago: (id) => obtenerCliente().obtenerPago(id),
     cuentaVendedoraDePrueba: () => obtenerCliente().esCuentaDePrueba(),
     obtenerIncidencia: (tipo, id) => obtenerCliente().obtenerIncidencia(tipo, id),
@@ -262,6 +275,52 @@ export async function iniciarPagoMercadoPago(tokenPedido: string): Promise<strin
 
 const ultimaConciliacion = new Map<string, number>();
 const ESPERA_CONCILIACION_MS = 15_000;
+const PLAZO_INTENTO_MS = 30 * 60 * 1000;
+
+type IntentoConciliable = {
+  id: string;
+  status: EstadoIntentoMercadoPago;
+  created_at: string;
+  updated_at: string;
+  payment_id: string | null;
+};
+
+type IntentoAbierto = IntentoConciliable & { order_number: string; public_token: string };
+
+function puedeVencer(intento: IntentoConciliable): boolean {
+  return (intento.status === "creating" || intento.status === "pending") &&
+    intento.payment_id === null && Date.parse(intento.created_at) <= Date.now() - PLAZO_INTENTO_MS;
+}
+
+export async function conciliarIntentoMercadoPago(
+  intento: IntentoConciliable,
+  deps: {
+    buscarPagos(referencia: string): Promise<string[]>;
+    procesarPago(id: string): Promise<void>;
+    vencer(id: string, actualizado: string): Promise<void>;
+  },
+): Promise<void> {
+  const pagos = await deps.buscarPagos(intento.id);
+  for (const pagoId of pagos) await deps.procesarPago(pagoId);
+  if (pagos.length === 0 && puedeVencer(intento)) {
+    await deps.vencer(intento.id, intento.updated_at);
+  }
+}
+
+function crearConciliador(admin: ReturnType<typeof crearClienteAdmin>) {
+  const cliente = crearClienteMercadoPago();
+  const servicio = crearServicioMercadoPago(crearDependenciasReales());
+  return (intento: IntentoConciliable) => conciliarIntentoMercadoPago(intento, {
+    buscarPagos: cliente.buscarPagosPorReferencia,
+    procesarPago: (id) => servicio.procesarWebhook("payment", id),
+    async vencer(id, actualizado) {
+      const { error } = await admin.rpc("mp_vencer_intento_sin_pago", {
+        p_attempt_id: id, p_updated_at: actualizado,
+      });
+      if (error) throw error;
+    },
+  });
+}
 
 /**
  * Conciliación activa: mientras el pedido Mercado Pago siga Nuevo, consulta a Mercado Pago (con la credencial del servidor,
@@ -278,14 +337,12 @@ export async function conciliarPagoMercadoPago(tokenPedido: string): Promise<voi
     const { data: pedido, error } = await admin.from("orders").select("id,payment_method,status").eq("public_token", tokenPedido).maybeSingle();
     if (error) throw error;
     if (!pedido || pedido.payment_method !== "MERCADO_PAGO" || pedido.status !== "NEW") return;
-    const { data: intentos, error: errorIntentos } = await admin.from("mp_payment_attempts").select("id").eq("order_id", pedido.id);
+    const { data: intentos, error: errorIntentos } = await admin.from("mp_payment_attempts")
+      .select("id,status,created_at,updated_at,payment_id").eq("order_id", pedido.id).returns<IntentoConciliable[]>();
     if (errorIntentos) throw errorIntentos;
-    const cliente = crearClienteMercadoPago();
-    const servicio = crearServicioMercadoPago(crearDependenciasReales());
+    const conciliar = crearConciliador(admin);
     for (const intento of intentos ?? []) {
-      for (const pagoId of await cliente.buscarPagosPorReferencia(String(intento.id))) {
-        await servicio.procesarWebhook("payment", pagoId);
-      }
+      await conciliar(intento);
     }
   } catch (error) {
     registrarError("mercado-pago.conciliar", error);
@@ -302,18 +359,30 @@ export async function obtenerEstadoPagoMercadoPago(tokenPedido: string): Promise
   }
 }
 
-/** Evita abrir una segunda compra por transferencia mientras siga abierto un cobro MP del mismo email. */
-export async function hayPagoPendienteMercadoPago(email: string): Promise<boolean | null> {
-  try {
-    const admin = crearClienteAdmin();
-    const { data, error } = await admin.rpc("mp_cliente_tiene_pago_abierto", { p_email: email });
+/** Busca exclusivamente intentos abiertos del email validado por el checkout. */
+export async function buscarPagoPendienteMercadoPago(email: string): Promise<PagoPendienteMercadoPago | null> {
+  const admin = crearClienteAdmin();
+  async function leerAbiertos(): Promise<IntentoAbierto[]> {
+    const { data, error } = await admin.rpc("mp_pagos_abiertos_por_email", { p_email: email });
     if (error) throw error;
-    if (typeof data !== "boolean") throw new Error("La consulta de pagos abiertos devolvió un valor inválido");
-    return data;
-  } catch (error) {
-    registrarError("mercado-pago.pago-abierto", error);
-    return null;
+    if (!Array.isArray(data)) throw new Error("La consulta de pagos abiertos devolvió una respuesta inválida");
+    return data as IntentoAbierto[];
   }
+  let abiertos = await leerAbiertos();
+  const candidatos = abiertos.filter(puedeVencer);
+  if (candidatos.length > 0 && mercadoPagoDisponible()) {
+    const conciliar = crearConciliador(admin);
+    for (const intento of candidatos) {
+      try {
+        await conciliar(intento);
+      } catch (error) {
+        registrarError("mercado-pago.vencer-intento", error);
+      }
+    }
+    abiertos = await leerAbiertos();
+  }
+  const abierto = abiertos[0];
+  return abierto ? { tipo: "pago-pendiente", numeroPedido: abierto.order_number, token: abierto.public_token } : null;
 }
 
 export async function procesarWebhookMercadoPago(

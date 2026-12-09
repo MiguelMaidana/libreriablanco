@@ -400,18 +400,20 @@ Para imprimir o guardar PDF desde el navegador, la ruta privada verifica sesión
 
 La integración mantiene transferencia. El panel de Mercado Pago puede emitir credenciales de prueba con prefijo `APP_USR-`. El servidor admite los tokens `TEST-` y exige `MP_MODO_PRUEBA=true` para admitir `APP_USR-`. Antes de crear una preferencia consulta `GET /users/me` y exige la etiqueta `test_user` en la cuenta vendedora. Comparte el resultado por token durante cinco minutos en cada proceso. Si falta la etiqueta o la consulta falla, bloquea la creación.
 
-El cliente HTTP de servidor crea una preferencia en ARS por el total persistido del pedido, usa el ID del intento como `external_reference` y `X-Idempotency-Key`, y entrega exclusivamente el enlace `sandbox_init_point` validado como HTTPS de Mercado Pago.
+El cliente HTTP de servidor crea una preferencia en ARS por el total persistido del pedido y usa el ID del intento como `external_reference` y `X-Idempotency-Key`. Entrega el enlace HTTPS validado de Mercado Pago que corresponde a la credencial, `sandbox_init_point` con `TEST-` e `init_point` con `APP_USR-` de un vendedor de prueba verificado. Al reintentar con `APP_USR-`, vuelve a consultar la preferencia guardada por ID y actualiza cualquier enlace anterior.
 
 Antes de crear otra preferencia, busca una existente por referencia. Si hay más de una coincidencia o la búsqueda es incompleta, conserva incertidumbre. Los intentos abiertos `creating`, `pending` y `uncertain` se reutilizan; un reintento elegible después de rechazo/fallo pertenece al mismo pedido. No se crea a ciegas otra preferencia para resolver un resultado ambiguo.
 
-La creación del primer intento ocurre junto con el pedido. Un bloqueo por email y las verificaciones de servidor impiden abrir otra compra mientras haya un pago Mercado Pago abierto para ese contacto, incluida la alternativa por transferencia.
+La creación del primer intento ocurre junto con el pedido. Un bloqueo por email y las verificaciones de servidor impiden abrir otra compra mientras haya un pago Mercado Pago abierto para ese contacto. Con cualquiera de los dos medios, el checkout muestra el número de pedido y un enlace para retomarlo solo cuando coincide el email normalizado. La respuesta contiene únicamente el número y el token público del pedido.
+
+Al consultar el estado del pedido o comprobar si el email tiene un pago abierto, el servidor puede liberar intentos `creating` o `pending` que tengan al menos 30 minutos y carezcan de pago asociado. Primero busca por referencia externa y procesa los pagos encontrados con las reglas del webhook. Solo con una búsqueda exitosa y vacía pasa el intento a `failed`. La RPC verifica nuevamente la antigüedad y que el intento no haya cambiado durante la consulta. La operación se hace a demanda, sin cron. El pedido queda reintentable y el vencimiento local no cancela una preferencia que ya exista en Mercado Pago.
 
 El webhook implementa esta secuencia:
 
 1. Resolver tema e ID del recurso. Los temas soportados son `payment`, `topic_claims_integration_wh` y `topic_chargebacks_wh`; los demás se acusan sin procesar.
 2. Verificar `x-signature` y `x-request-id` con HMAC-SHA256 sobre el manifiesto canónico y comparación de tiempo constante. Una firma inválida devuelve 401.
 3. Consultar el recurso en la API de Mercado Pago con la credencial privada. El cuerpo recibido no es autoridad para importe ni aprobación.
-   Si el recurso trae `live_mode: true`, registrar una incidencia `live_payment` para revisión manual y terminar el procesamiento sin confirmar. Si el intento no se puede asociar, queda un evento `live_payment_unmatched`.
+   Si el recurso trae `live_mode: true`, solo se permite la confirmación con un vendedor de prueba verificado. En los demás casos se registra una incidencia `live_payment` para revisión manual. Si el intento no se puede asociar, queda un evento `live_payment_unmatched`.
 4. Procesar la RPC bajo bloqueos de pago, pedido e intento; deduplicar el evento, comprobar referencia, moneda ARS e importe exacto.
 5. Si el pago está aprobado y el pedido sigue `NEW`, confirmar una sola vez con fecha de pago, versión e historial de origen Mercado Pago. Un error de procesamiento devuelve 503 para permitir reentrega del proveedor.
 
@@ -419,7 +421,7 @@ Los estados de intento son `creating`, `pending`, `uncertain`, `rejected`, `appr
 
 Aprobaciones tardías, pagos adicionales, devoluciones, contracargos, reclamos y diferencias de importe/moneda se registran como incidencias. No reabren ni cancelan automáticamente el pedido. Las incidencias recibidas antes de poder asociar el pago quedan como eventos sin vincular y pueden conciliarse cuando llega su relación.
 
-El retorno de Checkout Pro conserva el token de pedido y consulta estado al servidor. Los parámetros de retorno o el éxito mostrado por el navegador no confirman el pago. El detalle administrativo presenta medio, estado, intentos, historial e incidencias con permiso de pedidos.
+El retorno de Checkout Pro conserva el token de pedido y consulta estado al servidor. Los parámetros de retorno o el éxito mostrado por el navegador no confirman el pago. La página del pedido de Mercado Pago indica que el retiro se coordina una vez aprobado el pago. El detalle administrativo presenta medio, estado, intentos, historial e incidencias con permiso de pedidos.
 
 ### 5.8. Avisos por email
 

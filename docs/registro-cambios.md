@@ -25,12 +25,17 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 | `b47812a` | Panel · acceso | Al ingresar aparecía un instante "No pudimos completar la operación". | El redirect dentro de la Server Action llegaba al formulario como error. | La acción devuelve el destino y el formulario navega (ingreso y cambio de contraseña). | Test de alertas + e2e admin-acceso 7/7 |
 | `1d39942` | Mails | El aviso no llegaba en el preview (`mail_fallo_interno`). | Resend rechaza el envío; el motivo no se registraba. | Se registra el tipo de error de Resend (código fijo). | Pendiente de nueva prueba |
 
+## 2026-12-08 · Ajustes de Mercado Pago después de la prueba en Preview
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| pendiente | Checkout | El pago en curso podía aparecer como error genérico. | Mercado Pago dependía del bloqueo en base y transferencia solo consultaba si había un intento. | Ambos medios muestran el número y un enlace al pedido que coincide con el email. | Tests unitarios y pgTAP |
+| pendiente | Mercado Pago | Un intento abandonado impedía volver a comprar. | Los intentos abiertos carecían de vencimiento. | Después de 30 minutos, conciliar al consultar y marcar como fallido si el proveedor confirma una búsqueda vacía. | Tests unitarios y pgTAP |
+| pendiente | Mercado Pago | Reintentar podía abrir el enlace de sandbox anterior. | Se devolvía el enlace persistido sin consultar la preferencia. | Con `APP_USR-`, recuperar el `init_point` vigente y actualizar el enlace. | Test unitario |
+| pendiente | Tienda | El pedido de Mercado Pago mencionaba confirmar la transferencia para retirar. | Compartía el texto configurable de retiro de transferencia. | Mostrar instrucciones de retiro para un pago aprobado. | Test unitario |
+
 ## Pendientes conocidos
 
-- Mensaje claro cuando el cliente tiene un pago de Mercado Pago en curso (hoy es genérico).
-- Vencimiento de intentos de Mercado Pago abandonados (decisión de plazo del responsable).
-- "Reintentar pago" en pedidos creados con el enlace de sandbox anterior.
-- Texto "una vez confirmada la transferencia" en pedidos pagados con Mercado Pago.
 - Configuración de ARCA (CUIT y punto de venta) en el preview.
 
 ## Lecciones

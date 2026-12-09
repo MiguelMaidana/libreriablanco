@@ -41,8 +41,7 @@ export function credencialMercadoPagoAdmitida(token: string | undefined): token 
  * init_point: el checkout de sandbox rechaza el login del comprador de prueba. Se guarda en el campo sandbox_init_point.
  */
 function enlaceDePago(preferencia: Record<string, unknown>, token: string): unknown {
-  if (token.startsWith("APP_USR-") && typeof preferencia.init_point === "string") return preferencia.init_point;
-  return preferencia.sandbox_init_point;
+  return token.startsWith("APP_USR-") ? preferencia.init_point : preferencia.sandbox_init_point;
 }
 
 function leerAccessToken(token?: string): string {
@@ -84,6 +83,14 @@ async function leerRespuesta<T>(respuesta: Response): Promise<T> {
   return contenido as T;
 }
 
+function validarEnlaceDePago(enlace: string): void {
+  const url = validarUrlPublica(enlace);
+  const dominio = url.hostname;
+  if (!["mercadopago.com", "mercadopago.com.ar"].some(
+    (permitido) => dominio === permitido || dominio.endsWith("." + permitido),
+  )) throw new ErrorMercadoPago("Mercado Pago devolvió un enlace de prueba inválido", true);
+}
+
 async function consultarCuentaDePrueba(token: string, fetcher: typeof fetch): Promise<boolean> {
   try {
     const respuesta = await fetcher(API_MERCADO_PAGO + "/users/me", {
@@ -120,7 +127,31 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
   const token = leerAccessToken(configuracion.accessToken);
   const fetcher = configuracion.fetcher ?? fetch;
 
+  async function obtenerPreferencia(id: string, externalReference: string): Promise<PreferenciaMercadoPago> {
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) {
+      throw new ErrorMercadoPago("Mercado Pago devolvió una preferencia incompleta", true);
+    }
+    const detalle = await fetcher(API_MERCADO_PAGO + "/checkout/preferences/" + encodeURIComponent(id), {
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+    });
+    const preferencia = await leerRespuesta<Record<string, unknown>>(detalle);
+    const enlace = enlaceDePago(preferencia, token);
+    if (preferencia.id !== id || preferencia.external_reference !== externalReference || typeof enlace !== "string") {
+      throw new ErrorMercadoPago("Mercado Pago devolvió una preferencia incompleta", true);
+    }
+    validarEnlaceDePago(enlace);
+    if (token.startsWith("APP_USR-")) await exigirCuentaDePrueba(token, fetcher);
+    return {
+      id,
+      init_point: typeof preferencia.init_point === "string" ? preferencia.init_point : enlace,
+      sandbox_init_point: enlace,
+      external_reference: externalReference,
+    };
+  }
+
   return {
+    obtenerPreferencia,
     async buscarPreferencia(externalReference: string): Promise<PreferenciaMercadoPago | null> {
       const url = new URL(API_MERCADO_PAGO + "/checkout/preferences/search");
       url.searchParams.set("external_reference", externalReference);
@@ -150,39 +181,10 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
       }
       // Los resultados de búsqueda son un resumen (sin enlaces de pago): se pide la preferencia completa por id.
       const resumen = coincidencias[0];
-      if (typeof resumen.id !== "string" || !/^[A-Za-z0-9_-]+$/.test(resumen.id)) {
+      if (typeof resumen.id !== "string") {
         throw new ErrorMercadoPago("Mercado Pago devolvió una preferencia incompleta", true);
       }
-      const detalle = await fetcher(API_MERCADO_PAGO + "/checkout/preferences/" + encodeURIComponent(resumen.id), {
-        headers: { Authorization: "Bearer " + token },
-        cache: "no-store",
-      });
-      const completa: unknown = await leerRespuesta<unknown>(detalle);
-      if (!esObjeto(completa)) throw new ErrorMercadoPago("Mercado Pago devolvió una preferencia incompleta", true);
-      coincidencias[0] = { ...completa, sandbox_init_point: enlaceDePago(completa, token) };
-      const preferencia = coincidencias[0];
-      if (
-        typeof preferencia.id !== "string" ||
-        typeof preferencia.sandbox_init_point !== "string" ||
-        preferencia.external_reference !== externalReference
-      ) {
-        throw new ErrorMercadoPago("Mercado Pago devolvió una preferencia incompleta", true);
-      }
-      const enlacePrueba = new URL(preferencia.sandbox_init_point);
-      const dominioMercadoPago =
-        enlacePrueba.hostname === "mercadopago.com" ||
-        enlacePrueba.hostname.endsWith(".mercadopago.com") ||
-        enlacePrueba.hostname === "mercadopago.com.ar" ||
-        enlacePrueba.hostname.endsWith(".mercadopago.com.ar");
-      if (enlacePrueba.protocol !== "https:" || !dominioMercadoPago) {
-        throw new ErrorMercadoPago("Mercado Pago devolvió un enlace de prueba inválido", true);
-      }
-      return {
-        id: preferencia.id,
-        init_point: typeof preferencia.init_point === "string" ? preferencia.init_point : preferencia.sandbox_init_point,
-        sandbox_init_point: preferencia.sandbox_init_point,
-        external_reference: externalReference,
-      };
+      return obtenerPreferencia(resumen.id, externalReference);
     },
 
     async crearPreferencia(datos: {
@@ -228,20 +230,11 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
       });
       const creada = await leerRespuesta<PreferenciaMercadoPago>(response);
       const enlace = enlaceDePago(creada as unknown as Record<string, unknown>, token);
-      const preferencia: PreferenciaMercadoPago = { ...creada, sandbox_init_point: typeof enlace === "string" ? enlace : creada.sandbox_init_point };
-      if (!preferencia.id || !preferencia.sandbox_init_point) {
+      if (!creada.id || typeof enlace !== "string" || !enlace) {
         throw new ErrorMercadoPago("Mercado Pago no devolvió el enlace de prueba", true);
       }
-      const enlacePrueba = new URL(preferencia.sandbox_init_point);
-      const dominioMercadoPago =
-        enlacePrueba.hostname === "mercadopago.com" ||
-        enlacePrueba.hostname.endsWith(".mercadopago.com") ||
-        enlacePrueba.hostname === "mercadopago.com.ar" ||
-        enlacePrueba.hostname.endsWith(".mercadopago.com.ar");
-      if (enlacePrueba.protocol !== "https:" || !dominioMercadoPago) {
-        throw new ErrorMercadoPago("Mercado Pago devolvió un enlace de prueba inválido", true);
-      }
-      return preferencia;
+      validarEnlaceDePago(enlace);
+      return { ...creada, sandbox_init_point: enlace };
     },
 
     /** true si la cuenta dueña de la credencial está verificada como test_user (cacheado; sin dinero real posible). */
@@ -261,13 +254,31 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
       url.searchParams.set("sort", "date_created");
       url.searchParams.set("criteria", "desc");
       url.searchParams.set("limit", "10");
-      const response = await fetcher(url.toString(), { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
-      const resultado: unknown = await leerRespuesta<unknown>(response);
-      const filas = esObjeto(resultado) && Array.isArray(resultado.results) ? resultado.results : [];
-      return filas
-        .filter((fila): fila is Record<string, unknown> => esObjeto(fila) && fila.external_reference === externalReference)
-        .map((fila) => String(fila.id))
-        .filter((id) => /^[0-9]+$/.test(id));
+      const ids = new Set<string>();
+      let offset = 0;
+      while (true) {
+        url.searchParams.set("offset", String(offset));
+        const respuesta = await fetcher(url.toString(), {
+          headers: { Authorization: "Bearer " + token },
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+        });
+        const { results, paging } = await leerRespuesta<Record<string, unknown>>(respuesta);
+        if (!Array.isArray(results) || !esObjeto(paging) || typeof paging.total !== "number" ||
+          !Number.isSafeInteger(paging.total) || paging.total < 0 || (paging.offset ?? 0) !== offset) {
+          throw new ErrorMercadoPago("Mercado Pago devolvió una búsqueda de pagos inválida", true);
+        }
+        for (const fila of results) {
+          if (esObjeto(fila) && fila.external_reference === externalReference && /^\d+$/.test(String(fila.id))) {
+            ids.add(String(fila.id));
+          }
+        }
+        offset += results.length;
+        if (ids.size > 0 && offset >= paging.total) return [...ids];
+        if (offset === 0 && paging.total === 0) return [];
+        if (offset >= paging.total) throw new ErrorMercadoPago("No se pudo verificar la referencia de los pagos", true);
+        if (results.length === 0) throw new ErrorMercadoPago("La búsqueda de pagos quedó incompleta", true);
+      }
     },
 
     async obtenerPago(id: string): Promise<RecursoPagoMercadoPago> {
