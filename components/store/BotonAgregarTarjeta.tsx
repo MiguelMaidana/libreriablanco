@@ -19,7 +19,8 @@ const CLASE_BOTON =
 const MILISEGUNDOS_CONFIRMACION = 1200;
 
 /**
- * Botón de la tarjeta. Sin variantes y disponible: agrega 1 unidad. Con variantes: lleva al detalle para elegir.
+ * Botón de la tarjeta. Sin variantes y disponible: agrega 1 unidad. Con variantes: botón "Elegir" (contorneado, distinto del
+ * de agregar) que lleva al detalle para elegir la variante.
  * Sin disponibilidad: botón deshabilitado.
  */
 export function BotonAgregarTarjeta({ productoId, slug, nombre, precio, tieneVariantes, agregable }: Props) {
@@ -32,8 +33,14 @@ export function BotonAgregarTarjeta({ productoId, slug, nombre, precio, tieneVar
 
   if (tieneVariantes) {
     return (
-      <Link href={`/producto/${slug}`} aria-label={`Elegir opciones de ${nombre}`} className={CLASE_BOTON}>
-        <IconoCarrito />
+      <Link
+        href={`/producto/${slug}`}
+        aria-label={`Elegir opciones de ${nombre}`}
+        title="Elegí la variante antes de agregarlo"
+        className="flex h-10 items-center justify-center gap-1.5 rounded-md border border-primary bg-card px-3 text-sm font-semibold text-primary transition hover:bg-accent active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+      >
+        <IconoCarrito className="h-4 w-4" />
+        Elegir
       </Link>
     );
   }
