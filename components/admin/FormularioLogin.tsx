@@ -44,10 +44,11 @@ export function FormularioLogin({ mensajeInicial }: { mensajeInicial: string | n
         if (resultado.tipo === "campos") {
           setErrores(resultado.errores);
           enfocarPrimerError(resultado.errores);
+        } else if (resultado.tipo === "redirigir") {
+          window.location.assign(resultado.destino);
         } else if (resultado.tipo === "error") {
           setMensaje(resultado.mensaje);
         }
-        // En éxito la acción redirige: no vuelve acá.
       } catch {
         // El redirect de una Server Action lo resuelve Next sin lanzar; cualquier otra falla se muestra con texto amigable.
         setMensaje(MENSAJE_ERROR_GENERICO);

@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { exigirAdminAccion } from "@/lib/auth/sesion";
 import { RUTAS_ADMIN } from "@/lib/auth/rutas";
 import { completarCambioContrasena } from "@/services/admin-acceso";
@@ -18,7 +17,7 @@ export async function cambiarContrasenaAction(entrada: unknown): Promise<Resulta
   if (!guarda.contexto.perfil.debeCambiarContrasena) return { tipo: "redirigir", destino: RUTAS_ADMIN.inicio };
 
   const resultado = await completarCambioContrasena(entrada, guarda.contexto.perfil.id, depsAcceso);
-  if (resultado.tipo === "ok") redirect(`${RUTAS_ADMIN.inicio}?aviso=contrasena-cambiada`);
+  if (resultado.tipo === "ok") return { tipo: "redirigir", destino: `${RUTAS_ADMIN.inicio}?aviso=contrasena-cambiada` };
   if (resultado.tipo === "campos") return resultado;
   return { tipo: "error", mensaje: resultado.mensaje, codigo: resultado.codigo };
 }

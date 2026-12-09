@@ -59,7 +59,6 @@ export function FormularioCambioContrasena() {
             setMensaje(resultado.mensaje);
           }
         }
-        // En éxito la acción redirige al inicio con el aviso.
       } catch {
         setMensaje(MENSAJE_ERROR_GENERICO);
       }
