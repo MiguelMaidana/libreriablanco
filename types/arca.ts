@@ -66,8 +66,8 @@ export type RespuestaWsfeArca = {
   resultado: "A" | "R";
   cae: string | null;
   vencimiento: string | null;
-  errores: string[];
-  observaciones: string[];
+  errores: { codigo: string | null; mensaje: string }[];
+  observaciones: { codigo: string | null; mensaje: string }[];
 };
 
 export type ConsultaWsfeArca = {

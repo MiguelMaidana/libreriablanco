@@ -11,6 +11,20 @@ import type {
 
 const ALICUOTAS_VALIDAS: readonly AlicuotaIvaArca[] = [21, 10.5, 0];
 
+const CONDICION_IVA_RECEPTOR_ID: Record<CondicionFiscalArca, number> = {
+  RESPONSABLE_INSCRIPTO: 1,
+  EXENTO: 4,
+  CONSUMIDOR_FINAL: 5,
+  MONOTRIBUTISTA: 6,
+};
+
+// Mapeo ARCA, manual WSFEv1 RG 4291, págs. 200–202. Contrastable con el catálogo oficial de homologación.
+export function condicionIvaReceptorId(condicion: CondicionFiscalArca | null | undefined): number {
+  const id = CONDICION_IVA_RECEPTOR_ID[condicion ?? "CONSUMIDOR_FINAL"];
+  if (!Number.isSafeInteger(id)) throw new Error("arca_condicion_iva_receptor_no_mapeada");
+  return id;
+}
+
 export function redondearCentavos(valor: number): number {
   return Math.round(valor + Number.EPSILON);
 }

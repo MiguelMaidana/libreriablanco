@@ -151,6 +151,8 @@ describe("orquestación de emisión fiscal", () => {
     });
     const reconciliacion = await reconciliarFactura(pedido.id);
     expect(reconciliacion).toEqual({ ok: false, codigo: "ticket_arca_ya_vigente" });
+    expect(errorLog).toHaveBeenCalledWith("[arca.emitir] Falla antes de solicitar el CAE:", "ticket_arca_ya_vigente");
+    expect(errorLog).toHaveBeenCalledWith("[arca.reconciliar] Falla al consultar el comprobante:", "ticket_arca_ya_vigente");
     expect(JSON.stringify(errorLog.mock.calls)).not.toContain("fixture-token");
     expect(JSON.stringify(errorLog.mock.calls)).not.toContain("fixture-sign");
   });

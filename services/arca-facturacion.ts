@@ -1,6 +1,6 @@
 import "server-only";
 import { exigirPermiso } from "@/lib/auth/sesion";
-import { adaptarDetalleSegunTipo, armarDetalleFiscal, construirTotalesWsfe, coincideComprobanteConsultado, seleccionarTipoComprobante, validarPedidoFacturable } from "@/lib/arca/comprobante";
+import { adaptarDetalleSegunTipo, armarDetalleFiscal, construirTotalesWsfe, coincideComprobanteConsultado, condicionIvaReceptorId, seleccionarTipoComprobante, validarPedidoFacturable } from "@/lib/arca/comprobante";
 import { consultarComprobante, fechaArca, interpretarConsultaComprobante, obtenerUltimoAutorizado, solicitarCae } from "@/lib/arca/wsfe";
 import { obtenerTicketAcceso } from "@/lib/arca/wsaa";
 import { requireEnv } from "@/lib/supabase/env";
@@ -51,6 +51,7 @@ function emisorDesdeEntorno(): EmisorArca {
 }
 
 function calcularDatosFactura(pedido: PedidoFacturacionArca, entrada: EntradaVistaPreviaArca, emisor: EmisorArca): DatosFacturaCalculados {
+  condicionIvaReceptorId(pedido.condicionFiscal);
   let condicion: ReturnType<typeof normalizarReceptor>["condicion"];
   try {
     validarPedidoFacturable(pedido);
@@ -139,6 +140,10 @@ function construirPayload(
 function motivoError(error: unknown): string {
   const mensaje = error instanceof Error ? error.message : "";
   return /^[a-z0-9_]{1,80}$/.test(mensaje) ? mensaje : "error_controlado";
+}
+
+function mensajeWsfeParaLog(mensaje: string, valoresSensibles: readonly (string | null)[]): string {
+  return valoresSensibles.reduce<string>((resultado, valor) => valor ? resultado.replaceAll(valor, "[redactado]") : resultado, mensaje);
 }
 
 function esTicketArcaVigente(error: unknown): boolean {
@@ -245,7 +250,29 @@ export async function emitirFacturaConActor(
           await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "uncertain");
           return { ok: false, codigo: "incierto" };
         }
-        await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "rejected", { errors: respuesta.errores });
+        const valoresSensibles = [
+          ticket.token,
+          ticket.sign,
+          credenciales.certificadoPem,
+          credenciales.clavePrivadaPem,
+          pedido.numeroDocumento,
+          pedido.razonSocial,
+        ];
+        const detalleRechazo = {
+          errores: respuesta.errores.map((mensaje) => ({
+            codigo: mensaje.codigo,
+            mensaje: mensajeWsfeParaLog(mensaje.mensaje, valoresSensibles),
+          })),
+          observaciones: respuesta.observaciones.map((mensaje) => ({
+            codigo: mensaje.codigo,
+            mensaje: mensajeWsfeParaLog(mensaje.mensaje, valoresSensibles),
+          })),
+        };
+        console.error("[arca.emitir] ARCA rechazó el comprobante:", JSON.stringify(detalleRechazo));
+        await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "rejected", {
+          errors: respuesta.errores,
+          observations: respuesta.observaciones,
+        });
         return { ok: false, codigo: "rechazado" };
       }
       await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "authorized", { cae: respuesta.cae, cae_expires_on: `${respuesta.vencimiento.slice(0, 4)}-${respuesta.vencimiento.slice(4, 6)}-${respuesta.vencimiento.slice(6, 8)}` });
@@ -257,8 +284,8 @@ export async function emitirFacturaConActor(
       return { ok: false, codigo: "incierto" };
     }
   } catch (error) {
-    if (esTicketArcaVigente(error)) return { ok: false, codigo: "ticket_arca_ya_vigente" };
     console.error("[arca.emitir] Falla antes de solicitar el CAE:", motivoError(error));
+    if (esTicketArcaVigente(error)) return { ok: false, codigo: "ticket_arca_ya_vigente" };
     return { ok: false, codigo: "error" };
   }
 }
@@ -305,8 +332,8 @@ export async function reconciliarFactura(orderId: string): Promise<RespuestaArca
     const actualizada = await leerFacturaEnBase(actor.id, orderId);
     return actualizada ? { ok: true, data: actualizada } : { ok: false, codigo: "error" };
   } catch (error) {
-    if (esTicketArcaVigente(error)) return { ok: false, codigo: "ticket_arca_ya_vigente" };
     console.error("[arca.reconciliar] Falla al consultar el comprobante:", motivoError(error));
+    if (esTicketArcaVigente(error)) return { ok: false, codigo: "ticket_arca_ya_vigente" };
     return { ok: false, codigo: "incierto" };
   }
 }

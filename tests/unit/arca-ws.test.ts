@@ -1,12 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { armarSolicitudCaeXml, interpretarConsultaComprobante, solicitarCae } from "@/lib/arca/wsfe";
+import forge from "node-forge";
+import { armarSolicitudCaeXml, consultarCondicionesIvaReceptor, interpretarConsultaComprobante, solicitarCae } from "@/lib/arca/wsfe";
+import { condicionIvaReceptorId } from "@/lib/arca/comprobante";
 import { obtenerTicketAcceso } from "@/lib/arca/wsaa";
 import type { PedidoFacturacionArca } from "@/types/arca";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 const ahora = Date.parse("2026-12-05T12:00:00Z");
-const credenciales = { cuit: "30123456789", certificadoPem: "certificado-de-prueba", clavePrivadaPem: "clave-de-prueba" };
+const credenciales = (() => {
+  const par = forge.pki.rsa.generateKeyPair(512);
+  const certificado = forge.pki.createCertificate();
+  certificado.publicKey = par.publicKey;
+  certificado.serialNumber = "01";
+  certificado.sign(par.privateKey);
+  return {
+    cuit: "30123456789",
+    certificadoPem: forge.pki.certificateToPem(certificado),
+    clavePrivadaPem: forge.pki.privateKeyToPem(par.privateKey),
+  };
+})();
 const ticketVigente = { token: "ticket-de-prueba", sign: "firma-de-prueba", venceEn: ahora + 60 * 60_000 };
 const respuestaTicket = (token = "token-sanitizado", sign = "firma-sanitizada") => {
   const interno = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><loginTicketResponse version="1.0"><credentials><token>${token}</token><sign>${sign}</sign></credentials><header><expirationTime>2026-12-05T23:59:00.000-03:00</expirationTime></header></loginTicketResponse>`;
@@ -36,6 +49,44 @@ function crearPersistencia(inicial: typeof ticketVigente | null = null) {
 }
 
 describe("clientes de homologación ARCA con respuestas simuladas", () => {
+  it.each([
+    ["RESPONSABLE_INSCRIPTO", 1],
+    ["EXENTO", 4],
+    ["CONSUMIDOR_FINAL", 5],
+    ["MONOTRIBUTISTA", 6],
+  ] as const)("mapea la condición fiscal %s al código oficial %i", (condicion, codigo) => {
+    expect(condicionIvaReceptorId(condicion)).toBe(codigo);
+  });
+
+  it("corta la espera si el ticket vence mientras se obtiene la reserva", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(ahora);
+    const persistencia = crearPersistencia();
+    persistencia.reservar.mockImplementation(async (_clave, propietario) => {
+      vi.setSystemTime(ahora + 2_000);
+      return { token: "ticket-vencido", sign: "firma-vencida", venceEn: ahora + 1_000,
+        obtenidoEn: ahora - 1_000, propietario: "otra-instancia", version: 1, reservaHasta: ahora + 30_000 };
+    });
+    const esperar = vi.fn(async () => undefined);
+    await expect(obtenerTicketAcceso(credenciales, { persistencia, esperar })).rejects.toThrow("arca_ticket_espera_agotada");
+    expect(esperar).not.toHaveBeenCalled();
+  });
+
+  it("corta la espera si la relectura descubre que el ticket del otro consumidor venció", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(ahora);
+    const persistencia = crearPersistencia();
+    persistencia.reservar.mockResolvedValue({ token: null, sign: null, venceEn: null, obtenidoEn: null,
+      propietario: "otra-instancia", version: 1, reservaHasta: ahora + 30_000 });
+    persistencia.leer.mockResolvedValueOnce(null).mockImplementation(async () => {
+      vi.setSystemTime(ahora + 2_000);
+      return { token: "ticket-vencido", sign: "firma-vencida", venceEn: ahora + 1_000, obtenidoEn: ahora - 1_000 };
+    });
+    const esperar = vi.fn(async () => undefined);
+    await expect(obtenerTicketAcceso(credenciales, { persistencia, esperar })).rejects.toThrow("arca_ticket_espera_agotada");
+    expect(esperar).not.toHaveBeenCalled();
+  });
+
   it("reutiliza entre consumidores un ticket persistido fuera del margen", async () => {
     const persistencia = crearPersistencia(ticketVigente);
     const fetcher = vi.fn<typeof fetch>();
@@ -114,11 +165,31 @@ describe("clientes de homologación ARCA con respuestas simuladas", () => {
     };
     const xml = armarSolicitudCaeXml({ ...ticketVigente, token: "ticket&demo" }, "30123456789", solicitud);
     expect(xml).toContain("<ar:Token>ticket&amp;demo</ar:Token>");
+    expect(xml).toContain("<ar:MonCotiz>1.000000</ar:MonCotiz><ar:CondicionIVAReceptorId>1</ar:CondicionIVAReceptorId><ar:Iva>");
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(
       "<soap:Envelope xmlns:soap='urn:soap'><soap:Body><FECAESolicitarResponse><FECAESolicitarResult><FeDetResp><FECAEDetResponse><Resultado>A</Resultado><CAE>12345678901234</CAE><CAEFchVto>20261215</CAEFchVto><Observaciones/></FECAEDetResponse></FeDetResp></FECAESolicitarResult></FECAESolicitarResponse></soap:Body></soap:Envelope>",
       { status: 200 },
     ));
     expect(await solicitarCae(ticketVigente, "30123456789", solicitud, fetcher)).toMatchObject({ resultado: "A", cae: "12345678901234" });
+    fetcher.mockResolvedValue(new Response(
+      "<soap:Envelope xmlns:soap='urn:soap'><soap:Body><FECAESolicitarResponse><FECAESolicitarResult><FeDetResp><FECAEDetResponse><Resultado>R</Resultado><Observaciones><Obs><Code>1001</Code><Msg>Condición fiscal ficticia no habilitada</Msg></Obs></Observaciones></FECAEDetResponse></FeDetResp></FECAESolicitarResult></FECAESolicitarResponse></soap:Body></soap:Envelope>",
+      { status: 200 },
+    ));
+    await expect(solicitarCae(ticketVigente, "30123456789", solicitud, fetcher)).resolves.toMatchObject({
+      resultado: "R", observaciones: [{ codigo: "1001", mensaje: "Condición fiscal ficticia no habilitada" }],
+    });
     expect(interpretarConsultaComprobante({ FECompConsultarResult: { Errors: { Err: { Code: "602", Msg: "Sin datos" } } } })).toEqual({ tipo: "ausente" });
+  });
+
+  it("consulta las condiciones IVA del receptor sin filtrar por clase", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(
+      "<soap:Envelope xmlns:soap='urn:soap'><soap:Body><FEParamGetCondicionIvaReceptorResponse><FEParamGetCondicionIvaReceptorResult><ResultGet><CondicionIvaReceptor><Id>5</Id><Desc>Consumidor Final</Desc><Cmp_Clase>F</Cmp_Clase></CondicionIvaReceptor></ResultGet></FEParamGetCondicionIvaReceptorResult></FEParamGetCondicionIvaReceptorResponse></soap:Body></soap:Envelope>",
+      { status: 200 },
+    ));
+    const condiciones = await consultarCondicionesIvaReceptor(ticketVigente, "30123456789", fetcher);
+    expect(condiciones).toEqual([{ id: 5, descripcion: "Consumidor Final", clase: "F" }]);
+    const opciones = fetcher.mock.calls[0][1];
+    expect(new Headers(opciones?.headers).get("soapaction")).toBe("http://ar.gov.afip.dif.FEV1/FEParamGetCondicionIvaReceptor");
+    expect(String(opciones?.body)).not.toContain("Cmp_Clase");
   });
 });

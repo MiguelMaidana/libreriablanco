@@ -7,8 +7,6 @@ import {
   liberarReservaTicketArca,
   reservarTicketArca,
   type IdentidadTicketArca,
-  type ReservaTicketArca,
-  type TicketGuardadoArca,
 } from "@/services/arca-ticket-datos";
 
 const URL_WSAA_HOMO = "https://wsaahomo.afip.gov.ar/ws/services/LoginCms";
@@ -90,13 +88,13 @@ function valoresXml(respuestaXml: string): { token: string; sign: string; expira
   const sign = /<sign>([^<]+)<\/sign>/i.exec(xml)?.[1];
   const vence = /<expirationTime>([^<]+)<\/expirationTime>/i.exec(xml)?.[1];
   const expirationTime = vence ? Date.parse(vence) : NaN;
-  if (!token || !sign || !Number.isFinite(expirationTime)) throw new Error("arca_wsaa_ticket_incompleto");
+  if (!token?.trim() || !sign?.trim() || !Number.isFinite(expirationTime)) throw new Error("arca_wsaa_ticket_incompleto");
   return { token, sign, expirationTime };
 }
 
-function ticketValido(ticket: TicketGuardadoArca | ReservaTicketArca | null, ahora: number): ticket is TicketGuardadoArca & { token: string; sign: string; venceEn: number } {
-  return typeof ticket?.token === "string" && ticket.token.length > 0
-    && typeof ticket.sign === "string" && ticket.sign.length > 0
+function ticketValido(ticket: { token?: unknown; sign?: unknown; venceEn?: unknown } | null, ahora: number): ticket is { token: string; sign: string; venceEn: number } {
+  return typeof ticket?.token === "string" && ticket.token.trim().length > 0
+    && typeof ticket.sign === "string" && ticket.sign.trim().length > 0
     && typeof ticket.venceEn === "number" && Number.isFinite(ticket.venceEn) && ticket.venceEn > ahora;
 }
 
@@ -129,76 +127,111 @@ async function pedirTicket(
   }
 }
 
-function identidadDesdeCredenciales(credenciales: CredencialesArca): IdentidadTicketArca {
+function identidadDesdeCredenciales(credenciales: CredencialesArca, permitirPemOpaco: boolean): IdentidadTicketArca {
+  let certificado: forge.pki.Certificate;
+  try {
+    certificado = forge.pki.certificateFromPem(credenciales.certificadoPem);
+  } catch {
+    if (permitirPemOpaco) {
+      return {
+        cuit: credenciales.cuit,
+        servicio: "wsfe",
+        huellaCertificado: createHash("sha256").update(credenciales.certificadoPem).digest("hex"),
+      };
+    }
+    throw new Error("arca_certificado_invalido");
+  }
+  const certificadoDer = forge.asn1.toDer(forge.pki.certificateToAsn1(certificado)).getBytes();
   return {
     cuit: credenciales.cuit,
     servicio: "wsfe",
-    huellaCertificado: createHash("sha256").update(credenciales.certificadoPem).digest("hex"),
+    huellaCertificado: createHash("sha256").update(Buffer.from(certificadoDer, "binary")).digest("hex"),
   };
 }
 
-async function leerVigente(identidad: IdentidadTicketArca, ahora: number, persistencia: DependenciasPersistencia): Promise<TicketAccesoArca | null> {
+type Reloj = () => number;
+
+async function leerVigente(identidad: IdentidadTicketArca, reloj: Reloj, persistencia: DependenciasPersistencia): Promise<TicketAccesoArca | null> {
   const ticket = await persistencia.leer(identidad);
+  const ahora = reloj();
   return ticketValido(ticket, ahora) ? { token: ticket.token, sign: ticket.sign, venceEn: ticket.venceEn } : null;
+}
+
+function ticketVencido(ticket: { venceEn?: unknown } | null, ahora: number): boolean {
+  return typeof ticket?.venceEn === "number" && Number.isFinite(ticket.venceEn) && ticket.venceEn <= ahora;
 }
 
 async function esperarTicket(
   identidad: IdentidadTicketArca,
-  ahora: number,
+  reloj: Reloj,
   persistencia: DependenciasPersistencia,
   esperar: (milisegundos: number) => Promise<void>,
 ): Promise<TicketAccesoArca | null> {
   const limite = Date.now() + ESPERA_RESERVA_MS;
   while (Date.now() < limite) {
-    const ticket = await leerVigente(identidad, ahora, persistencia);
-    if (ticket) return ticket;
-    await esperar(Math.min(INTERVALO_ESPERA_MS, limite - Date.now()));
+    const guardado = await persistencia.leer(identidad);
+    const ahora = reloj();
+    if (ticketVencido(guardado, ahora)) return null;
+    const ticket = ticketValido(guardado, ahora)
+      ? { token: guardado.token, sign: guardado.sign, venceEn: guardado.venceEn }
+      : null;
+    if (ticket && ticket.venceEn > reloj()) return ticket;
+    await esperar(Math.max(0, Math.min(INTERVALO_ESPERA_MS, limite - Date.now())));
   }
-  return leerVigente(identidad, ahora, persistencia);
+  const guardado = await persistencia.leer(identidad);
+  const ahora = reloj();
+  if (ticketVencido(guardado, ahora)) return null;
+  const ticket = ticketValido(guardado, ahora)
+    ? { token: guardado.token, sign: guardado.sign, venceEn: guardado.venceEn }
+    : null;
+  return ticket && ticket.venceEn > reloj() ? ticket : null;
 }
 
 export async function obtenerTicketAcceso(credenciales: CredencialesArca, opciones: OpcionesTicket = {}): Promise<TicketAccesoArca> {
-  const ahora = opciones.ahora ?? Date.now();
+  const reloj: Reloj = () => opciones.ahora ?? Date.now();
   if (!/^\d{11}$/.test(credenciales.cuit)) throw new Error("arca_cuit_invalida");
-  const identidad = identidadDesdeCredenciales(credenciales);
+  const identidad = identidadDesdeCredenciales(credenciales, opciones.firmador !== undefined);
   const persistencia = opciones.persistencia ?? {
     leer: leerTicketArca, reservar: reservarTicketArca, guardar: guardarTicketArca, liberar: liberarReservaTicketArca,
   };
   const esperar = opciones.esperar ?? ((milisegundos: number) => new Promise<void>((resolve) => setTimeout(resolve, milisegundos)));
-  const existente = await leerVigente(identidad, ahora, persistencia);
-  if (existente && existente.venceEn > ahora + MARGEN_RENOVACION_MS) return existente;
+  const existente = await leerVigente(identidad, reloj, persistencia);
+  if (existente && existente.venceEn > reloj() + MARGEN_RENOVACION_MS) return existente;
 
   const propietario = (opciones.idReserva ?? randomUUID)();
-  const reserva = await persistencia.reservar(identidad, propietario, ahora);
-  if (ticketValido(reserva, ahora + MARGEN_RENOVACION_MS)) {
+  const reserva = await persistencia.reservar(identidad, propietario, reloj());
+  const horaTrasReserva = reloj();
+  if (ticketValido(reserva, horaTrasReserva + MARGEN_RENOVACION_MS)) {
     return { token: reserva.token, sign: reserva.sign, venceEn: reserva.venceEn };
   }
   if (reserva.propietario !== propietario) {
-    const reutilizable = ticketValido(reserva, ahora) ? { token: reserva.token, sign: reserva.sign, venceEn: reserva.venceEn } : null;
+    const horaActual = reloj();
+    const reutilizable = ticketValido(reserva, horaActual) ? { token: reserva.token, sign: reserva.sign, venceEn: reserva.venceEn } : null;
     if (reutilizable) return reutilizable;
-    const esperado = await esperarTicket(identidad, ahora, persistencia, esperar);
+    if (ticketVencido(reserva, horaActual)) throw new Error("arca_ticket_espera_agotada");
+    const esperado = await esperarTicket(identidad, reloj, persistencia, esperar);
     if (esperado) return esperado;
     throw new Error("arca_ticket_espera_agotada");
   }
 
+  let resultado: TicketAccesoArca | null = null;
   try {
-    let ticket: TicketAccesoArca;
     try {
       console.info("[arca.wsaa] Solicitud de ticket iniciada");
-      ticket = await pedirTicket(credenciales, ahora, opciones);
+      const ticket = await pedirTicket(credenciales, reloj(), opciones);
+      if (!ticketValido(ticket, reloj() + MARGEN_RENOVACION_MS)) throw new Error("arca_wsaa_ticket_vencido");
+      try {
+        const guardadoEnBase = await persistencia.guardar(identidad, propietario, reserva.version, ticket, reloj());
+        if (!guardadoEnBase) console.error("[arca.wsaa] No se pudo persistir el ticket obtenido");
+      } catch {
+        console.error("[arca.wsaa] Falló el guardado del ticket obtenido");
+      }
+      resultado = ticket;
     } catch (error) {
       if (!(error instanceof TicketWsaaVigente)) throw error;
-      const guardado = await leerVigente(identidad, opciones.ahora ?? Date.now(), persistencia);
-      if (guardado) return guardado;
-      throw new Error("ticket_arca_ya_vigente");
+      resultado = await leerVigente(identidad, reloj, persistencia);
+      if (!resultado) throw new Error("ticket_arca_ya_vigente");
     }
-    try {
-      const guardado = await persistencia.guardar(identidad, propietario, reserva.version, ticket, ahora);
-      if (!guardado) console.error("[arca.wsaa] No se pudo persistir el ticket obtenido");
-    } catch {
-      console.error("[arca.wsaa] Falló el guardado del ticket obtenido");
-    }
-    return ticket;
   } finally {
     try {
       await persistencia.liberar(identidad, propietario, reserva.version);
@@ -206,4 +239,6 @@ export async function obtenerTicketAcceso(credenciales: CredencialesArca, opcion
       console.error("[arca.wsaa] No se pudo liberar la reserva de renovación");
     }
   }
+  if (!resultado || !ticketValido(resultado, reloj())) throw new Error("arca_wsaa_ticket_vencido");
+  return resultado;
 }

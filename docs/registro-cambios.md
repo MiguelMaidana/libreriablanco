@@ -40,6 +40,23 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 |---|---|---|---|---|---|
 | `61043c6` | Facturación ARCA | "Confirmar y emitir" mostraba "No pudimos completar la operación" sin ningún log. | WSAA devuelve el ticket **escapado** dentro de `<loginCmsReturn>` del sobre SOAP; el código buscaba `<token>` literal (el mock del test repetía ese supuesto). Además, el error se descartaba sin registrarse. | Se lee y decodifica `loginCmsReturn`; el error HTTP de WSAA incluye su `faultstring`; emisión y reconciliación registran el motivo (`[arca.emitir]`, `[arca.reconciliar]`) sin credenciales. Tests con la forma real de la respuesta. | Diagnóstico local contra WSAA de homologación con el certificado del responsable; Vitest |
 
+## 2026-12-12 · Rechazo de WSFE por condición IVA del receptor
+
+En la prueba real de Preview del 2026-12-12, la emisión de LB-1013 (factura B a consumidor final) obtuvo `Resultado = R`. La resolución del intento quedó sin errores y no permitió ver el motivo, porque las observaciones de WSFE no se persistían.
+
+La causa probable es que la solicitud no incluyera `CondicionIVAReceptorId`. Sigue pendiente confirmarla contra la observación real de WSFE en homologación. El manual oficial WSFEv1 v4.8, página 202, indica estos códigos de referencia:
+
+| Condición fiscal del receptor | Código `CondicionIVAReceptorId` |
+|---|---:|
+| Responsable inscripto | 1 |
+| Exento | 4 |
+| Consumidor final | 5 |
+| Monotributista | 6 |
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| pendiente | Facturación ARCA | WSFE rechazó una factura B para consumidor final y la resolución no mostraba el motivo. | Posible ausencia de `CondicionIVAReceptorId`; la causa real del rechazo no está confirmada. | Enviar la condición fiscal del receptor con el mapeo del manual; agregar `consultarCondicionesIvaReceptor` para consultar el catálogo oficial en homologación; persistir errores y observaciones en la resolución rechazada y registrar código y mensaje sin credenciales ni datos personales. | Tests unitarios con respuesta SOAP `Resultado = R`, observaciones dentro de `FECAEDetResponse` y XML de solicitud. Pendiente consultar el catálogo en homologación y confirmar la causa real. |
+
 ## Pendientes conocidos
 
 - ARCA: el certificado de homologación ya está cargado en Preview (2026-12-09). WSAA rechaza un ticket nuevo mientras el anterior siga vigente (~12 h) y el ticket hoy vive solo en la memoria de cada instancia: hay que **persistirlo** (cambio de datos → flujo del kit) antes de producción.
