@@ -55,7 +55,7 @@ La causa probable es que la solicitud no incluyera `CondicionIVAReceptorId`. Sig
 
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
 |---|---|---|---|---|---|
-| pendiente | Facturación ARCA | WSFE rechazó una factura B para consumidor final y la resolución no mostraba el motivo. | Posible ausencia de `CondicionIVAReceptorId`; la causa real del rechazo no está confirmada. | Enviar la condición fiscal del receptor con el mapeo del manual; agregar `consultarCondicionesIvaReceptor` para consultar el catálogo oficial en homologación; persistir errores y observaciones en la resolución rechazada y registrar código y mensaje sin credenciales ni datos personales. | Tests unitarios con respuesta SOAP `Resultado = R`, observaciones dentro de `FECAEDetResponse` y XML de solicitud. Pendiente consultar el catálogo en homologación y confirmar la causa real. |
+| `86ce89b` | Facturación ARCA | WSFE rechazó una factura B para consumidor final y la resolución no mostraba el motivo. | Posible ausencia de `CondicionIVAReceptorId`; la causa real del rechazo no está confirmada. | Enviar la condición fiscal del receptor con el mapeo del manual; agregar `consultarCondicionesIvaReceptor` para consultar el catálogo oficial en homologación; persistir errores y observaciones en la resolución rechazada y registrar código y mensaje sin credenciales ni datos personales. | Tests unitarios con respuesta SOAP `Resultado = R`, observaciones dentro de `FECAEDetResponse` y XML de solicitud. Pendiente consultar el catálogo en homologación y confirmar la causa real. |
 
 ## Pendientes conocidos
 
