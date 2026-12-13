@@ -81,6 +81,31 @@ export function validarTransicionPedido(entrada: unknown): ResultadoValidacion<{
   return { ok: true, datos: { pedidoId: id.ok ? id.valor : "", version, hacia: hacia as EstadoPedidoAdmin, motivo: motivoResult.ok ? motivoResult.valor : null } };
 }
 
+export const MOTIVOS_CANCELACION = ["CUSTOMER_WITHDRAWAL", "OUT_OF_STOCK", "ORDER_ERROR", "NOT_PICKED_UP", "OTHER"] as const;
+export type MotivoCancelacion = typeof MOTIVOS_CANCELACION[number];
+
+export function validarCancelacionPedido(entrada: unknown): ResultadoValidacion<{ pedidoId: string; version: number; motivoCodigo: MotivoCancelacion; motivo: string; confirmar: boolean; solicitudId: string | null }> {
+  if (!esObjeto(entrada)) return fallo({ general: "La acción no es válida." });
+  const errores: Record<string, string> = {};
+  const id = validarUuid(entrada.pedidoId);
+  if (!id.ok) errores.pedidoId = id.mensaje;
+  const version = typeof entrada.version === "number" ? entrada.version : typeof entrada.version === "string" && /^\d+$/.test(entrada.version) ? Number(entrada.version) : NaN;
+  if (!Number.isSafeInteger(version) || version < 1) errores.version = "El pedido cambió. Actualizá la página e intentá nuevamente.";
+  const motivoCodigo = MOTIVOS_CANCELACION.includes(entrada.motivoCodigo as MotivoCancelacion) ? entrada.motivoCodigo as MotivoCancelacion : null;
+  if (!motivoCodigo) errores.motivoCodigo = "Elegí un motivo válido.";
+  const motivoTexto = validarTextoOpcionalMultilinea(entrada.motivo, 1000);
+  if (!motivoTexto.ok) errores.motivo = "Revisá el detalle del motivo.";
+  else if (motivoCodigo === "OTHER" && !motivoTexto.valor) errores.motivo = "Contanos el motivo de la cancelación.";
+  else if (motivoCodigo !== "OTHER" && motivoTexto.valor && motivoTexto.valor.length > 160) errores.motivo = "El detalle puede tener hasta 160 caracteres.";
+  if (entrada.confirmar !== true) errores.confirmar = "Confirmá la cancelación del pedido.";
+  const solicitudId = entrada.solicitudId === null || entrada.solicitudId === undefined || entrada.solicitudId === "" ? null : validarUuid(entrada.solicitudId);
+  if (solicitudId && !solicitudId.ok) errores.solicitudId = "La solicitud de arrepentimiento no es válida.";
+  if (Object.keys(errores).length) return fallo(errores);
+  const etiquetas: Record<MotivoCancelacion, string> = { CUSTOMER_WITHDRAWAL: "Arrepentimiento del cliente", OUT_OF_STOCK: "Sin stock", ORDER_ERROR: "Error en el pedido", NOT_PICKED_UP: "Pedido no retirado", OTHER: "Otro" };
+  const motivo = motivoCodigo === "OTHER" ? (motivoTexto.ok ? motivoTexto.valor ?? "" : "") : [etiquetas[motivoCodigo as MotivoCancelacion], motivoTexto.ok ? motivoTexto.valor : null].filter(Boolean).join(" — ");
+  return { ok: true, datos: { pedidoId: id.ok ? id.valor : "", version, motivoCodigo: motivoCodigo as MotivoCancelacion, motivo, confirmar: true, solicitudId: solicitudId && solicitudId.ok ? solicitudId.valor : null } };
+}
+
 /** Contacto y datos fiscales opcionales. El email no forma parte de esta entrada. */
 export function validarEdicionCliente(entrada: unknown): ResultadoValidacion<{ clienteId: string; version: number; nombre: string; apellido: string; telefono: string } & DatosFiscalesClienteAdmin> {
   if (!esObjeto(entrada)) return fallo({ general: "Revisá los datos del cliente." });

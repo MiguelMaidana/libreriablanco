@@ -12,12 +12,12 @@ import {
 } from "@/utils/permisos";
 
 describe("catálogo de permisos", () => {
-  it("tiene 7 módulos con cuatro acciones y Facturación con Ver y Emitir", () => {
+  it("tiene seis módulos generales, cinco acciones de Pedidos y Facturación con Ver y Emitir", () => {
     expect(MODULOS).toEqual(["PRODUCTS", "PRICES", "CATEGORIES", "ORDERS", "CUSTOMERS", "SETTINGS", "USERS_ROLES", "INVOICES"]);
-    expect(ACCIONES).toEqual(["VIEW", "CREATE", "EDIT", "DELETE"]);
-    expect(TODOS_LOS_PERMISOS).toHaveLength(30);
-    expect(new Set(TODOS_LOS_PERMISOS).size).toBe(30);
-    expect(PERMISOS_SUPERADMIN.size).toBe(30);
+    expect(ACCIONES).toEqual(["VIEW", "CREATE", "EDIT", "DELETE", "REFUND"]);
+    expect(TODOS_LOS_PERMISOS).toHaveLength(31);
+    expect(new Set(TODOS_LOS_PERMISOS).size).toBe(31);
+    expect(PERMISOS_SUPERADMIN.size).toBe(31);
     expect(TODOS_LOS_PERMISOS.filter((permiso) => permiso.startsWith("INVOICES:"))).toEqual(["INVOICES:VIEW", "INVOICES:CREATE"]);
   });
 
@@ -26,6 +26,8 @@ describe("catálogo de permisos", () => {
     expect(esCodigoPermiso("INVOICES:CREATE")).toBe(true);
     expect(esCodigoPermiso("INVOICES:EDIT")).toBe(false);
     expect(esCodigoPermiso("INVOICES:DELETE")).toBe(false);
+    expect(esCodigoPermiso("ORDERS:REFUND")).toBe(true);
+    expect(esCodigoPermiso("CUSTOMERS:REFUND")).toBe(false);
     expect(MODULOS).toContain("PRICES");
     expect(MODULOS).toContain("CATEGORIES");
   });
@@ -40,8 +42,9 @@ describe("catálogo de permisos", () => {
 });
 
 describe("normalizarPermisos", () => {
-  it("Crear, Editar y Eliminar marcan Ver del mismo módulo (CA-07)", () => {
+  it("Crear, Editar, Eliminar y Reembolsar marcan Ver del módulo (CA-07)", () => {
     expect([...normalizarPermisos(["PRODUCTS:EDIT"])].sort()).toEqual(["PRODUCTS:EDIT", "PRODUCTS:VIEW"]);
+    expect([...normalizarPermisos(["ORDERS:REFUND"])]).toEqual(["ORDERS:REFUND", "ORDERS:VIEW"]);
     expect([...normalizarPermisos(["ORDERS:CREATE", "CUSTOMERS:DELETE"])].sort()).toEqual([
       "CUSTOMERS:DELETE",
       "CUSTOMERS:VIEW",
@@ -78,7 +81,7 @@ describe("esSubconjunto (sobre la matriz completa)", () => {
     expect(esSubconjunto(["USERS_ROLES:VIEW"], rolA)).toBe(true);
   });
 
-  it("los 30 permisos solo son subconjunto de un conjunto con los 30", () => {
+  it("los 31 permisos solo son subconjunto de un conjunto con los 31", () => {
     expect(esSubconjunto(TODOS_LOS_PERMISOS, PERMISOS_SUPERADMIN)).toBe(true);
     expect(esSubconjunto(TODOS_LOS_PERMISOS, TODOS_LOS_PERMISOS.slice(1))).toBe(false);
   });

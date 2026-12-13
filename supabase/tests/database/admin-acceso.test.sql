@@ -83,12 +83,12 @@ select is(
   'todas las funciones admin_* son security invoker y con search_path vacío'
 );
 
-select is((select count(*) from public.permissions), 30::bigint, 'el catálogo tiene 30 permisos (7 módulos x 4 acciones + Facturación Ver y Emitir de arca-facturacion)');
+select is((select count(*) from public.permissions), 31::bigint, 'el catálogo tiene 31 permisos (7 módulos x 4 acciones, ORDERS:REFUND y Facturación Ver y Emitir)');
 
 select is(
   (select count(*) from public.roles r join public.role_permissions rp on rp.role_id = r.id where r.code = 'SUPER_ADMIN'),
-  30::bigint,
-  'SUPER_ADMIN tiene los 30 permisos (incluye Facturación)'
+  31::bigint,
+  'SUPER_ADMIN tiene los 31 permisos (incluye ORDERS:REFUND y Facturación)'
 );
 
 select is(

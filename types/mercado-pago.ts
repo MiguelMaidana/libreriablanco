@@ -42,6 +42,8 @@ export type RecursoPagoMercadoPago = {
   external_reference: string | null;
   transaction_amount: number;
   currency_id: string;
+  status_detail?: string;
+  transaction_amount_refunded?: number;
   payment_type_id?: string;
 };
 
@@ -51,6 +53,9 @@ export type RecursoIncidenciaMercadoPago = {
   payment_id?: string | number;
   resource?: string;
   resource_id?: string | number;
+  /** El esquema de importe del recurso no está confirmado, por eso no se acepta como evidencia. */
+  amount?: never;
+  currency_id?: never;
 };
 
 export type ResultadoInicioPagoMercadoPago =

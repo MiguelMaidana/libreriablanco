@@ -89,6 +89,7 @@ test("MP-QA-UI-09: aprobación recibida por polling vacía únicamente el carrit
   expect((await rest("servicio", "POST", "rpc/mp_registrar_pago", {
     p_event_key: `payment:qa-polling-${pedidoMpId}:approved`, p_payment_id: `qa-polling-${pedidoMpId}`,
     p_external_reference: intentoId, p_status: "approved", p_amount: Number(pedido.total), p_currency: "ARS",
+    p_status_detail: "accredited", p_refunded_amount: null,
   })).status).toBeLessThan(300);
   await expect(page.getByText("Pago aprobado", { exact: true })).toBeVisible();
   await expect.poll(() => leerCarritoGuardado(page)).toEqual([]);

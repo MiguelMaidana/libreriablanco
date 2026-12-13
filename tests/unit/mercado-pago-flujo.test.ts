@@ -36,6 +36,7 @@ function crearServicio(cambios: Partial<Parameters<typeof crearServicioMercadoPa
       external_reference: ID_INTENTO,
       transaction_amount: 12000,
       currency_id: "ARS",
+      status_detail: "accredited",
     })),
     obtenerIncidencia: vi.fn(async () => ({ id: "inc-2", payment_id: 234, status: "opened" })),
     ...cambios,
@@ -110,14 +111,22 @@ describe("flujo Mercado Pago con proveedor simulado", () => {
     );
   });
 
-  it.each(["approved", "pending", "rejected", "refunded", "charged_back"])(
-    "registra el resultado verificado %s consultado desde Mercado Pago",
-    async (status) => {
+  it.each([
+    { status: "approved", status_detail: "accredited" },
+    { status: "pending", status_detail: "pending_waiting_payment" },
+    { status: "rejected", status_detail: "cc_rejected_other_reason" },
+    { status: "refunded", status_detail: "refunded", transaction_amount_refunded: 12000 },
+    { status: "charged_back", status_detail: "reimbursed" },
+  ])(
+    "propaga el pago $status y la evidencia consultada al registro de servicio",
+    async ({ status, status_detail, transaction_amount_refunded }) => {
       const pago = {
         id: 234,
         status,
+        status_detail,
         external_reference: ID_INTENTO,
         transaction_amount: 12000,
+        ...(transaction_amount_refunded === undefined ? {} : { transaction_amount_refunded }),
         currency_id: "ARS",
       };
       const { servicio, deps } = crearServicio({

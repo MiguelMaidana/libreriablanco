@@ -29,12 +29,12 @@ El comprador no crea una cuenta. Supabase Auth se utiliza para el personal admin
 | Tienda | Inicio, categorías, búsqueda, filtros, orden, paginación, detalle y galería, contacto y preguntas frecuentes. |
 | Compra | Carrito persistente en navegador, checkout como invitado, datos fiscales opcionales, creación idempotente, confirmación por token y botón de arrepentimiento. |
 | Catálogo administrativo | Productos, categorías, variantes de un atributo, fotos, precios, ofertas, costos privados, historial e importación CSV. |
-| Operación | Estados e historial de pedidos, clientes, atención de arrepentimientos, métricas y pausa de compras. |
+| Operación | Estados e historial de pedidos, clientes, atención de arrepentimientos, devoluciones, métricas y pausa de compras. |
 | Administración | Login, contraseñas temporales, usuarios, roles, permisos y auditoría transaccional. |
 | Facturación | Previsualización, reserva, emisión y conciliación ARCA en homologación; representación privada imprimible con QR. |
 | Pagos y avisos | Intentos y webhook de Mercado Pago de prueba; avisos de pedido nuevo con Resend. |
 
-Quedan fuera el stock cuantitativo, el registro de compradores, el cálculo y contratación de envíos, las variantes de múltiples atributos, las notas de crédito, los reembolsos automáticos y la habilitación de cobros reales de Mercado Pago. Una solicitud de arrepentimiento se registra para revisión: no cancela ni devuelve dinero automáticamente.
+Quedan fuera el stock cuantitativo, el registro de compradores, el cálculo y contratación de envíos, las variantes de múltiples atributos, las notas de crédito y la habilitación de cobros reales de Mercado Pago. Las devoluciones de dinero se realizan manualmente; Mercado Pago puede confirmar y cerrar el registro administrativo cuando aporta evidencia completa del reintegro del pago principal.
 
 ## 2. Arquitectura y organización
 
@@ -105,7 +105,7 @@ Los datos faltantes o los errores esperados se traducen a estados amigables. Los
 | `/manifest.webmanifest` | Manifest de instalación de la tienda. El Route Handler responde el JSON; el enlace se declara únicamente en metadata del layout `(store)`. |
 | `/admin/login`, `/admin/cambiar-contrasena`, `/admin/salir` | Autenticación y ciclo de contraseña administrativa. |
 | `/admin/productos`, `/admin/categorias`, `/admin/productos/planilla` | Gestión de catálogo, precios, fotos e importación. |
-| `/admin/pedidos`, `/admin/clientes`, `/admin/arrepentimientos`, `/admin/configuracion` | Operación comercial. |
+| `/admin/pedidos`, `/admin/clientes`, `/admin/arrepentimientos`, `/admin/devoluciones`, `/admin/configuracion` | Operación comercial. |
 | `/admin/usuarios`, `/admin/roles` | Gestión del acceso. |
 | `/admin/facturas`, `/admin/facturas/[pedidoId]`, `/admin/facturas/[pedidoId]/imprimir` | Consulta, emisión y representación fiscal privada. |
 | `/api/mercado-pago/webhook` | POST de notificaciones firmado; runtime Node.js. |
@@ -154,7 +154,7 @@ Las referencias de `order_items` al producto y variante se anulan si esos objeto
 | Tabla | Propósito y relaciones |
 |---|---|
 | `roles` | Roles con código, nombre y estado. `SUPER_ADMIN` es un rol de sistema protegido. |
-| `permissions` | Catálogo de permisos por módulo y acción. Actualmente contiene 30 combinaciones válidas. |
+| `permissions` | Catálogo de permisos por módulo y acción. Actualmente contiene 31 combinaciones válidas, incluida `ORDERS:REFUND`. |
 | `role_permissions` | Relación entre roles y permisos. |
 | `admin_profiles` | Perfil vinculado por ID a `auth.users`, con rol, estado y marca de cambio obligatorio de contraseña. |
 | `audit_logs` | Acción, entidad, responsable y datos acotados del cambio; forma parte de las transacciones administrativas auditadas. |
@@ -263,14 +263,14 @@ El registro público de Auth debe estar deshabilitado y la contraseña mínima c
 
 ### 4.3. RBAC
 
-El catálogo vigente contiene siete módulos con `VIEW`, `CREATE`, `EDIT`, `DELETE` y Facturación con `VIEW`, `CREATE`: 30 permisos. Crear, editar o eliminar implica Ver dentro del mismo módulo. La existencia de una celda en el catálogo no significa que haya una pantalla para todas sus acciones.
+El catálogo vigente contiene seis módulos con `VIEW`, `CREATE`, `EDIT`, `DELETE`, Pedidos agrega `REFUND` y Facturación contiene `VIEW`, `CREATE`: 31 permisos. Las acciones distintas de Ver implican Ver dentro del mismo módulo. La existencia de una celda en el catálogo no significa que haya una pantalla para todas sus acciones.
 
 | Módulo | Código | Uso efectivo principal |
 |---|---|---|
 | Productos | `PRODUCTS` | Ver, crear, editar, deshabilitar/rehabilitar y eliminar productos según la acción autorizada. |
 | Precios | `PRICES` | Consultar costos, rentabilidad e historial; autorizar precios/costo en altas y modificaciones. |
 | Categorías | `CATEGORIES` | Lectura, alta, edición/orden y gestión de estado o eliminación. |
-| Pedidos | `ORDERS` | `VIEW`: pedidos y arrepentimientos; `EDIT`: confirmar transferencia, finalizar y atender; `DELETE`: cancelar. |
+| Pedidos | `ORDERS` | `VIEW`: pedidos, arrepentimientos y devoluciones; `EDIT`: confirmar transferencia, finalizar y atender; `DELETE`: cancelar pedidos sin pago; `REFUND`: cancelar pedidos pagados y registrar devoluciones. |
 | Clientes | `CUSTOMERS` | Consultar resumen/historial acotado y editar contacto/datos fiscales con `EDIT`. |
 | Configuración | `SETTINGS` | Ver y editar secciones comerciales y de correo con `VIEW`/`EDIT`. |
 | Usuarios y roles | `USERS_ROLES` | Gestión administrativa sujeta a límites de escalamiento. |
@@ -289,7 +289,7 @@ Reglas que requieren especial atención:
 
 Las RPC de acceso, catálogo, operación, correo y facturación ARCA usan `SECURITY INVOKER` con `search_path` vacío y ejecución limitada a `service_role`. Las funciones de Mercado Pago y las RPC de acceso a tickets ARCA usan `SECURITY DEFINER`, también con `search_path` vacío y ejecución revocada para `public`, `anon` y `authenticated`; `service_role` es el único rol autorizado. El estado final debe evaluarse después de aplicar todas las migraciones: algunas propiedades se ajustan al final del archivo o en una migración posterior.
 
-Las funciones administrativas reciben el actor obtenido de la sesión verificada y vuelven a comprobar sus atribuciones. Las escrituras auditadas insertan `audit_logs` en la misma transacción: si falla esa auditoría, se revierte el cambio. La auditoría usa datos acotados; no registra contraseñas, secretos ni costo en el JSON general de cambios del producto. El historial de precios y costos es privado y separado.
+Las funciones administrativas reciben el actor obtenido de la sesión verificada y vuelven a comprobar sus atribuciones. Las escrituras auditadas insertan `audit_logs` en la misma transacción: si falla esa auditoría, se revierte el cambio. La auditoría usa datos acotados; no registra contraseñas, secretos ni costo en el JSON general de cambios del producto. El cierre de una devolución confirmado por Mercado Pago permite actor nulo únicamente en la acción específica de sistema. El historial de precios y costos es privado y separado.
 
 La confirmación automática de Mercado Pago se registra en `order_status_history` con origen `MERCADO_PAGO`, referencia de pago y sin actor humano. Los eventos e incidencias del proveedor se conservan en sus tablas específicas. No existe una pantalla general de auditoría ni un historial persistente de envíos de correo. Las reservas y limpiezas de fotos no generan por sí mismas una entrada en `audit_logs`.
 
@@ -344,7 +344,15 @@ stateDiagram-v2
 
 `admin_order_transition` bloquea la fila, compara la versión recibida y valida la transición. Si otra operación la modificó, responde conflicto. Confirmar fija `payment_confirmed_at`; finalizar fija `completed_at`; cancelar requiere entre 1 y 1000 caracteres de motivo. Los estados terminales no se reabren. La confirmación manual se limita a transferencia.
 
-El cambio de estado, el incremento de versión y el historial se guardan de forma atómica. Mercado Pago incrementa la versión y agrega historial con triggers al confirmar automáticamente. Clientes y configuración usan también control optimista por versión; las RPC devuelven la nueva versión directamente. La configuración de correo tiene su propio contador.
+El cambio de estado, el incremento de versión y el historial se guardan de forma atómica. Mercado Pago incrementa la versión y agrega historial con triggers al confirmar automáticamente. La cancelación se realiza con `admin_cancel_order`; la antigua `admin_order_transition` rechaza cancelaciones pagadas y pedidos de Mercado Pago que requieren conciliación. La función exige una confirmación, motivo enumerado, versión vigente y permisos comprobados en servidor y base. Las facturas reservadas, inciertas, en revisión o autorizadas siguen bloqueando la cancelación.
+
+Un pedido pagado crea una única fila privada en `order_refunds`, con estado `PENDING`, importe y medio leídos del pedido. `ORDERS:REFUND` inicialmente se asigna solo a `SUPER_ADMIN`; puede asignarse a otros roles desde Roles. El cierre manual guarda responsable, fecha y referencia, y no altera los intentos ni incidencias de Mercado Pago.
+
+Para cancelar un pedido de Mercado Pago, el servidor consulta de nuevo todos sus pagos. Si la API falla o deja intentos abiertos, la operación se bloquea. La RPC compara bajo bloqueo la huella de intentos observada con la persistida y determina el pago principal mediante la referencia de la transición que confirmó el pedido. Si la referencia falta o es ambigua, requiere revisión. Un pago adicional no puede cerrar la devolución asociada al principal.
+
+El cierre automático de Mercado Pago exige moneda ARS e importe reintegrado verificado. En la respuesta de pago se toma `transaction_amount_refunded`; `transaction_amount` solo representa el cobro original. El campo `refunds` y el formato del importe del caso de contracargo no están confirmados en la documentación revisada, así que no se usan como evidencia. Un contracargo en `in_process` o `settled`, o cualquier evento sin importe verificado, conserva la devolución pendiente y registra una incidencia. El detalle del pedido y `/admin/devoluciones` muestran el seguimiento. Los pedidos pagados cancelados antes de esta migración no reciben filas retroactivas.
+
+Clientes y configuración usan también control optimista por versión; las RPC devuelven la nueva versión directamente. La configuración de correo tiene su propio contador.
 
 Las métricas asignan ventas por fecha de pago en Buenos Aires, considerando pedidos confirmados/finalizados y excluyendo cancelados. El ranking agrega variantes por producto. La ganancia usa costo histórico por ítem y distingue cobertura completa, parcial o no calculable; no reemplaza costos desconocidos por cero. Los históricos sin fecha de pago se identifican para no atribuirles una fecha inventada.
 
@@ -352,7 +360,7 @@ Las métricas asignan ventas por fecha de pago en Buenos Aires, considerando ped
 
 La acción pública valida número de pedido, email y motivo opcional, guarda la solicitud y genera una constancia `ARR-XXXXXXXX` con azar criptográfico y reintento acotado ante colisión. La respuesta pública es equivalente exista o no el pedido, para evitar enumerar compras.
 
-En el panel, la atención bloquea la solicitud y permite únicamente `PENDING → ATTENDED`. El vínculo se recalcula con número y email contra el snapshot del pedido, sin confiar en un ID enviado por el navegador. Se guardan nota interna, responsable y fecha. Atender no cancela el pedido automáticamente.
+En el panel, la atención permite únicamente `PENDING → ATTENDED`. El vínculo se coteja con número y email. Desde una solicitud coincidente se puede abrir el pedido con el motivo de arrepentimiento preseleccionado. Al cancelar desde esa ruta, la cancelación, la devolución y la atención se guardan juntas; un fallo mantiene la solicitud pendiente. También se puede atender con nota sin cancelar, guardando el vínculo si el cotejo sigue vigente.
 
 ### 5.5. Catálogo, fotos e importación
 

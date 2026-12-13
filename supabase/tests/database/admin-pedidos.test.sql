@@ -1,7 +1,7 @@
 -- Pruebas pgTAP para transiciones, concurrencia optimista y bloqueo fiscal de admin-pedidos.
 -- Autocontenida: datos ficticios, transacción revertida al final. Ejecutar con Supabase local.
 begin;
-select plan(59);
+select plan(71);
 
 insert into auth.users (id, aud, role, email) values
   ('aaaaaaaa-0000-0000-0000-0000000000f1','authenticated','authenticated','admin-pedidos@pgtap.example');
@@ -33,8 +33,17 @@ values
   ('dddddddd-0000-0000-0000-0000000000f4','LB-99004','eeeeeeee-0000-0000-0000-0000000000f4','ffffffff-0000-0000-0000-0000000000f5','cccccccc-0000-0000-0000-0000000000f1','NEW',100,100,'Ana','Prueba','ana-pedidos@pgtap.example','1111111111'),
   ('dddddddd-0000-0000-0000-0000000000f5','LB-99005','eeeeeeee-0000-0000-0000-0000000000f5','ffffffff-0000-0000-0000-0000000000f6','cccccccc-0000-0000-0000-0000000000f1','NEW',100,100,'Ana','Prueba','ana-pedidos@pgtap.example','1111111111'),
   ('dddddddd-0000-0000-0000-0000000000f6','LB-99006','eeeeeeee-0000-0000-0000-0000000000f6','ffffffff-0000-0000-0000-0000000000f7','cccccccc-0000-0000-0000-0000000000f1','NEW',100,100,'Ana','Prueba','ana-pedidos@pgtap.example','1111111111');
+insert into public.orders (id,order_number,public_token,client_request_id,customer_id,status,subtotal,total,payment_confirmed_at,
+  contact_first_name,contact_last_name,contact_email,contact_phone)
+values ('dddddddd-0000-0000-0000-0000000000f7','LB-99007','eeeeeeee-0000-0000-0000-0000000000f7','ffffffff-0000-0000-0000-0000000000f8',
+  'cccccccc-0000-0000-0000-0000000000f1','CONFIRMED',100,100,now(),'Ana','Prueba','ana-pedidos@pgtap.example','1111111111');
 
 set local role service_role;
+select throws_ok($$select public.admin_order_transition('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f7',1,'CANCELLED','Pago confirmado')$$,
+  'P0001','pedido_requiere_devolucion','la RPC de transición antigua rechaza cancelar pedidos con pago confirmado');
+select ok((select status='CONFIRMED' and version=1 from public.orders where id='dddddddd-0000-0000-0000-0000000000f7')
+  and not exists(select 1 from public.order_refunds where order_id='dddddddd-0000-0000-0000-0000000000f7'),
+  'la RPC antigua no modifica el pedido ni crea una devolución');
 select is(public.admin_order_transition('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f2',1,'CONFIRMED',null),2,
   'el fixture fiscal pasa por la transición NEW a CONFIRMED y recibe versión 2');
 select ok((select status='CONFIRMED' and payment_confirmed_at is not null and version=2 from public.orders where id='dddddddd-0000-0000-0000-0000000000f2'),
@@ -135,9 +144,17 @@ select lives_ok($$select public.arca_actualizar_intento('aaaaaaaa-0000-0000-0000
   '{"consulted":true,"issuer_cuit":"20123456789","point_of_sale":3,"voucher_type":6,"voucher_number":9001}'::jsonb)$$,
   'ausencia consultada de la misma serie resuelve el intento');
 select is((select status from public.arca_invoices where id='abababab-0000-0000-0000-0000000000f2'),'absent','la factura queda ausente confirmado');
-select is(public.admin_order_transition('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f2',2,'CANCELLED','Pedido duplicado'),3,
-  'rechazo/ausencia definitiva libera cancelación');
+select is(public.admin_cancel_order('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f2',2,'ORDER_ERROR','Pedido duplicado',true,null,'[]'::jsonb),3,
+  'rechazo/ausencia definitiva libera la cancelación pagada con devolución');
 select is((select cancellation_reason from public.orders where id='dddddddd-0000-0000-0000-0000000000f2'),'Pedido duplicado','se conserva motivo de cancelación');
+select is((select status from public.order_refunds where order_id='dddddddd-0000-0000-0000-0000000000f2'),'PENDING','la cancelación pagada registra devolución pendiente');
+select throws_ok($$select public.admin_refund_complete('aaaaaaaa-0000-0000-0000-0000000000f2',(select id from public.order_refunds where order_id='dddddddd-0000-0000-0000-0000000000f2'),'ref limitada')$$,
+  'P0001','admin_sin_permiso','EDIT sin ORDERS:REFUND no permite cerrar devolución');
+select lives_ok($$select public.admin_refund_complete('aaaaaaaa-0000-0000-0000-0000000000f1',(select id from public.order_refunds where order_id='dddddddd-0000-0000-0000-0000000000f2'),'transferencia ficticia')$$,
+  'superadmin registra el cierre manual con referencia');
+select is((select status from public.order_refunds where order_id='dddddddd-0000-0000-0000-0000000000f2'),'DONE','el cierre manual cambia el estado una vez');
+select ok((select completed_by='aaaaaaaa-0000-0000-0000-0000000000f1' and completion_reference='transferencia ficticia' and completed_at is not null and completion_origin='ADMIN' from public.order_refunds where order_id='dddddddd-0000-0000-0000-0000000000f2'),
+  'el cierre manual conserva actor, fecha, referencia y origen');
 select throws_ok($$select public.arca_reservar_factura(
   'aaaaaaaa-0000-0000-0000-0000000000f1'::uuid,
   'dddddddd-0000-0000-0000-0000000000f2'::uuid,
@@ -150,7 +167,11 @@ values ('abababab-0000-0000-0000-0000000000f4','dddddddd-0000-0000-0000-00000000
 select throws_ok($$select public.admin_order_transition('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f3',2,'CANCELLED','Factura autorizada')$$,
   'P0001','pedido_bloqueado_por_factura','factura autorizada bloquea cancelación');
 select is((select count(*) from public.audit_logs where admin_user_id='aaaaaaaa-0000-0000-0000-0000000000f1' and action='ORDER_STATUS_CHANGE'),4::bigint,
-  'cada transición exitosa audita y los rechazos no agregan cambios');
+  'el superadministrador tiene cuatro cambios de estado auditados, incluidos los de cancelación y devolución');
+select is((select count(*) from public.audit_logs where admin_user_id='aaaaaaaa-0000-0000-0000-0000000000f2' and action='ORDER_STATUS_CHANGE'),1::bigint,
+  'el cambio exitoso del administrador limitado también queda auditado');
+select is((select count(*) from public.audit_logs where action='ORDER_STATUS_CHANGE'),5::bigint,
+  'los cinco cambios exitosos de estado están auditados y los intentos rechazados no agregan eventos');
 
 select is(public.admin_order_transition('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f4',1,'CANCELLED',repeat('m',1000)),2,
   'el motivo de cancelación admite el máximo de 1000 caracteres');
@@ -169,7 +190,7 @@ insert into public.mp_payment_attempts(id,order_id,attempt_number,status,payment
 values ('abababab-0000-0000-0000-0000000000f7','dddddddd-0000-0000-0000-0000000000f6',1,'pending',null);
 select throws_ok($$select public.admin_order_transition('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f6',1,'CONFIRMED',null)$$,
   'P0001','pedido_confirmacion_manual_no_permitida','la confirmación manual no puede adelantarse al webhook de Mercado Pago');
-select lives_ok($$select public.mp_registrar_pago('evt-mp-prueba-001','pay-mp-prueba-001','abababab-0000-0000-0000-0000000000f7','approved',100,'ARS')$$,
+select lives_ok($$select public.mp_registrar_pago('evt-mp-prueba-001','pay-mp-prueba-001','abababab-0000-0000-0000-0000000000f7','approved',100,'ARS','accredited',null)$$,
   'el webhook aprobado toma el bloqueo y registra el pago');
 select is((select status from public.orders where id='dddddddd-0000-0000-0000-0000000000f6'),'CONFIRMED','el webhook confirma el pedido Mercado Pago');
 select ok((select version=2 and payment_confirmed_at is not null from public.orders where id='dddddddd-0000-0000-0000-0000000000f6'),
@@ -180,6 +201,15 @@ select throws_ok($$select public.admin_order_transition('aaaaaaaa-0000-0000-0000
   'P0001','admin_conflicto','si el webhook gana el bloqueo, la versión obsoleta impide confirmar otra vez');
 select is((select count(*) from public.order_status_history where order_id='dddddddd-0000-0000-0000-0000000000f6'),1::bigint,
   'la confirmación automática ganadora deja un único evento de historial');
+select is(public.admin_cancel_order('aaaaaaaa-0000-0000-0000-0000000000f1','dddddddd-0000-0000-0000-0000000000f6',2,'ORDER_ERROR','Pedido duplicado',true,null,
+  '[{"id":"abababab-0000-0000-0000-0000000000f7","status":"approved","payment_id":"pay-mp-prueba-001"}]'::jsonb),3,
+  'se crea la devolución principal ligada al pago confirmado');
+select lives_ok($$select public.mp_registrar_pago('evt-mp-adicional','pay-mp-adicional','abababab-0000-0000-0000-0000000000f7','refunded',100,'ARS','refunded',100)$$,
+  'el reintegro total de un cobro adicional se registra sin sustituir el principal');
+select ok((select status='PENDING' from public.order_refunds where order_id='dddddddd-0000-0000-0000-0000000000f6')
+  and (select mp_payment_id='pay-mp-prueba-001' from public.order_refunds where order_id='dddddddd-0000-0000-0000-0000000000f6')
+  and exists(select 1 from public.mp_payment_incidents where order_id='dddddddd-0000-0000-0000-0000000000f6' and kind='additional_payment' and provider_reference='pay-mp-adicional'),
+  'el cobro adicional reintegrado deja pendiente la devolución principal fijada al pago confirmado');
 
 reset role;
 select * from finish();

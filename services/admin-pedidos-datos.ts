@@ -1,7 +1,7 @@
 import "server-only";
 import { CONDICIONES_FISCALES, TIPOS_DOCUMENTO } from "@/lib/content/compra";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import type { ConfiguracionAdmin, DatosFiscalesClienteAdmin, DatosVentaMetrica, FiltroArrepentimientos, FiltroPedidos, PaginaPedidosCliente, PedidoAdmin, PedidoDetalleAdmin, SolicitudAdmin, ClienteAdmin, TransicionPedido, ResumenPedidoCliente, EstadoPagoMercadoPagoAdmin, IncidenciaPagoMercadoPagoAdmin, IntentoPagoMercadoPagoAdmin, MedioPagoPedidoAdmin } from "@/types/admin-pedidos";
+import type { ConfiguracionAdmin, DatosFiscalesClienteAdmin, DatosVentaMetrica, FiltroArrepentimientos, FiltroPedidos, PaginaPedidosCliente, PedidoAdmin, PedidoDetalleAdmin, SolicitudAdmin, ClienteAdmin, TransicionPedido, ResumenPedidoCliente, EstadoPagoMercadoPagoAdmin, IncidenciaPagoMercadoPagoAdmin, IntentoPagoMercadoPagoAdmin, MedioPagoPedidoAdmin, DevolucionPedidoAdmin } from "@/types/admin-pedidos";
 import type { CondicionFiscal, TipoDocumento } from "@/types/pedidos";
 
 const PAGE_SIZE = 20;
@@ -139,7 +139,7 @@ export async function obtenerPedido(id: string, conCosto: boolean): Promise<Pedi
   if (error) throw new Error(`No se pudo leer el pedido (${error.code})`);
   const fila = data as (FilaOrden & { customer_id: string }) | null;
   if (!fila) return null;
-  const [items, history, attemptsResult, incidentsResult] = await Promise.all([
+  const [items, history, attemptsResult, incidentsResult, refundResult] = await Promise.all([
     conCosto
       ? admin.from("order_items").select("id,product_id,product_name_snapshot,sku_snapshot,variant_attribute_snapshot,variant_value_snapshot,quantity,unit_price,subtotal,unit_cost_snapshot,vat_rate_snapshot").eq("order_id", id).order("id")
       : admin.from("order_items").select("id,product_id,product_name_snapshot,sku_snapshot,variant_attribute_snapshot,variant_value_snapshot,quantity,unit_price,subtotal,vat_rate_snapshot").eq("order_id", id).order("id"),
@@ -150,8 +150,9 @@ export async function obtenerPedido(id: string, conCosto: boolean): Promise<Pedi
     fila.payment_method === "MERCADO_PAGO"
       ? admin.from("mp_payment_incidents").select("kind,provider_reference,status,created_at").eq("order_id", id).order("created_at")
       : Promise.resolve({ data: [], error: null }),
+    admin.from("order_refunds").select("id,amount,payment_method,status,created_by,created_at,completed_by,completed_at,completion_reference,completion_origin").eq("order_id", id).maybeSingle(),
   ]);
-  if (items.error || history.error || attemptsResult.error || incidentsResult.error) throw new Error(`No se pudo leer el detalle (${items.error?.code ?? history.error?.code ?? attemptsResult.error?.code ?? incidentsResult.error?.code})`);
+  if (items.error || history.error || attemptsResult.error || incidentsResult.error || refundResult.error) throw new Error(`No se pudo leer el detalle (${items.error?.code ?? history.error?.code ?? attemptsResult.error?.code ?? incidentsResult.error?.code ?? refundResult.error?.code})`);
   const pedido = mapearPedido(fila, items.data ?? [], conCosto);
   const historial = ((history.data ?? []) as { from_status: TransicionPedido["desde"]; to_status: TransicionPedido["hacia"]; actor_id: string | null; created_at: string; reason: string | null; origin: "ADMIN" | "MERCADO_PAGO"; provider_reference: string | null; admin_profiles: { full_name: string } | { full_name: string }[] | null }[]).map((item) => {
     const actor = unico(item.admin_profiles);
@@ -159,11 +160,34 @@ export async function obtenerPedido(id: string, conCosto: boolean): Promise<Pedi
   });
   const intentos = ((attemptsResult.data ?? []) as { attempt_number: number; status: EstadoPagoMercadoPagoAdmin; payment_id: string | null; created_at: string }[]).map((item): IntentoPagoMercadoPagoAdmin => ({ estado: item.status, referencia: item.payment_id, numero: item.attempt_number, creadoEn: item.created_at }));
   const incidencias = ((incidentsResult.data ?? []) as { kind: string; provider_reference: string; status: string; created_at: string }[]).map((item): IncidenciaPagoMercadoPagoAdmin => ({ tipo: item.kind, referencia: item.provider_reference, estado: item.status, creadaEn: item.created_at }));
-  return { ...pedido, version: fila.version, customerId: fila.customer_id, historial,
+  let devolucion: DevolucionPedidoAdmin | null = null;
+  if (refundResult.data) {
+    const refund = refundResult.data as { id: string; amount: number | string; payment_method: MedioPagoPedidoAdmin; status: "PENDING" | "DONE"; created_by: string; created_at: string; completed_by: string | null; completed_at: string | null; completion_reference: string | null; completion_origin: "ADMIN" | "MERCADO_PAGO" | null };
+    const perfilIds = [refund.created_by, refund.completed_by].filter((item): item is string => item !== null);
+    const perfiles = perfilIds.length ? await admin.from("admin_profiles").select("id,full_name").in("id", perfilIds) : { data: [], error: null };
+    if (perfiles.error) throw new Error(`No se pudo leer la auditoría de devolución (${perfiles.error.code})`);
+    const nombres = new Map((perfiles.data ?? []).map((perfil) => [perfil.id, perfil.full_name]));
+    devolucion = { id: refund.id, importe: dinero(refund.amount), medioPago: refund.payment_method, estado: refund.status, creadaEn: refund.created_at,
+      creadaPor: nombres.get(refund.created_by) ?? "Usuario administrativo", completadaEn: refund.completed_at,
+      completadaPor: refund.completed_by ? nombres.get(refund.completed_by) ?? "Usuario administrativo" : null,
+      referencia: refund.completion_reference, origen: refund.completion_origin };
+  }
+  return { ...pedido, version: fila.version, customerId: fila.customer_id, historial, devolucion,
     medioPago: fila.payment_method,
     pagoMercadoPago: fila.payment_method === "MERCADO_PAGO" ? { ultimoEstado: intentos.at(-1)?.estado ?? null, referencia: intentos.at(-1)?.referencia ?? null, intentos, incidencias } : null,
     datosFiscales: { tipoDocumento: fila.billing_document_type ?? null, numeroDocumento: fila.billing_document_number ?? null,
       condicionFiscal: fila.billing_tax_condition ?? null, razonSocial: fila.billing_business_name ?? null } };
+}
+
+export async function listarDevolucionesPendientes(pagina = 1): Promise<{ items: { id: string; pedidoId: string; numero: string; cliente: string; importe: number; medioPago: MedioPagoPedidoAdmin; creadaEn: string }[]; total: number; pagina: number; totalPaginas: number }> {
+  const admin = crearClienteAdmin();
+  const offset = (Math.max(1, pagina) - 1) * PAGE_SIZE;
+  const { data, error, count } = await admin.from("order_refunds").select("id,order_id,amount,payment_method,created_at,orders!inner(order_number,contact_first_name,contact_last_name)", { count: "exact" }).eq("status", "PENDING").order("created_at", { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
+  if (error) throw new Error(`No se pudieron leer las devoluciones (${error.code})`);
+  const rows = (data ?? []) as unknown as { id: string; order_id: string; amount: number | string; payment_method: MedioPagoPedidoAdmin; created_at: string; orders: { order_number: string; contact_first_name: string; contact_last_name: string } | { order_number: string; contact_first_name: string; contact_last_name: string }[] }[];
+  const items = rows.map((row) => { const order = unico(row.orders); return { id: row.id, pedidoId: row.order_id, numero: order?.order_number ?? "Pedido", cliente: order ? `${order.contact_first_name} ${order.contact_last_name}` : "Cliente", importe: dinero(row.amount), medioPago: row.payment_method, creadaEn: row.created_at }; });
+  const total = count ?? 0;
+  return { items, total, pagina: Math.max(1, pagina), totalPaginas: Math.ceil(total / PAGE_SIZE) };
 }
 
 export async function listarArrepentimientos(filtro: FiltroArrepentimientos): Promise<{ items: SolicitudAdmin[]; total: number; pagina: number; totalPaginas: number }> {

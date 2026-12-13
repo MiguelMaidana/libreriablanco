@@ -9,7 +9,7 @@ import { esSubconjunto, tienePermiso } from "@/utils/permisos";
  *
  * Regla de escalamiento (R11): quien no es superadministrador solo actúa sobre usuarios y roles cuyos permisos son un
  * subconjunto de los suyos (sobre la matriz completa) y nunca sobre su propio rol; el rol del sistema se evalúa antes del
- * subconjunto (con las 28 casillas marcadas no se es superadministrador).
+ * subconjunto (con las 31 casillas marcadas no se es superadministrador).
  */
 
 const NINGUNA_ACCION_ROL: AccionesRol = { editar: false, deshabilitar: false, rehabilitar: false };
@@ -65,7 +65,7 @@ export function rolesAsignables<T extends RolParaReglas>(actor: ActorAdmin, role
 
 /**
  * Secciones del menú y del inicio (además de "Inicio", que ve cualquier persona con acceso): cada una según el permiso Ver
- * de su módulo (Productos, Categorías, Usuarios, Roles).
+ * de su módulo (Pedidos y sus subáreas, Productos, Categorías, Usuarios y Roles).
  */
 export function modulosVisibles(actor: ActorAdmin): SeccionPanel[] {
   return SECCIONES_PANEL.filter((seccion) => tienePermiso(actor.permisos, seccion.modulo, "VIEW"));

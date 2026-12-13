@@ -74,6 +74,7 @@ export default defineConfig({
             "**/admin-facturas.spec.ts",
             "**/admin-pedidos-qa.spec.ts",
             "**/mercado-pago-admin.spec.ts",
+            "**/cancelaciones-devoluciones.spec.ts",
             "**/sin-configuracion.spec.ts",
           ],
         },
@@ -148,11 +149,12 @@ export default defineConfig({
           "admin-catalogo-tienda",
           "admin-catalogo-seguridad",
           "admin-catalogo-qa",
-          // admin-pedidos y admin-facturas limpian todos los pedidos de prueba: no pueden correr a la vez con otros specs.
+          // Estos specs limpian pedidos de prueba; van encadenados para evitar carreras entre limpiezas.
           "admin-pedidos",
           "admin-facturas",
           "admin-pedidos-qa",
           "mercado-pago-admin",
+          "cancelaciones-devoluciones",
           "notificaciones-mail",
           "notificaciones-mail-concurrencia",
         ].map((spec, indice, specs) => ({

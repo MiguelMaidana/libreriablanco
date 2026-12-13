@@ -21,7 +21,8 @@ export type EstadoPagoMercadoPagoAdmin = "creating" | "pending" | "uncertain" | 
 export type IntentoPagoMercadoPagoAdmin = { estado: EstadoPagoMercadoPagoAdmin; referencia: string | null; numero: number; creadoEn: string };
 export type IncidenciaPagoMercadoPagoAdmin = { tipo: string; referencia: string; estado: string; creadaEn: string };
 export type PagoMercadoPagoAdmin = { ultimoEstado: EstadoPagoMercadoPagoAdmin | null; referencia: string | null; intentos: IntentoPagoMercadoPagoAdmin[]; incidencias: IncidenciaPagoMercadoPagoAdmin[] };
-export type PedidoDetalleAdmin = PedidoAdmin & { version: number; customerId: string; medioPago: MedioPagoPedidoAdmin; pagoMercadoPago: PagoMercadoPagoAdmin | null; historial: TransicionPedido[]; datosFiscales: DatosFiscalesPedidoAdmin };
+export type DevolucionPedidoAdmin = { id: string; importe: number; medioPago: MedioPagoPedidoAdmin; estado: "PENDING" | "DONE"; creadaEn: string; creadaPor: string; completadaEn: string | null; completadaPor: string | null; referencia: string | null; origen: "ADMIN" | "MERCADO_PAGO" | null };
+export type PedidoDetalleAdmin = PedidoAdmin & { version: number; customerId: string; medioPago: MedioPagoPedidoAdmin; pagoMercadoPago: PagoMercadoPagoAdmin | null; devolucion: DevolucionPedidoAdmin | null; historial: TransicionPedido[]; datosFiscales: DatosFiscalesPedidoAdmin };
 
 export type ItemPedidoAdmin = {
   id: string;

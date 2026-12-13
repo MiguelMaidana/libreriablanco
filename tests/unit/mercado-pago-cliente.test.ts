@@ -174,4 +174,14 @@ describe("cliente HTTP de Mercado Pago", () => {
     });
     expect(String(fetcher.mock.calls[0][0])).toContain("/post-purchase/v1/claims/231");
   });
+
+  it("lee solo transaction_amount_refunded y descarta evidencia ausente o malformada", async () => {
+    process.env.MP_TEST_ACCESS_TOKEN = credencialSandboxFicticia;
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ id: 234, status: "refunded", status_detail: "refunded", external_reference: "intento", transaction_amount: 12000, transaction_amount_refunded: 12000, currency_id: "ARS" }))
+      .mockResolvedValueOnce(Response.json({ id: 235, status: "refunded", external_reference: "intento", transaction_amount: 12000, transaction_amount_refunded: "12000", refunds: [{ amount: 12000 }], currency_id: "ARS" }));
+    const cliente = crearClienteMercadoPago({ fetcher });
+    await expect(cliente.obtenerPago("234")).resolves.toMatchObject({ transaction_amount_refunded: 12000, status_detail: "refunded" });
+    await expect(cliente.obtenerPago("235")).resolves.toMatchObject({ transaction_amount_refunded: undefined, status_detail: undefined });
+  });
 });

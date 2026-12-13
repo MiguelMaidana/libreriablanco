@@ -219,3 +219,25 @@ Rollback: si ya se emitió con esta versión, conservar el ticket y revertir la 
 
 - [ ] Aplicar `supabase/migrations/20261215124000_mp_intentos_abiertos.sql` después de `20261215123000_arca_ticket_acceso.sql` y antes del despliegue. Actualiza las RPC de conciliación y admite incidencias por pagos en proceso de pedidos cancelados.
 - [ ] Ejecutar pgTAP local y verificar en Preview la liberación sin pago, el bloqueo ante errores y las incidencias en el detalle del pedido.
+
+## 2026-12-13 · cancelaciones-devoluciones
+
+Propósito: permitir cancelaciones controladas, registrar devoluciones totales y conciliarlas con evidencia confirmada de Mercado Pago.
+Design: `tsoft-dev/cancelaciones-devoluciones/design.md`
+
+Las migraciones aplicadas no se modifican. Aplicar la migración nueva después de `20261215124000_mp_intentos_abiertos.sql`. El SQL vive únicamente en `supabase/migrations/`.
+
+| Orden | Artefacto | Tipo | Propósito | Depende de | Resultado esperado | Validación |
+|-------|-----------|------|-----------|------------|--------------------|------------|
+| 1 | `supabase/migrations/20261215130000_cancelaciones_devoluciones.sql` | SQL (migración única) | Permiso `ORDERS:REFUND`, devoluciones, cancelación transaccional y firmas MP con evidencia explícita | Migraciones de pedidos, ARCA y `20261215124000_mp_intentos_abiertos.sql` | RPC y tablas privadas, firmas previas retiradas, permisos de servidor | `pnpm exec supabase test db` local; comprobar RLS, grants, firmas, roles y pruebas pgTAP |
+| 2 | `build/2026-12-12-cancelaciones-devoluciones/01-aplicar-migracion.md` | Paso manual | Aplicar y comprobar la migración en cada ambiente | 1 | Estructura y permisos disponibles después de la migración | Completar sus comprobaciones por el responsable del ambiente |
+| 3 | `build/2026-12-12-cancelaciones-devoluciones/02-validar-circuito.md` | Paso manual | Validar transferencia, evidencia de MP, permisos, arrepentimientos y bloqueos fiscales | 1 y 2 | Recorridos revisados con datos ficticios y Mercado Pago de prueba | Completar recorrido manual en móvil y escritorio y registrar resultados |
+| 4 | `supabase/migrations/20261215140000_cancelaciones_correcciones.sql` | SQL (migración incremental) | Corregir seguridad de RPC admin, restaurar la guarda de confirmación MP y regresiones de conciliación | 1 | RPC admin `SECURITY INVOKER`, bloqueo manual MP y detección de aprobación tardía conservados | `pnpm exec supabase test db` local; revisar permisos, guardas, incidencias y orden de bloqueo |
+| 5 | `build/2026-12-13-cancelaciones-correcciones/01-aplicar-migracion.md` | Paso manual | Aplicar y validar las correcciones en cada ambiente después de la migración original | 4 | Funciones corregidas sin reescribir la migración aplicada | Seguir comprobaciones del paso 01 y registrar resultado |
+
+Rollback: conservar devoluciones, auditoría y eventos del proveedor. En un ambiente con datos, aplicar una migración correctiva coordinada; no borrar actividad ni restaurar firmas anteriores. En local descartable, reconstruir la base por el procedimiento local.
+
+### Ejecución por ambiente (la marca el responsable humano)
+- [ ] DEV — fecha: ____ · responsable: ____
+- [ ] Preview — fecha: ____ · responsable: ____
+- [ ] Production — fecha: ____ · responsable: ____

@@ -2,7 +2,7 @@
 
 export type ModuloPermiso = "PRODUCTS" | "PRICES" | "CATEGORIES" | "ORDERS" | "CUSTOMERS" | "SETTINGS" | "USERS_ROLES" | "INVOICES";
 
-export type AccionPermiso = "VIEW" | "CREATE" | "EDIT" | "DELETE";
+export type AccionPermiso = "VIEW" | "CREATE" | "EDIT" | "DELETE" | "REFUND";
 
 /** Una celda de la matriz de permisos: `"PRODUCTS:VIEW"`, `"USERS_ROLES:EDIT"`... */
 export type CodigoPermiso = `${ModuloPermiso}:${AccionPermiso}`;

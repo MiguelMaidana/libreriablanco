@@ -47,6 +47,7 @@ it.each(["vacio", "error", "approved", "charged_back"])(
     }, { status: respuesta === "error" ? 503 : 200 }));
     if (conPago) fetcher.mockResolvedValueOnce(Response.json({
       id: 990002, external_reference: id, status: respuesta, live_mode: false,
+      status_detail: respuesta === "charged_back" ? "reimbursed" : "accredited",
       transaction_amount: 100, currency_id: "ARS",
     }));
     vi.stubGlobal("fetch", fetcher);
