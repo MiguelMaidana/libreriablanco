@@ -194,3 +194,23 @@ La etiqueta `test_user` en `/users/me` identifica al vendedor. La documentación
 Aplicar `supabase/migrations/20261215122000_mercado_pago_ajustes_preview.sql` después de `20261215121000_mercado_pago_modo_prueba.sql` y antes de desplegar la aplicación. La migración añade las RPC privadas para consultar el pago abierto por email y vencer intentos conciliados sin pago. Validar con pgTAP y comprobar el checkout y el reintento en Preview. Para revertir, volver a la versión anterior de la aplicación y conservar los intentos e historial.
 
 - [ ] Migración y ajustes de Preview verificados — fecha: ____ · responsable: ____
+
+## 2026-12-09 · arca-ticket-acceso
+
+Propósito: persistir el ticket de acceso de WSAA y coordinar su renovación entre instancias de la aplicación.
+Design: `tsoft-dev/arca-ticket-acceso/design.md`
+
+La migración SQL vive solo en `supabase/migrations/`; los pasos manuales de aplicación y homologación viven en esta carpeta de build.
+
+| Orden | Artefacto | Tipo | Propósito | Depende de | Resultado esperado | Validación |
+|-------|-----------|------|-----------|------------|--------------------|------------|
+| 1 | `supabase/migrations/20261215123000_arca_ticket_acceso.sql` | SQL (migración) | Tabla privada de tickets WSAA y funciones para reservar, guardar y liberar renovación | `20261215122000_mercado_pago_ajustes_preview.sql` | RLS activa, acceso de servidor y coordinación por propietario/version | Ejecutar pgTAP local y comprobar privilegios en staging/Preview |
+| 2 | `build/2026-12-09-arca-ticket-acceso/01-aplicar-y-validar-migracion.md` | Paso manual | Aplicar la migración única y validar tabla, RLS y funciones | 1 | Persistencia lista antes del despliegue compatible | Seguir el paso 01 sin consultar los valores del ticket |
+| 3 | `build/2026-12-09-arca-ticket-acceso/02-validar-homologacion-preview.md` | Paso manual | Validar emisión y reutilización entre dos despliegues de Preview | 1, 2 y despliegue compatible | Dos comprobantes válidos y una sola solicitud a WSAA | Seguir el paso 02 con certificado de homologación |
+
+Rollback: si ya se emitió con esta versión, conservar el ticket y revertir la aplicación a la versión previa. Toda modificación de esquema se prepara como migración revisada que conserve los datos fiscales.
+
+### Ejecución por ambiente (la marca el responsable humano)
+- [ ] DEV — fecha: ____ · responsable: ____
+- [ ] QA/Preview — fecha: ____ · responsable: ____
+- [ ] PROD — fecha: ____ · responsable: ____

@@ -1,13 +1,42 @@
+import "server-only";
+import { setTimeout as esperarMs } from "node:timers/promises";
+import { createHash, randomUUID } from "node:crypto";
 import forge from "node-forge";
+import {
+  guardarTicketArca,
+  leerTicketArca,
+  liberarReservaTicketArca,
+  reservarTicketArca,
+  type IdentidadTicketArca,
+} from "@/services/arca-ticket-datos";
 
 const URL_WSAA_HOMO = "https://wsaahomo.afip.gov.ar/ws/services/LoginCms";
 const DURACION_TA_MS = 10 * 60 * 60 * 1000;
 const TIMEOUT_MS = 15_000;
+const MARGEN_RENOVACION_MS = 10 * 60 * 1000;
+const ESPERA_RESERVA_MS = 30_000;
+const INTERVALO_ESPERA_MS = 250;
 
 export type CredencialesArca = { cuit: string; certificadoPem: string; clavePrivadaPem: string };
 export type TicketAccesoArca = { token: string; sign: string; venceEn: number };
 
-let ticketCache: TicketAccesoArca | null = null;
+type DependenciasPersistencia = {
+  leer: typeof leerTicketArca;
+  reservar: typeof reservarTicketArca;
+  guardar: typeof guardarTicketArca;
+  liberar: typeof liberarReservaTicketArca;
+};
+
+type OpcionesTicket = {
+  ahora?: number;
+  fetcher?: typeof fetch;
+  firmador?: (tra: string) => string;
+  persistencia?: DependenciasPersistencia;
+  esperar?: (milisegundos: number) => Promise<void>;
+  idReserva?: () => string;
+};
+
+class TicketWsaaVigente extends Error {}
 
 function xmlSeguro(texto: string): string {
   return texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -38,27 +67,45 @@ function firmarTra(tra: string, certificadoPem: string, clavePrivadaPem: string)
   return forge.util.encode64(forge.asn1.toDer(signed.toAsn1()).getBytes());
 }
 
-function valoresXml(xml: string): { token: string; sign: string; expirationTime: number } {
-  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error("ARCA devolvió XML no permitido");
+function decodificarEntidades(texto: string): string {
+  return texto.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+}
+
+function ticketDesdeRespuesta(xml: string): string {
+  const retorno = /<(?:\w+:)?loginCmsReturn[^>]*>([\s\S]*?)<\/(?:\w+:)?loginCmsReturn>/i.exec(xml)?.[1];
+  return retorno === undefined ? xml : decodificarEntidades(retorno);
+}
+
+function faultCode(xml: string): string | null {
+  const value = /<(?:\w+:)?faultcode[^>]*>([^<]{1,200})<\/(?:\w+:)?faultcode>/i.exec(xml)?.[1];
+  return value?.trim().split(":").at(-1) ?? null;
+}
+
+function valoresXml(respuestaXml: string): { token: string; sign: string; expirationTime: number } {
+  if (/<!DOCTYPE|<!ENTITY/i.test(respuestaXml)) throw new Error("arca_wsaa_respuesta_invalida");
+  const xml = ticketDesdeRespuesta(respuestaXml);
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error("arca_wsaa_respuesta_invalida");
   const token = /<token>([^<]+)<\/token>/i.exec(xml)?.[1];
   const sign = /<sign>([^<]+)<\/sign>/i.exec(xml)?.[1];
   const vence = /<expirationTime>([^<]+)<\/expirationTime>/i.exec(xml)?.[1];
   const expirationTime = vence ? Date.parse(vence) : NaN;
-  if (!token || !sign || !Number.isFinite(expirationTime)) throw new Error("ARCA devolvió un ticket incompleto");
+  if (!token?.trim() || !sign?.trim() || !Number.isFinite(expirationTime)) throw new Error("arca_wsaa_ticket_incompleto");
   return { token, sign, expirationTime };
 }
 
-export async function obtenerTicketAcceso(
+function ticketValido(ticket: { token?: unknown; sign?: unknown; venceEn?: unknown } | null, ahora: number): ticket is { token: string; sign: string; venceEn: number } {
+  return typeof ticket?.token === "string" && ticket.token.trim().length > 0
+    && typeof ticket.sign === "string" && ticket.sign.trim().length > 0
+    && typeof ticket.venceEn === "number" && Number.isFinite(ticket.venceEn) && ticket.venceEn > ahora;
+}
+
+async function pedirTicket(
   credenciales: CredencialesArca,
-  opciones: { ahora?: number; fetcher?: typeof fetch; firmador?: (tra: string) => string } = {},
+  ahora: number,
+  opciones: OpcionesTicket,
 ): Promise<TicketAccesoArca> {
-  const ahora = opciones.ahora ?? Date.now();
-  if (ticketCache && ticketCache.venceEn > ahora + 60_000) return ticketCache;
-  if (!/^\d{11}$/.test(credenciales.cuit)) throw new Error("La CUIT del emisor no tiene un formato válido");
   const tra = crearTra(ahora);
-  const cms = opciones.firmador
-    ? opciones.firmador(tra)
-    : firmarTra(tra, credenciales.certificadoPem, credenciales.clavePrivadaPem);
+  const cms = opciones.firmador ? opciones.firmador(tra) : firmarTra(tra, credenciales.certificadoPem, credenciales.clavePrivadaPem);
   const controlador = new AbortController();
   const temporizador = setTimeout(() => controlador.abort(), TIMEOUT_MS);
   try {
@@ -69,15 +116,127 @@ export async function obtenerTicketAcceso(
       signal: controlador.signal,
       cache: "no-store",
     });
-    if (!respuesta.ok) throw new Error(`WSAA respondió HTTP ${respuesta.status}`);
-    const resultado = valoresXml(await respuesta.text());
-    ticketCache = { token: resultado.token, sign: resultado.sign, venceEn: resultado.expirationTime };
-    return ticketCache;
+    const cuerpo = await respuesta.text();
+    if (!respuesta.ok) {
+      if (faultCode(cuerpo) === "coe.alreadyAuthenticated") throw new TicketWsaaVigente();
+      throw new Error("arca_wsaa_http_error");
+    }
+    const resultado = valoresXml(cuerpo);
+    return { token: resultado.token, sign: resultado.sign, venceEn: resultado.expirationTime };
   } finally {
     clearTimeout(temporizador);
   }
 }
 
-export function limpiarTicketAccesoParaTests(): void {
-  ticketCache = null;
+function identidadDesdeCredenciales(credenciales: CredencialesArca, permitirPemOpaco: boolean): IdentidadTicketArca {
+  let certificado: forge.pki.Certificate;
+  try {
+    certificado = forge.pki.certificateFromPem(credenciales.certificadoPem);
+  } catch {
+    if (permitirPemOpaco) {
+      return {
+        cuit: credenciales.cuit,
+        servicio: "wsfe",
+        huellaCertificado: createHash("sha256").update(credenciales.certificadoPem).digest("hex"),
+      };
+    }
+    throw new Error("arca_certificado_invalido");
+  }
+  const certificadoDer = forge.asn1.toDer(forge.pki.certificateToAsn1(certificado)).getBytes();
+  return {
+    cuit: credenciales.cuit,
+    servicio: "wsfe",
+    huellaCertificado: createHash("sha256").update(Buffer.from(certificadoDer, "binary")).digest("hex"),
+  };
+}
+
+type Reloj = () => number;
+
+async function leerVigente(identidad: IdentidadTicketArca, reloj: Reloj, persistencia: DependenciasPersistencia): Promise<TicketAccesoArca | null> {
+  const ticket = await persistencia.leer(identidad);
+  const ahora = reloj();
+  return ticketValido(ticket, ahora) ? { token: ticket.token, sign: ticket.sign, venceEn: ticket.venceEn } : null;
+}
+
+async function esperarTicket(
+  identidad: IdentidadTicketArca,
+  reloj: Reloj,
+  persistencia: DependenciasPersistencia,
+  esperar: (milisegundos: number) => Promise<void>,
+  reservaHasta: number | null,
+): Promise<TicketAccesoArca | null> {
+  const inicio = Date.now();
+  const presupuestoMs = typeof reservaHasta === "number" && Number.isFinite(reservaHasta)
+    ? Math.max(0, Math.min(ESPERA_RESERVA_MS, reservaHasta - reloj()))
+    : ESPERA_RESERVA_MS;
+  let esperaAcumuladaMs = 0;
+  while (esperaAcumuladaMs < presupuestoMs) {
+    const ticket = await leerVigente(identidad, reloj, persistencia);
+    if (ticket && ticket.venceEn > reloj()) return ticket;
+    const transcurridoMs = Math.max(0, Date.now() - inicio, esperaAcumuladaMs);
+    const restanteMs = presupuestoMs - transcurridoMs;
+    if (restanteMs <= 0) break;
+    const pausaMs = Math.min(INTERVALO_ESPERA_MS, restanteMs);
+    const ahoraAntesDeEsperar = Date.now();
+    await esperar(pausaMs);
+    esperaAcumuladaMs += pausaMs;
+    if (pausaMs >= INTERVALO_ESPERA_MS && Date.now() <= ahoraAntesDeEsperar) break;
+  }
+  const ticket = await leerVigente(identidad, reloj, persistencia);
+  return ticket && ticket.venceEn > reloj() ? ticket : null;
+}
+
+export async function obtenerTicketAcceso(credenciales: CredencialesArca, opciones: OpcionesTicket = {}): Promise<TicketAccesoArca> {
+  const reloj: Reloj = () => opciones.ahora ?? Date.now();
+  if (!/^\d{11}$/.test(credenciales.cuit)) throw new Error("arca_cuit_invalida");
+  const identidad = identidadDesdeCredenciales(credenciales, opciones.firmador !== undefined);
+  const persistencia = opciones.persistencia ?? {
+    leer: leerTicketArca, reservar: reservarTicketArca, guardar: guardarTicketArca, liberar: liberarReservaTicketArca,
+  };
+  const esperar = opciones.esperar ?? ((milisegundos: number) => esperarMs(milisegundos).then(() => undefined));
+  const existente = await leerVigente(identidad, reloj, persistencia);
+  if (existente && existente.venceEn > reloj() + MARGEN_RENOVACION_MS) return existente;
+
+  const propietario = (opciones.idReserva ?? randomUUID)();
+  const reserva = await persistencia.reservar(identidad, propietario, reloj());
+  const horaTrasReserva = reloj();
+  if (ticketValido(reserva, horaTrasReserva + MARGEN_RENOVACION_MS)) {
+    return { token: reserva.token, sign: reserva.sign, venceEn: reserva.venceEn };
+  }
+  if (reserva.propietario !== propietario) {
+    const horaActual = reloj();
+    const reutilizable = ticketValido(reserva, horaActual) ? { token: reserva.token, sign: reserva.sign, venceEn: reserva.venceEn } : null;
+    if (reutilizable) return reutilizable;
+    const esperado = await esperarTicket(identidad, reloj, persistencia, esperar, reserva.reservaHasta);
+    if (esperado) return esperado;
+    throw new Error("arca_ticket_espera_agotada");
+  }
+
+  let resultado: TicketAccesoArca | null = null;
+  try {
+    try {
+      console.info("[arca.wsaa] Solicitud de ticket iniciada");
+      const ticket = await pedirTicket(credenciales, reloj(), opciones);
+      if (!ticketValido(ticket, reloj() + MARGEN_RENOVACION_MS)) throw new Error("arca_wsaa_ticket_vencido");
+      try {
+        const guardadoEnBase = await persistencia.guardar(identidad, propietario, reserva.version, ticket, reloj());
+        if (!guardadoEnBase) console.error("[arca.wsaa] No se pudo persistir el ticket obtenido");
+      } catch {
+        console.error("[arca.wsaa] Falló el guardado del ticket obtenido");
+      }
+      resultado = ticket;
+    } catch (error) {
+      if (!(error instanceof TicketWsaaVigente)) throw error;
+      resultado = await leerVigente(identidad, reloj, persistencia);
+      if (!resultado) throw new Error("ticket_arca_ya_vigente");
+    }
+  } finally {
+    try {
+      await persistencia.liberar(identidad, propietario, reserva.version);
+    } catch {
+      console.error("[arca.wsaa] No se pudo liberar la reserva de renovación");
+    }
+  }
+  if (!resultado || !ticketValido(resultado, reloj())) throw new Error("arca_wsaa_ticket_vencido");
+  return resultado;
 }

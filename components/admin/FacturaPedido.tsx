@@ -46,6 +46,7 @@ function codigoError(codigo: string): string {
     rechazado: "ARCA rechazó la emisión. Revisá la información del pedido.",
     error: "No pudimos completar la operación. Intentá nuevamente.",
     ocupado: "El número fiscal está ocupado. Revisá la conciliación.",
+    ticket_arca_ya_vigente: "ARCA tiene un permiso de acceso vigente que el sistema no tiene guardado. Se podrá emitir cuando venza, hasta 12 horas.",
   };
   return mensajes[codigo] ?? "No pudimos completar la operación. Intentá nuevamente.";
 }

@@ -44,9 +44,32 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 | `c9ed0bb` | Checkout | En mobile se confirmaba sin ver el total y los radios de medio de pago medían 13 px. | El resumen va debajo del formulario en mobile; radios nativos sin estilo. | Total arriba del botón (solo bajo `lg`); radios de 20 px y opción elegida resaltada. | Capturas 360 px, E2E pedidos/carrito |
 | `c9ed0bb` | Tienda | El botón flotante de WhatsApp tapaba tarjetas y el formulario del checkout. | Botón de 56 px fijo en todas las páginas. | En mobile, 48 px y oculto en `/checkout`; pie con enlaces de 32 px de alto. | E2E estructura/ajustes (291 en total) |
 
+## 2026-12-09 · ARCA homologación con certificado real
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| `61043c6` | Facturación ARCA | "Confirmar y emitir" mostraba "No pudimos completar la operación" sin ningún log. | WSAA devuelve el ticket **escapado** dentro de `<loginCmsReturn>` del sobre SOAP; el código buscaba `<token>` literal (el mock del test repetía ese supuesto). Además, el error se descartaba sin registrarse. | Se lee y decodifica `loginCmsReturn`; el error HTTP de WSAA incluye su `faultstring`; emisión y reconciliación registran el motivo (`[arca.emitir]`, `[arca.reconciliar]`) sin credenciales. Tests con la forma real de la respuesta. | Diagnóstico local contra WSAA de homologación con el certificado del responsable; Vitest |
+
+## 2026-12-12 · Rechazo de WSFE por condición IVA del receptor
+
+En la prueba real de Preview del 2026-12-12, la emisión de LB-1013 (factura B a consumidor final) obtuvo `Resultado = R`. La resolución del intento quedó sin errores y no permitió ver el motivo, porque las observaciones de WSFE no se persistían.
+
+La causa fue que la solicitud no incluía `CondicionIVAReceptorId`, obligatorio en WSFEv1 desde el 1/12/2026 (RG 5616). Confirmada el 2026-12-12: con el campo agregado, WSFE homologación autorizó LB-1013 (factura B 00001-00000001, CAE obtenido). El manual oficial WSFEv1 v4.8, página 202, indica estos códigos de referencia:
+
+| Condición fiscal del receptor | Código `CondicionIVAReceptorId` |
+|---|---:|
+| Responsable inscripto | 1 |
+| Exento | 4 |
+| Consumidor final | 5 |
+| Monotributista | 6 |
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| `86ce89b` | Facturación ARCA | WSFE rechazó una factura B para consumidor final y la resolución no mostraba el motivo. | Faltaba `CondicionIVAReceptorId` (obligatorio desde el 1/12/2026, RG 5616). | Enviar la condición fiscal del receptor con el mapeo del manual; agregar `consultarCondicionesIvaReceptor` para consultar el catálogo oficial en homologación; persistir errores y observaciones en la resolución rechazada y registrar código y mensaje sin credenciales ni datos personales. | Tests unitarios con respuesta SOAP `Resultado = R`, observaciones dentro de `FECAEDetResponse` y XML de solicitud. Emisión real en el preview autorizada (2026-12-12); el ticket persistido se reutilizó desde otro despliegue sin pedir uno nuevo a WSAA. |
+
 ## Pendientes conocidos
 
-- ARCA en el preview: CUIT y punto de venta **ficticios** cargados solo para Preview (2026-12-08) para previsualizar; la emisión real requiere el certificado de homologación.
+- ARCA: emisión verificada en homologación (2026-12-12). El ticket de WSAA se persiste en `arca_access_tickets` (feature `arca-ticket-acceso`, migración `20261215123000`, aplicada en staging). Falta: certificado, CUIT y punto de venta de producción, y endpoints de producción de ARCA.
 
 ## Verificado en el preview (2026-12-08)
 

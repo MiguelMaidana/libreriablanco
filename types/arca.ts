@@ -60,14 +60,14 @@ export type ComprobanteArca = {
   attemptId?: string;
 };
 
-export type RespuestaArca<T> = { ok: true; data: T } | { ok: false; codigo: "no_encontrado" | "sin_permiso" | "sin_configuracion" | "invalido" | "ocupado" | "incierto" | "rechazado" | "error" };
+export type RespuestaArca<T> = { ok: true; data: T } | { ok: false; codigo: "no_encontrado" | "sin_permiso" | "sin_configuracion" | "invalido" | "ocupado" | "incierto" | "rechazado" | "ticket_arca_ya_vigente" | "error" };
 
 export type RespuestaWsfeArca = {
   resultado: "A" | "R";
   cae: string | null;
   vencimiento: string | null;
-  errores: string[];
-  observaciones: string[];
+  errores: { codigo: string | null; mensaje: string }[];
+  observaciones: { codigo: string | null; mensaje: string }[];
 };
 
 export type ConsultaWsfeArca = {

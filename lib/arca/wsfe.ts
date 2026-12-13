@@ -1,5 +1,6 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import type { AlicuotaIvaArca, DetalleFiscalArca, PedidoFacturacionArca, RespuestaWsfeArca, TipoComprobanteArca } from "@/types/arca";
+import { condicionIvaReceptorId } from "@/lib/arca/comprobante";
 import type { TicketAccesoArca } from "./wsaa";
 
 const URL_WSFE_HOMO = "https://wswhomo.afip.gov.ar/wsfev1/service.asmx";
@@ -48,12 +49,13 @@ function nodoAlicuotas(iva: TotalesComprobante["iva"]): string {
 
 export function armarSolicitudCaeXml(ticket: TicketAccesoArca, emisorCuit: string, solicitud: SolicitudCae): string {
   const { pedido, tipo, puntoVenta, numero, totales } = solicitud;
+  const condicionIvaId = condicionIvaReceptorId(pedido.condicionFiscal);
   const documentoTipo = pedido.tipoDocumento === "CUIT" ? 80 : pedido.tipoDocumento === "DNI" ? 96 : 99;
   const documentoNumero = pedido.numeroDocumento ?? "0";
   const campos = tipo === "C"
     ? { neto: totales.totalCentavos, iva: 0, exento: 0, ivaDetalle: [] }
     : { neto: totales.netoCentavos, iva: totales.ivaCentavos, exento: totales.exentoCentavos, ivaDetalle: totales.iva };
-  const detalle = `<ar:FECAEDetRequest><ar:Concepto>1</ar:Concepto><ar:DocTipo>${documentoTipo}</ar:DocTipo><ar:DocNro>${escapeXml(documentoNumero)}</ar:DocNro><ar:CbteDesde>${numero}</ar:CbteDesde><ar:CbteHasta>${numero}</ar:CbteHasta><ar:CbteFch>${solicitud.fechaEmision ?? fechaArca()}</ar:CbteFch><ar:ImpTotal>${centavosMoneda(totales.totalCentavos)}</ar:ImpTotal><ar:ImpTotConc>0.00</ar:ImpTotConc><ar:ImpNeto>${centavosMoneda(campos.neto)}</ar:ImpNeto><ar:ImpOpEx>${centavosMoneda(campos.exento)}</ar:ImpOpEx><ar:ImpIVA>${centavosMoneda(campos.iva)}</ar:ImpIVA><ar:ImpTrib>0.00</ar:ImpTrib><ar:MonId>PES</ar:MonId><ar:MonCotiz>1.000000</ar:MonCotiz>${nodoAlicuotas(campos.ivaDetalle)}</ar:FECAEDetRequest>`;
+  const detalle = `<ar:FECAEDetRequest><ar:Concepto>1</ar:Concepto><ar:DocTipo>${documentoTipo}</ar:DocTipo><ar:DocNro>${escapeXml(documentoNumero)}</ar:DocNro><ar:CbteDesde>${numero}</ar:CbteDesde><ar:CbteHasta>${numero}</ar:CbteHasta><ar:CbteFch>${solicitud.fechaEmision ?? fechaArca()}</ar:CbteFch><ar:ImpTotal>${centavosMoneda(totales.totalCentavos)}</ar:ImpTotal><ar:ImpTotConc>0.00</ar:ImpTotConc><ar:ImpNeto>${centavosMoneda(campos.neto)}</ar:ImpNeto><ar:ImpOpEx>${centavosMoneda(campos.exento)}</ar:ImpOpEx><ar:ImpIVA>${centavosMoneda(campos.iva)}</ar:ImpIVA><ar:ImpTrib>0.00</ar:ImpTrib><ar:MonId>PES</ar:MonId><ar:MonCotiz>1.000000</ar:MonCotiz><ar:CondicionIVAReceptorId>${condicionIvaId}</ar:CondicionIVAReceptorId>${nodoAlicuotas(campos.ivaDetalle)}</ar:FECAEDetRequest>`;
   return `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ar="${NS_WSFE}"><soap:Header/><soap:Body><ar:FECAESolicitar><ar:Auth><ar:Token>${escapeXml(ticket.token)}</ar:Token><ar:Sign>${escapeXml(ticket.sign)}</ar:Sign><ar:Cuit>${escapeXml(emisorCuit)}</ar:Cuit></ar:Auth><ar:FeCAEReq><ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>${puntoVenta}</ar:PtoVta><ar:CbteTipo>${tipoNumerico(tipo)}</ar:CbteTipo></ar:FeCabReq><ar:FeDetReq>${detalle}</ar:FeDetReq></ar:FeCAEReq></ar:FECAESolicitar></soap:Body></soap:Envelope>`;
 }
 
@@ -73,12 +75,18 @@ function texto(valor: unknown): string | null {
   return null;
 }
 
-function listaMensajes(xml: unknown, propiedadXml: string): string[] {
+type MensajeWsfe = { codigo: string | null; mensaje: string };
+
+function listaMensajes(xml: unknown, propiedadXml: string): MensajeWsfe[] {
   const nodo = encontrar(xml, propiedadXml);
   if (!nodo || typeof nodo !== "object") return [];
-  const elementos = (nodo as Record<string, unknown>).Err ?? (nodo as Record<string, unknown>).Obs;
+  const nombreElemento = propiedadXml === "Errors" ? "Err" : "Obs";
+  const elementos = (nodo as Record<string, unknown>)[nombreElemento];
   const lista = Array.isArray(elementos) ? elementos : elementos ? [elementos] : [];
-  return lista.map((elemento) => texto(encontrar(elemento, "Msg"))).filter((mensaje): mensaje is string => mensaje !== null);
+  return lista.map((elemento) => ({
+    codigo: texto(encontrar(elemento, "Code")),
+    mensaje: texto(encontrar(elemento, "Msg")) ?? "",
+  })).filter((mensaje) => mensaje.mensaje.length > 0);
 }
 
 async function soapRequest(accion: string, envelope: string, fetcher: typeof fetch): Promise<unknown> {
@@ -120,6 +128,33 @@ export async function obtenerUltimoAutorizado(
   const numero = Number(texto(encontrar(xml, "CbteNro")));
   if (!Number.isSafeInteger(numero) || numero < 0) throw new Error("WSFEv1 devolvió una numeración inválida");
   return numero;
+}
+
+export type CondicionIvaReceptorWsfe = { id: number; descripcion: string; clase: string };
+
+export async function consultarCondicionesIvaReceptor(
+  ticket: TicketAccesoArca,
+  cuit: string,
+  fetcher: typeof fetch = fetch,
+): Promise<CondicionIvaReceptorWsfe[]> {
+  const envelope = `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ar="${NS_WSFE}"><soap:Body><ar:FEParamGetCondicionIvaReceptor>${autenticacion(ticket, cuit)}</ar:FEParamGetCondicionIvaReceptor></soap:Body></soap:Envelope>`;
+  const xml = await soapRequest("FEParamGetCondicionIvaReceptor", envelope, fetcher);
+  const result = encontrar(xml, "ResultGet");
+  const nodo = result && typeof result === "object"
+    ? (result as Record<string, unknown>).CondicionIvaReceptor
+    : undefined;
+  const filas = Array.isArray(nodo) ? nodo : nodo ? [nodo] : [];
+  if (filas.length === 0) throw new Error("arca_condiciones_iva_receptor_ausentes");
+  return filas.map((fila) => {
+    const idTexto = texto(encontrar(fila, "Id"));
+    const id = idTexto === null ? NaN : Number(idTexto);
+    const descripcion = texto(encontrar(fila, "Desc"));
+    const clase = texto(encontrar(fila, "Cmp_Clase"));
+    if (idTexto === null || !idTexto.trim() || !Number.isSafeInteger(id) || !descripcion?.trim() || !clase?.trim()) {
+      throw new Error("arca_condiciones_iva_receptor_invalidas");
+    }
+    return { id, descripcion, clase };
+  });
 }
 
 export async function solicitarCae(
