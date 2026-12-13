@@ -462,7 +462,7 @@ export function FormularioCheckout({
           <button
             type="submit"
             disabled={enviando}
-            className="hidden rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:inline-flex"
+            className="hidden rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:inline-flex md:items-center md:justify-center"
           >
             {enviando
               ? metodoPago === "MERCADO_PAGO"

@@ -67,6 +67,12 @@ La causa fue que la solicitud no incluía `CondicionIVAReceptorId`, obligatorio 
 |---|---|---|---|---|---|
 | `86ce89b` | Facturación ARCA | WSFE rechazó una factura B para consumidor final y la resolución no mostraba el motivo. | Faltaba `CondicionIVAReceptorId` (obligatorio desde el 1/12/2026, RG 5616). | Enviar la condición fiscal del receptor con el mapeo del manual; agregar `consultarCondicionesIvaReceptor` para consultar el catálogo oficial en homologación; persistir errores y observaciones en la resolución rechazada y registrar código y mensaje sin credenciales ni datos personales. | Tests unitarios con respuesta SOAP `Resultado = R`, observaciones dentro de `FECAEDetResponse` y XML de solicitud. Emisión real en el preview autorizada (2026-12-12); el ticket persistido se reutilizó desde otro despliegue sin pedir uno nuevo a WSAA. |
 
+## 2026-12-12 · Botón de confirmar pedido descentrado en escritorio
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| pendiente | Checkout | En escritorio el texto de "Confirmar pedido" quedaba alineado a la izquierda (reportado por el responsable). | `a13ad6a` (experiencia mobile) ocultó el botón en mobile con `hidden md:inline-flex`; como flex, el texto pierde el centrado por defecto del botón. | `md:items-center md:justify-center`. | Medición en navegador a 1440 px: márgenes del texto 364/364 px |
+
 ## Pendientes conocidos
 
 - ARCA: emisión verificada en homologación (2026-12-12). El ticket de WSAA se persiste en `arca_access_tickets` (feature `arca-ticket-acceso`, migración `20261215123000`, aplicada en staging). Falta: certificado, CUIT y punto de venta de producción, y endpoints de producción de ARCA.
