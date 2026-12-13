@@ -278,6 +278,7 @@ const ESPERA_CONCILIACION_MS = 15_000;
 const PLAZO_INTENTO_MS = 30 * 60 * 1000;
 
 type IntentoConciliable = {
+  cancelled?: boolean;
   id: string;
   status: EstadoIntentoMercadoPago;
   created_at: string;
@@ -288,8 +289,9 @@ type IntentoConciliable = {
 type IntentoAbierto = IntentoConciliable & { order_number: string; public_token: string };
 
 function puedeVencer(intento: IntentoConciliable): boolean {
-  return (intento.status === "creating" || intento.status === "pending") &&
-    intento.payment_id === null && Date.parse(intento.created_at) <= Date.now() - PLAZO_INTENTO_MS;
+  return (intento.status === "creating" || intento.status === "pending" || intento.status === "uncertain") &&
+    intento.payment_id === null &&
+    (intento.cancelled === true || Date.parse(intento.created_at) <= Date.now() - PLAZO_INTENTO_MS);
 }
 
 export async function conciliarIntentoMercadoPago(
@@ -369,7 +371,8 @@ export async function buscarPagoPendienteMercadoPago(email: string): Promise<Pag
     return data as IntentoAbierto[];
   }
   let abiertos = await leerAbiertos();
-  const candidatos = abiertos.filter(puedeVencer);
+  const candidatos = abiertos.filter((intento) =>
+    puedeVencer(intento) || (intento.cancelled && (intento.status === "pending" || intento.status === "approved")));
   if (candidatos.length > 0 && mercadoPagoDisponible()) {
     const conciliar = crearConciliador(admin);
     for (const intento of candidatos) {
@@ -382,7 +385,14 @@ export async function buscarPagoPendienteMercadoPago(email: string): Promise<Pag
     abiertos = await leerAbiertos();
   }
   const abierto = abiertos[0];
-  return abierto ? { tipo: "pago-pendiente", numeroPedido: abierto.order_number, token: abierto.public_token } : null;
+  if (!abierto) return null;
+  const resultado: PagoPendienteMercadoPago = {
+    tipo: "pago-pendiente", numeroPedido: abierto.order_number, token: abierto.public_token,
+  };
+  if (abierto.cancelled && abierto.payment_id && (abierto.status === "pending" || abierto.status === "approved")) {
+    resultado.pedidoCancelado = true;
+  }
+  return resultado;
 }
 
 export async function procesarWebhookMercadoPago(

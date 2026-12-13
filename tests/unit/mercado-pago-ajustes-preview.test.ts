@@ -28,13 +28,36 @@ it("reconcilia todos los pagos encontrados y conserva el intento si la búsqueda
 });
 
 it.each([
-  { ...intento, status: "uncertain" as const },
+  { ...intento, status: "uncertain" as const, created_at: new Date().toISOString() },
   { ...intento, payment_id: "123" },
   { ...intento, created_at: new Date().toISOString() },
 ])("mantiene los intentos que no cumplen las reglas de vencimiento", async (candidato) => {
   const deps = { buscarPagos: vi.fn().mockResolvedValue([]), procesarPago: vi.fn(), vencer: vi.fn() };
   await conciliarIntentoMercadoPago(candidato, deps);
   expect(deps.vencer).not.toHaveBeenCalled();
+});
+
+it.each([
+  { cancelled: true, pago: null, falla: false },
+  { cancelled: true, pago: "approved", falla: false },
+  { cancelled: true, pago: "in_process", falla: false },
+  { cancelled: false, pago: null, falla: false },
+  { cancelled: false, pago: null, falla: true },
+])("concilia un intento incierto %o", async ({ cancelled, pago, falla }) => {
+  const results = pago ? [{ id: 123, external_reference: intento.id, status: pago }] : [];
+  const fetcher = vi.fn().mockResolvedValue(Response.json(
+    { results, paging: { total: results.length, offset: 0, limit: 50 } },
+    { status: falla ? 503 : 200 },
+  ));
+  const cliente = crearClienteMercadoPago({ accessToken: "TEST-ficticio", fetcher });
+  const deps = { buscarPagos: cliente.buscarPagosPorReferencia, procesarPago: vi.fn(), vencer: vi.fn() };
+  const operacion = conciliarIntentoMercadoPago({
+    ...intento, cancelled, status: "uncertain", created_at: cancelled ? new Date().toISOString() : intento.created_at,
+  }, deps);
+  if (falla) await expect(operacion).rejects.toThrow();
+  else await operacion;
+  if (pago) expect(deps.procesarPago).toHaveBeenCalledWith("123");
+  expect(deps.vencer).toHaveBeenCalledTimes(pago || falla ? 0 : 1);
 });
 
 it("una respuesta incompleta del proveedor no equivale a una búsqueda sin pagos", async () => {

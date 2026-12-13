@@ -413,7 +413,13 @@ Antes de crear otra preferencia, busca una existente por referencia. Si hay más
 
 La creación del primer intento ocurre junto con el pedido. Un bloqueo por email y las verificaciones de servidor impiden abrir otra compra mientras haya un pago Mercado Pago abierto para ese contacto. Con cualquiera de los dos medios, el checkout muestra el número de pedido y un enlace para retomarlo solo cuando coincide el email normalizado. La respuesta contiene únicamente el número y el token público del pedido.
 
-Al consultar el estado del pedido o comprobar si el email tiene un pago abierto, el servidor puede liberar intentos `creating` o `pending` que tengan al menos 30 minutos y carezcan de pago asociado. Primero busca por referencia externa y procesa los pagos encontrados con las reglas del webhook. Solo con una búsqueda exitosa y vacía pasa el intento a `failed`. La RPC verifica nuevamente la antigüedad y que el intento no haya cambiado durante la consulta. La operación se hace a demanda, sin cron. El pedido queda reintentable y el vencimiento local no cancela una preferencia que ya exista en Mercado Pago.
+Al consultar el estado del pedido o comprobar si el email tiene un pago abierto, el servidor puede liberar intentos `creating`, `pending` o `uncertain` que tengan al menos 30 minutos y carezcan de pago asociado. Primero busca por referencia externa y procesa los pagos encontrados con las reglas del webhook. Solo con una búsqueda exitosa y vacía pasa el intento a `failed`. La RPC verifica nuevamente la antigüedad y que el intento no haya cambiado durante la consulta. La operación se hace a demanda, sin cron. Un pedido nuevo queda reintentable y el vencimiento local no cancela una preferencia que ya exista en Mercado Pago.
+
+En pedidos cancelados, el checkout concilia de inmediato por email, incluso si el pago ya figura como aprobado. Si falta el webhook, la conciliación puede detectar una devolución o un contracargo y retirar ese bloqueo. Un pago aprobado sigue bloqueando ante una búsqueda vacía, fallida o incompleta y nunca vence por antigüedad. El pedido sigue cancelado.
+
+La RPC de consulta también registra incidencias por pago y tipo (`late_approval` o `cancelled_pending`) sin duplicarlas. Se conserva `live_payment` para revisar pagos reales. El responsable debe consultar la referencia en el detalle administrativo y verificar el estado en Mercado Pago antes de resolver el reclamo.
+
+En ambos medios de compra, el resultado `pago-pendiente` incluye `pedidoCancelado: true` solo para un pedido cancelado con pago asociado pendiente o aprobado. El aviso enlaza al pedido y abre WhatsApp con la plantilla general del comercio y el número de pedido. Si falta un número válido, enlaza a `/contacto`.
 
 El webhook implementa esta secuencia:
 

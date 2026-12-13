@@ -214,3 +214,8 @@ Rollback: si ya se emitió con esta versión, conservar el ticket y revertir la 
 - [ ] DEV — fecha: ____ · responsable: ____
 - [ ] QA/Preview — fecha: ____ · responsable: ____
 - [ ] PROD — fecha: ____ · responsable: ____
+
+## 2026-12-12 · Intentos abiertos de Mercado Pago
+
+- [ ] Aplicar `supabase/migrations/20261215124000_mp_intentos_abiertos.sql` después de `20261215123000_arca_ticket_acceso.sql` y antes del despliegue. Actualiza las RPC de conciliación y admite incidencias por pagos en proceso de pedidos cancelados.
+- [ ] Ejecutar pgTAP local y verificar en Preview la liberación sin pago, el bloqueo ante errores y las incidencias en el detalle del pedido.

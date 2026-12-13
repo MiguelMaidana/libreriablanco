@@ -63,5 +63,10 @@ export type ResultadoInicioPagoMercadoPago =
   | PagoPendienteMercadoPago
   | { tipo: "error"; token?: string };
 
-export type PagoPendienteMercadoPago = { tipo: "pago-pendiente"; numeroPedido: string; token: string };
+export type PagoPendienteMercadoPago = {
+  tipo: "pago-pendiente";
+  numeroPedido: string;
+  token: string;
+  pedidoCancelado?: true;
+};
 export type ResultadoConfirmacionTransferencia = import("./pedidos").ResultadoCheckout | PagoPendienteMercadoPago;
