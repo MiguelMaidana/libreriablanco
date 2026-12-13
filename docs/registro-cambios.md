@@ -71,7 +71,7 @@ La causa fue que la solicitud no incluía `CondicionIVAReceptorId`, obligatorio 
 
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
 |---|---|---|---|---|---|
-| pendiente | Checkout | En escritorio el texto de "Confirmar pedido" quedaba alineado a la izquierda (reportado por el responsable). | `a13ad6a` (experiencia mobile) ocultó el botón en mobile con `hidden md:inline-flex`; como flex, el texto pierde el centrado por defecto del botón. | `md:items-center md:justify-center`. | Medición en navegador a 1440 px: márgenes del texto 364/364 px |
+| `ba6b0e5` | Checkout | En escritorio el texto de "Confirmar pedido" quedaba alineado a la izquierda (reportado por el responsable). | `a13ad6a` (experiencia mobile) ocultó el botón en mobile con `hidden md:inline-flex`; como flex, el texto pierde el centrado por defecto del botón. | `md:items-center md:justify-center`. | Medición en navegador a 1440 px: márgenes del texto 364/364 px |
 
 ## Pendientes conocidos
 
