@@ -89,4 +89,4 @@ La causa fue que la solicitud no incluía `CondicionIVAReceptorId`, obligatorio 
 
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
 | --- | --- | --- | --- | --- | --- |
-| pendiente | Checkout | Un intento sin pago impedía incluso comprar por transferencia | El vencimiento excluía los intentos inciertos y no distinguía cancelaciones | Conciliar cancelados de inmediato e inciertos a los 30 minutos. Conservar el bloqueo y avisar en el panel ante pagos aprobados o en proceso en cancelados | Typecheck correcto. Vitest, pgTAP y E2E pendientes. |
+| pendiente | Checkout | Un intento sin pago impedía incluso comprar por transferencia | El vencimiento excluía intentos inciertos y la conciliación omitía aprobados de pedidos cancelados | Conciliar inciertos a los 30 minutos y cancelados de inmediato, incluso aprobados. Conservar `live_payment`, traducir el estado pendiente y ofrecer WhatsApp ante pagos de pedidos cancelados. | Typecheck correcto. Vitest, pgTAP y E2E pendientes de validación para esta corrección. |

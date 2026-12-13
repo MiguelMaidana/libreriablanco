@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AvisoPagoEnCurso } from "./AvisoPagoEnCurso";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { confirmarPedidoAction, iniciarPagoMercadoPagoAction } from "@/app/(store)/checkout/actions";
@@ -34,6 +35,8 @@ type Props = {
   pickupText: string;
   /** Enlace de WhatsApp para consultar por envío, ya armado; `null` si no hay número configurado. */
   urlConsultaEnvio: string | null;
+  numeroWhatsApp: string | null;
+  plantillaGeneral: string;
   contacto: { phone: string | null; email: string | null };
   mensajeNoDisponible: string;
 };
@@ -87,16 +90,6 @@ function mensajesDeCambios(cambios: CambioCarrito[], previas: readonly LineaCarr
   );
 }
 
-function mensajePagoEnCurso(numeroPedido: string, token: string): ReactNode {
-  return (
-    <>
-      Tenés un pago de Mercado Pago en curso para el pedido {numeroPedido}.{" "}
-      <Link href={`/compra-exitosa?token=${token}`} className="font-semibold underline">Retomalo desde tu pedido</Link>
-      {" "}o esperá unos minutos.
-    </>
-  );
-}
-
 /** Formulario de `/checkout`: datos del comprador, factura opcional y confirmación del pedido por una Server Action. */
 export function FormularioCheckout({
   compraHabilitada,
@@ -105,6 +98,8 @@ export function FormularioCheckout({
   openingHours,
   pickupText,
   urlConsultaEnvio,
+  numeroWhatsApp,
+  plantillaGeneral,
   contacto,
   mensajeNoDisponible,
 }: Props) {
@@ -214,7 +209,7 @@ export function FormularioCheckout({
               setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);
               return;
             case "pago-pendiente":
-              setMensajeGeneral(mensajePagoEnCurso(resultado.numeroPedido, resultado.token));
+              setMensajeGeneral(<AvisoPagoEnCurso pago={resultado} numeroWhatsApp={numeroWhatsApp} plantillaGeneral={plantillaGeneral} />);
               return;
             default:
               if ("token" in resultado && resultado.token) {
@@ -266,7 +261,7 @@ export function FormularioCheckout({
             setMensajeGeneral(MENSAJE_COMPRA_NO_DISPONIBLE);
             return;
           case "pago-pendiente":
-            setMensajeGeneral(mensajePagoEnCurso(resultado.numeroPedido, resultado.token));
+            setMensajeGeneral(<AvisoPagoEnCurso pago={resultado} numeroWhatsApp={numeroWhatsApp} plantillaGeneral={plantillaGeneral} />);
             return;
           case "compra-pausada":
             setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);

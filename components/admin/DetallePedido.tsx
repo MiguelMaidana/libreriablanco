@@ -28,7 +28,7 @@ const TIPOS_INCIDENCIA_MP: Record<string, string> = {
   amount_mismatch: "Importe distinto", currency_mismatch: "Moneda distinta",
   live_payment: "Pago real para revisión manual",
 };
-const ESTADOS_INCIDENCIA_MP: Record<string, string> = { opened: "Abierta", resolved: "Resuelta", closed: "Cerrada", additional_payment: "Pago adicional" };
+const ESTADOS_INCIDENCIA_MP: Record<string, string> = { pending: "Pendiente", opened: "Abierta", resolved: "Resuelta", closed: "Cerrada", additional_payment: "Pago adicional" };
 const textoMp = (mapa: Record<string, string>, valor: string | null | undefined) => (valor ? mapa[valor] ?? valor : "");
 
 export function DetallePedido({ pedido, permisos }: Props) {

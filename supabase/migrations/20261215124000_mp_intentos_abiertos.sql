@@ -1,7 +1,7 @@
 alter table public.mp_payment_incidents
   drop constraint mp_payment_incidents_kind_check,
   add constraint mp_payment_incidents_kind_check check (kind in
-    ('late_approval', 'refund', 'chargeback', 'claim', 'amount_mismatch', 'currency_mismatch', 'cancelled_pending'));
+    ('late_approval', 'refund', 'chargeback', 'claim', 'amount_mismatch', 'currency_mismatch', 'live_payment', 'cancelled_pending'));
 
 -- Cambia el resultado de la RPC para permitir conciliar cancelados sin esperar el plazo.
 drop function public.mp_pagos_abiertos_por_email(text);

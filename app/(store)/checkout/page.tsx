@@ -30,6 +30,8 @@ export default async function CheckoutPage() {
           openingHours={openingHours}
           pickupText={pickupText}
           urlConsultaEnvio={urlConsultaEnvio}
+          numeroWhatsApp={numeroWhatsApp}
+          plantillaGeneral={config.data.whatsappGeneralTemplate}
           contacto={{ phone, email }}
           mensajeNoDisponible={compraPausada ? MENSAJE_COMPRA_PAUSADA : MENSAJE_COMPRA_NO_DISPONIBLE}
         />

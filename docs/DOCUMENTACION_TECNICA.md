@@ -415,7 +415,11 @@ La creación del primer intento ocurre junto con el pedido. Un bloqueo por email
 
 Al consultar el estado del pedido o comprobar si el email tiene un pago abierto, el servidor puede liberar intentos `creating`, `pending` o `uncertain` que tengan al menos 30 minutos y carezcan de pago asociado. Primero busca por referencia externa y procesa los pagos encontrados con las reglas del webhook. Solo con una búsqueda exitosa y vacía pasa el intento a `failed`. La RPC verifica nuevamente la antigüedad y que el intento no haya cambiado durante la consulta. La operación se hace a demanda, sin cron. Un pedido nuevo queda reintentable y el vencimiento local no cancela una preferencia que ya exista en Mercado Pago.
 
-En pedidos cancelados, la consulta por email permite conciliar de inmediato. Una búsqueda fallida o incompleta mantiene el bloqueo. Si hay un pago aprobado o en proceso, la RPC conserva el bloqueo y registra en el detalle administrativo una incidencia por pago y tipo (`late_approval` o `cancelled_pending`). El pedido sigue cancelado.
+En pedidos cancelados, el checkout concilia de inmediato por email, incluso si el pago ya figura como aprobado. Si falta el webhook, la conciliación puede detectar una devolución o un contracargo y retirar ese bloqueo. Un pago aprobado sigue bloqueando ante una búsqueda vacía, fallida o incompleta y nunca vence por antigüedad. El pedido sigue cancelado.
+
+La RPC de consulta también registra incidencias por pago y tipo (`late_approval` o `cancelled_pending`) sin duplicarlas. Se conserva `live_payment` para revisar pagos reales. El responsable debe consultar la referencia en el detalle administrativo y verificar el estado en Mercado Pago antes de resolver el reclamo.
+
+En ambos medios de compra, el resultado `pago-pendiente` incluye `pedidoCancelado: true` solo para un pedido cancelado con pago asociado pendiente o aprobado. El aviso enlaza al pedido y abre WhatsApp con la plantilla general del comercio y el número de pedido. Si falta un número válido, enlaza a `/contacto`.
 
 El webhook implementa esta secuencia:
 
