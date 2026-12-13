@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActorFacturacionArca, PedidoFacturacionArca } from "@/types/arca";
 
 const dependencias = vi.hoisted(() => ({
@@ -35,6 +35,7 @@ const pedido: PedidoFacturacionArca = {
 };
 
 describe("rechazos de emisión de WSFE", () => {
+  afterEach(() => vi.restoreAllMocks());
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("ARCA_CUIT", "30123456789");
@@ -83,5 +84,18 @@ describe("rechazos de emisión de WSFE", () => {
     expect(dependencias.obtenerTicketAcceso).not.toHaveBeenCalled();
     expect(dependencias.obtenerUltimoAutorizado).not.toHaveBeenCalled();
     expect(dependencias.solicitarCae).not.toHaveBeenCalled();
+  });
+
+  it("no registra el documento completo aunque WSFE lo devuelva con separadores", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    dependencias.solicitarCae.mockResolvedValue({
+      resultado: "R", cae: null, vencimiento: null, errores: [],
+      observaciones: [{ codigo: "1001", mensaje: "Documento del receptor 12.345.678 no válido" }],
+    });
+    expect(await emitirFacturaConActor({ orderId: pedido.id, alicuotas: [] }, actor))
+      .toEqual({ ok: false, codigo: "rechazado" });
+    const log = JSON.stringify(errorLog.mock.calls);
+    expect(log).not.toContain("12.345.678");
+    expect(log).not.toContain("12345678");
   });
 });

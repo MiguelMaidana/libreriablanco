@@ -143,7 +143,11 @@ function motivoError(error: unknown): string {
 }
 
 function mensajeWsfeParaLog(mensaje: string, valoresSensibles: readonly (string | null)[]): string {
-  return valoresSensibles.reduce<string>((resultado, valor) => valor ? resultado.replaceAll(valor, "[redactado]") : resultado, mensaje);
+  const sinCredencialesLiterales = valoresSensibles.reduce<string>(
+    (resultado, valor) => valor ? resultado.replaceAll(valor, "[redactado]") : resultado,
+    mensaje,
+  );
+  return sinCredencialesLiterales.replace(/(?<!\d)\d(?:[\s\p{P}]*\d){6,}(?![\s\p{P}]*\d)/gu, "[redactado]");
 }
 
 function esTicketArcaVigente(error: unknown): boolean {

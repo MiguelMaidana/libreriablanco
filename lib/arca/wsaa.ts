@@ -1,4 +1,5 @@
 import "server-only";
+import { setTimeout as esperarMs } from "node:timers/promises";
 import { createHash, randomUUID } from "node:crypto";
 import forge from "node-forge";
 import {
@@ -157,33 +158,31 @@ async function leerVigente(identidad: IdentidadTicketArca, reloj: Reloj, persist
   return ticketValido(ticket, ahora) ? { token: ticket.token, sign: ticket.sign, venceEn: ticket.venceEn } : null;
 }
 
-function ticketVencido(ticket: { venceEn?: unknown } | null, ahora: number): boolean {
-  return typeof ticket?.venceEn === "number" && Number.isFinite(ticket.venceEn) && ticket.venceEn <= ahora;
-}
-
 async function esperarTicket(
   identidad: IdentidadTicketArca,
   reloj: Reloj,
   persistencia: DependenciasPersistencia,
   esperar: (milisegundos: number) => Promise<void>,
+  reservaHasta: number | null,
 ): Promise<TicketAccesoArca | null> {
-  const limite = Date.now() + ESPERA_RESERVA_MS;
-  while (Date.now() < limite) {
-    const guardado = await persistencia.leer(identidad);
-    const ahora = reloj();
-    if (ticketVencido(guardado, ahora)) return null;
-    const ticket = ticketValido(guardado, ahora)
-      ? { token: guardado.token, sign: guardado.sign, venceEn: guardado.venceEn }
-      : null;
+  const inicio = Date.now();
+  const presupuestoMs = typeof reservaHasta === "number" && Number.isFinite(reservaHasta)
+    ? Math.max(0, Math.min(ESPERA_RESERVA_MS, reservaHasta - reloj()))
+    : ESPERA_RESERVA_MS;
+  let esperaAcumuladaMs = 0;
+  while (esperaAcumuladaMs < presupuestoMs) {
+    const ticket = await leerVigente(identidad, reloj, persistencia);
     if (ticket && ticket.venceEn > reloj()) return ticket;
-    await esperar(Math.max(0, Math.min(INTERVALO_ESPERA_MS, limite - Date.now())));
+    const transcurridoMs = Math.max(0, Date.now() - inicio, esperaAcumuladaMs);
+    const restanteMs = presupuestoMs - transcurridoMs;
+    if (restanteMs <= 0) break;
+    const pausaMs = Math.min(INTERVALO_ESPERA_MS, restanteMs);
+    const ahoraAntesDeEsperar = Date.now();
+    await esperar(pausaMs);
+    esperaAcumuladaMs += pausaMs;
+    if (pausaMs >= INTERVALO_ESPERA_MS && Date.now() <= ahoraAntesDeEsperar) break;
   }
-  const guardado = await persistencia.leer(identidad);
-  const ahora = reloj();
-  if (ticketVencido(guardado, ahora)) return null;
-  const ticket = ticketValido(guardado, ahora)
-    ? { token: guardado.token, sign: guardado.sign, venceEn: guardado.venceEn }
-    : null;
+  const ticket = await leerVigente(identidad, reloj, persistencia);
   return ticket && ticket.venceEn > reloj() ? ticket : null;
 }
 
@@ -194,7 +193,7 @@ export async function obtenerTicketAcceso(credenciales: CredencialesArca, opcion
   const persistencia = opciones.persistencia ?? {
     leer: leerTicketArca, reservar: reservarTicketArca, guardar: guardarTicketArca, liberar: liberarReservaTicketArca,
   };
-  const esperar = opciones.esperar ?? ((milisegundos: number) => new Promise<void>((resolve) => setTimeout(resolve, milisegundos)));
+  const esperar = opciones.esperar ?? ((milisegundos: number) => esperarMs(milisegundos).then(() => undefined));
   const existente = await leerVigente(identidad, reloj, persistencia);
   if (existente && existente.venceEn > reloj() + MARGEN_RENOVACION_MS) return existente;
 
@@ -208,8 +207,7 @@ export async function obtenerTicketAcceso(credenciales: CredencialesArca, opcion
     const horaActual = reloj();
     const reutilizable = ticketValido(reserva, horaActual) ? { token: reserva.token, sign: reserva.sign, venceEn: reserva.venceEn } : null;
     if (reutilizable) return reutilizable;
-    if (ticketVencido(reserva, horaActual)) throw new Error("arca_ticket_espera_agotada");
-    const esperado = await esperarTicket(identidad, reloj, persistencia, esperar);
+    const esperado = await esperarTicket(identidad, reloj, persistencia, esperar, reserva.reservaHasta);
     if (esperado) return esperado;
     throw new Error("arca_ticket_espera_agotada");
   }

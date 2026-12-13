@@ -58,7 +58,7 @@ describe("clientes de homologación ARCA con respuestas simuladas", () => {
     expect(condicionIvaReceptorId(condicion)).toBe(codigo);
   });
 
-  it("corta la espera si el ticket vence mientras se obtiene la reserva", async () => {
+  it("espera al renovador si la reserva contiene un ticket vencido", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(ahora);
     const persistencia = crearPersistencia();
@@ -67,24 +67,39 @@ describe("clientes de homologación ARCA con respuestas simuladas", () => {
       return { token: "ticket-vencido", sign: "firma-vencida", venceEn: ahora + 1_000,
         obtenidoEn: ahora - 1_000, propietario: "otra-instancia", version: 1, reservaHasta: ahora + 30_000 };
     });
-    const esperar = vi.fn(async () => undefined);
-    await expect(obtenerTicketAcceso(credenciales, { persistencia, esperar })).rejects.toThrow("arca_ticket_espera_agotada");
-    expect(esperar).not.toHaveBeenCalled();
+    let fila: typeof ticketVigente | null = null;
+    persistencia.leer.mockImplementation(async () => fila ? { ...fila, obtenidoEn: ahora } : null);
+    const esperar = vi.fn(async (ms: number) => {
+      vi.setSystemTime(Date.now() + ms);
+      fila = { ...ticketVigente, token: "ticket-renovado", sign: "firma-renovada" };
+    });
+    await expect(obtenerTicketAcceso(credenciales, { persistencia, esperar }))
+      .resolves.toMatchObject({ token: "ticket-renovado", sign: "firma-renovada" });
+    expect(esperar).toHaveBeenCalledOnce();
+    expect(persistencia.liberar).not.toHaveBeenCalled();
   });
 
-  it("corta la espera si la relectura descubre que el ticket del otro consumidor venció", async () => {
+  it("sigue esperando si la relectura descubre que el ticket del otro consumidor venció", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(ahora);
     const persistencia = crearPersistencia();
     persistencia.reservar.mockResolvedValue({ token: null, sign: null, venceEn: null, obtenidoEn: null,
       propietario: "otra-instancia", version: 1, reservaHasta: ahora + 30_000 });
-    persistencia.leer.mockResolvedValueOnce(null).mockImplementation(async () => {
-      vi.setSystemTime(ahora + 2_000);
-      return { token: "ticket-vencido", sign: "firma-vencida", venceEn: ahora + 1_000, obtenidoEn: ahora - 1_000 };
+    let lecturas = 0;
+    persistencia.leer.mockImplementation(async () => {
+      lecturas += 1;
+      if (lecturas === 1) return null;
+      if (lecturas === 2) {
+        vi.setSystemTime(ahora + 2_000);
+        return { token: "ticket-vencido", sign: "firma-vencida", venceEn: ahora + 1_000, obtenidoEn: ahora - 1_000 };
+      }
+      return { ...ticketVigente, token: "ticket-renovado", sign: "firma-renovada", obtenidoEn: Date.now() };
     });
     const esperar = vi.fn(async () => undefined);
-    await expect(obtenerTicketAcceso(credenciales, { persistencia, esperar })).rejects.toThrow("arca_ticket_espera_agotada");
-    expect(esperar).not.toHaveBeenCalled();
+    await expect(obtenerTicketAcceso(credenciales, { persistencia, esperar }))
+      .resolves.toMatchObject({ token: "ticket-renovado", sign: "firma-renovada" });
+    expect(esperar).toHaveBeenCalledOnce();
+    expect(persistencia.liberar).not.toHaveBeenCalled();
   });
 
   it("reutiliza entre consumidores un ticket persistido fuera del margen", async () => {
