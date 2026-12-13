@@ -44,7 +44,7 @@ modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 
 En la prueba real de Preview del 2026-12-12, la emisión de LB-1013 (factura B a consumidor final) obtuvo `Resultado = R`. La resolución del intento quedó sin errores y no permitió ver el motivo, porque las observaciones de WSFE no se persistían.
 
-La causa probable es que la solicitud no incluyera `CondicionIVAReceptorId`. Sigue pendiente confirmarla contra la observación real de WSFE en homologación. El manual oficial WSFEv1 v4.8, página 202, indica estos códigos de referencia:
+La causa probable es que la solicitud no incluyera `CondicionIVAReceptorId`. Confirmada el 2026-12-12: con el campo agregado, WSFE homologación autorizó LB-1013 (factura B 00001-00000001, CAE obtenido). El manual oficial WSFEv1 v4.8, página 202, indica estos códigos de referencia:
 
 | Condición fiscal del receptor | Código `CondicionIVAReceptorId` |
 |---|---:|
@@ -55,7 +55,7 @@ La causa probable es que la solicitud no incluyera `CondicionIVAReceptorId`. Sig
 
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
 |---|---|---|---|---|---|
-| `86ce89b` | Facturación ARCA | WSFE rechazó una factura B para consumidor final y la resolución no mostraba el motivo. | Posible ausencia de `CondicionIVAReceptorId`; la causa real del rechazo no está confirmada. | Enviar la condición fiscal del receptor con el mapeo del manual; agregar `consultarCondicionesIvaReceptor` para consultar el catálogo oficial en homologación; persistir errores y observaciones en la resolución rechazada y registrar código y mensaje sin credenciales ni datos personales. | Tests unitarios con respuesta SOAP `Resultado = R`, observaciones dentro de `FECAEDetResponse` y XML de solicitud. Pendiente consultar el catálogo en homologación y confirmar la causa real. |
+| `86ce89b` | Facturación ARCA | WSFE rechazó una factura B para consumidor final y la resolución no mostraba el motivo. | Posible ausencia de `CondicionIVAReceptorId`; la causa real del rechazo no está confirmada. | Enviar la condición fiscal del receptor con el mapeo del manual; agregar `consultarCondicionesIvaReceptor` para consultar el catálogo oficial en homologación; persistir errores y observaciones en la resolución rechazada y registrar código y mensaje sin credenciales ni datos personales. | Tests unitarios con respuesta SOAP `Resultado = R`, observaciones dentro de `FECAEDetResponse` y XML de solicitud. Emisión real en el preview autorizada (2026-12-12); el ticket persistido se reutilizó desde otro despliegue sin pedir uno nuevo a WSAA. |
 
 ## Pendientes conocidos
 
