@@ -141,6 +141,7 @@ SKU y nombre de categoría tienen índices únicos normalizados. Las alícuotas 
 | `orders` | Pedido de un cliente, número correlativo, token público aleatorio, clave idempotente única, totales, medio de pago, estado, fechas, motivo de cancelación y versión. Guarda contacto y datos fiscales propios de esa compra. |
 | `order_items` | Líneas del pedido con referencias opcionales al catálogo y snapshots de nombre, SKU, variante, precio, costo e IVA. Cantidad entre 1 y 99; subtotal coherente con precio y cantidad. |
 | `order_status_history` | Transiciones con estado anterior/nuevo, fecha, motivo y origen. Las manuales tienen actor; las automáticas de Mercado Pago tienen referencia del proveedor. |
+| `order_refunds` | Una devolución total por pedido pagado cancelado. Conserva importe y medio del pedido, estado `PENDING`/`DONE`, creador y evidencia de cierre manual o de Mercado Pago. RLS habilitada, sin acceso de cliente. |
 | `withdrawal_requests` | Número ingresado, email, motivo y constancia. La atención agrega nota, responsable, fecha y vínculo al pedido cotejado en servidor. |
 
 `order_number_seq` genera números `LB-...` desde 1001. El correlativo no es una credencial de consulta y no debe interpretarse como numeración fiscal ni como una secuencia sin huecos.
@@ -351,6 +352,8 @@ Un pedido pagado crea una única fila privada en `order_refunds`, con estado `PE
 Para cancelar un pedido de Mercado Pago, el servidor consulta de nuevo todos sus pagos. Si la API falla o deja intentos abiertos, la operación se bloquea. La RPC compara bajo bloqueo la huella de intentos observada con la persistida y determina el pago principal mediante la referencia de la transición que confirmó el pedido. Si la referencia falta o es ambigua, requiere revisión. Un pago adicional no puede cerrar la devolución asociada al principal.
 
 El cierre automático de Mercado Pago exige moneda ARS e importe reintegrado verificado. En la respuesta de pago se toma `transaction_amount_refunded`; `transaction_amount` solo representa el cobro original. El campo `refunds` y el formato del importe del caso de contracargo no están confirmados en la documentación revisada, así que no se usan como evidencia. Un contracargo en `in_process` o `settled`, o cualquier evento sin importe verificado, conserva la devolución pendiente y registra una incidencia. El detalle del pedido y `/admin/devoluciones` muestran el seguimiento. Los pedidos pagados cancelados antes de esta migración no reciben filas retroactivas.
+
+El despliegue requiere aplicar en orden `20261215130000_cancelaciones_devoluciones.sql` y `20261215140000_cancelaciones_correcciones.sql`. Ambos pasos y sus verificaciones por ambiente se describen en [infraestructura](infraestructura.md) y en el [manifiesto de build](../build/manifest.md). Las migraciones no se aplican desde la aplicación.
 
 Clientes y configuración usan también control optimista por versión; las RPC devuelven la nueva versión directamente. La configuración de correo tiene su propio contador.
 
