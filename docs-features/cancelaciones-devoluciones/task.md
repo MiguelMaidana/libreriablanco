@@ -1,6 +1,6 @@
 # Feature: Cancelaciones y devoluciones (cancelaciones-devoluciones)
 
-Estado: Aprobado por el IA Maker (2026-12-12)  
+Estado: Aprobado por IA Maker  
 Fecha de creación: 2026-12-12  
 Última actualización: 2026-12-12
 
