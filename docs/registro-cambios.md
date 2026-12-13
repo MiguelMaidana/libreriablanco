@@ -84,3 +84,9 @@ La causa fue que la solicitud no incluía `CondicionIVAReceptorId`, obligatorio 
   real: el desarrollo y el QA pasaron en verde con mocks que repetían el mismo supuesto equivocado.
 - Probar en un ambiente desplegado (preview) detectó problemas que local no muestra: avisos que no llegan, protección del
   despliegue, credenciales del modelo nuevo.
+
+## 2026-12-12 · Intentos de Mercado Pago que bloqueaban compras
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+| --- | --- | --- | --- | --- | --- |
+| pendiente | Checkout | Un intento sin pago impedía incluso comprar por transferencia | El vencimiento excluía los intentos inciertos y no distinguía cancelaciones | Conciliar cancelados de inmediato e inciertos a los 30 minutos. Conservar el bloqueo y avisar en el panel ante pagos aprobados o en proceso en cancelados | Typecheck correcto. Vitest, pgTAP y E2E pendientes. |

@@ -413,7 +413,9 @@ Antes de crear otra preferencia, busca una existente por referencia. Si hay más
 
 La creación del primer intento ocurre junto con el pedido. Un bloqueo por email y las verificaciones de servidor impiden abrir otra compra mientras haya un pago Mercado Pago abierto para ese contacto. Con cualquiera de los dos medios, el checkout muestra el número de pedido y un enlace para retomarlo solo cuando coincide el email normalizado. La respuesta contiene únicamente el número y el token público del pedido.
 
-Al consultar el estado del pedido o comprobar si el email tiene un pago abierto, el servidor puede liberar intentos `creating` o `pending` que tengan al menos 30 minutos y carezcan de pago asociado. Primero busca por referencia externa y procesa los pagos encontrados con las reglas del webhook. Solo con una búsqueda exitosa y vacía pasa el intento a `failed`. La RPC verifica nuevamente la antigüedad y que el intento no haya cambiado durante la consulta. La operación se hace a demanda, sin cron. El pedido queda reintentable y el vencimiento local no cancela una preferencia que ya exista en Mercado Pago.
+Al consultar el estado del pedido o comprobar si el email tiene un pago abierto, el servidor puede liberar intentos `creating`, `pending` o `uncertain` que tengan al menos 30 minutos y carezcan de pago asociado. Primero busca por referencia externa y procesa los pagos encontrados con las reglas del webhook. Solo con una búsqueda exitosa y vacía pasa el intento a `failed`. La RPC verifica nuevamente la antigüedad y que el intento no haya cambiado durante la consulta. La operación se hace a demanda, sin cron. Un pedido nuevo queda reintentable y el vencimiento local no cancela una preferencia que ya exista en Mercado Pago.
+
+En pedidos cancelados, la consulta por email permite conciliar de inmediato. Una búsqueda fallida o incompleta mantiene el bloqueo. Si hay un pago aprobado o en proceso, la RPC conserva el bloqueo y registra en el detalle administrativo una incidencia por pago y tipo (`late_approval` o `cancelled_pending`). El pedido sigue cancelado.
 
 El webhook implementa esta secuencia:
 
