@@ -265,7 +265,8 @@ export async function conciliarPedidoParaCancelacion(orderId: string): Promise<{
   const { data: rows, error } = await admin.from("mp_payment_attempts").select("id,status,payment_id").eq("order_id", orderId).order("id");
   if (error) throw error;
   for (const row of rows ?? []) {
-    const ids = row.payment_id ? [row.payment_id] : await cliente.buscarPagosPorReferencia(row.id);
+    const ids = new Set(await cliente.buscarPagosPorReferencia(row.id));
+    if (row.payment_id) ids.add(row.payment_id);
     for (const id of ids) await crearServicioMercadoPago(crearDependenciasReales()).procesarWebhook("payment", id);
   }
   const { data: current, error: currentError } = await admin.from("mp_payment_attempts").select("id,status,payment_id").eq("order_id", orderId).order("id");
