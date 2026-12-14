@@ -32,8 +32,8 @@ async function comprar(page: Page, etiqueta: string) {
 }
 
 async function avanzarPedido(page: Page, accion: string, estado: string) {
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: accion }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sí, continuar" }).click();
   await expect(page.getByText(estado, { exact: true })).toBeVisible();
 }
 
@@ -103,9 +103,8 @@ test("QA-AP-04: confirmar y cancelar simultáneamente desde la misma versión de
   await expect(confirmar).toBeEnabled();
   await otraPestana.getByLabel("Motivo de cancelación").selectOption("ORDER_ERROR");
   await expect(cancelar).toBeEnabled();
-  page.once("dialog", (dialog) => dialog.accept());
-  otraPestana.once("dialog", (dialog) => dialog.accept());
   await Promise.all([confirmar.click(), cancelar.click()]);
+  await Promise.all([page, otraPestana].map(pestana => pestana.getByRole("dialog").getByRole("button", { name: "Sí, continuar" }).click()));
 
   const mensaje = "La información cambió mientras la editabas. Actualizá la página e intentá nuevamente.";
   await expect.poll(async () => (

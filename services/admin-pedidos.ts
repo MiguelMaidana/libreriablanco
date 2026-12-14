@@ -5,7 +5,7 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { calcularMetricasPedidos, filtrarVentasPeriodo, rangoPeriodo } from "@/services/admin-pedidos-metricas";
 import type { ClienteAdmin, ConfiguracionAdmin, DatosFiscalesClienteAdmin, MetricaPedidos, PaginaPedidosCliente, PedidoAdmin, PedidoDetalleAdmin, PeriodoPedidos, SolicitudAdmin, TransicionPedido } from "@/types/admin-pedidos";
 import { validarAtenderArrepentimiento, validarCancelacionPedido, validarEdicionCliente, validarFiltrosArrepentimientos, validarFiltrosPedidos, validarSeccionConfiguracion, validarTransicionPedido } from "@/lib/validations/admin-pedidos";
-import { listarPedidos, listarArrepentimientos, listarClientes, listarPedidosCliente, obtenerCliente, obtenerMetricasPedidos, obtenerPedido, leerConfiguracionAdmin, listarDevolucionesPendientes } from "./admin-pedidos-datos";
+import { listarPedidos, listarArrepentimientos, listarClientes, listarPedidosCliente, obtenerCliente, obtenerMetricasPedidos, obtenerPedido, leerConfiguracionAdmin, listarDevoluciones } from "./admin-pedidos-datos";
 import { conciliarPedidoParaCancelacion } from "@/services/mercado-pago";
 
 type ErrorOperacion = { ok: false; codigo: string; mensaje?: string; errores?: Record<string, string> };
@@ -129,10 +129,10 @@ export async function marcarDevolucionHecha(entrada: unknown): Promise<Resultado
   } catch (error) { return capturar(error); }
 }
 
-export async function cargarDevolucionesPendientes(pagina: number) {
+export async function cargarDevoluciones(estado: "PENDING" | "DONE", pagina: number) {
   const contexto = await exigirPermiso("ORDERS", "VIEW");
   if (!contexto) return { ok: false as const, codigo: "sin_permiso" };
-  try { return { ok: true as const, data: await listarDevolucionesPendientes(pagina) }; }
+  try { return { ok: true as const, data: await listarDevoluciones(estado, pagina) }; }
   catch (error) { return capturar(error); }
 }
 

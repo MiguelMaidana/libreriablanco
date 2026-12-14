@@ -190,21 +190,33 @@ export async function limpiarDatosDePrueba(): Promise<void> {
   exigirSupabaseLocal();
   const patron = `*@${DOMINIO_EMAIL_PRUEBA}`;
 
-  // Primero lo que referencia a orders sin cascada: solicitudes de arrepentimiento asociadas y facturas de prueba.
+  // También hay solicitudes de prueba sin pedido asociado.
   const solicitudesPrevias = await rest("servicio", "DELETE", `withdrawal_requests?email=like.${patron}`);
   expect(solicitudesPrevias.status, "limpiar withdrawal_requests").toBeLessThan(300);
-  const pedidos = filas((await rest("servicio", "GET", `orders?select=id&contact_email=like.${patron}`)).json);
+  const consulta = await rest("servicio", "GET", `orders?select=id&contact_email=like.${patron}`);
+  expect(consulta.status, "buscar pedidos de prueba").toBe(200);
+  const pedidos = filas(consulta.json);
   if (pedidos.length > 0) {
     const ids = pedidos.map((pedido) => String(pedido.id)).join(",");
-    const facturas = await rest("servicio", "DELETE", `arca_invoices?order_id=in.(${ids})`);
-    expect(facturas.status, "limpiar arca_invoices").toBeLessThan(300);
-    const items = await rest("servicio", "DELETE", `order_items?order_id=in.(${ids})`);
-    expect(items.status, "limpiar order_items").toBeLessThan(300);
+    // Un webhook puede estar asociado solo al intento, sin order_id.
+    const intentos = await rest("servicio", "GET", `mp_payment_attempts?select=id&order_id=in.(${ids})`);
+    expect(intentos.status, "buscar intentos de prueba").toBe(200);
+    const idsIntentos = filas(intentos.json).map(intento => String(intento.id));
+    if (idsIntentos.length) {
+      const eventos = await rest("servicio", "DELETE", `mp_webhook_events?order_id=is.null&attempt_id=in.(${idsIntentos.join(",")})`);
+      expect(eventos.status, "limpiar eventos de intentos de prueba").toBeLessThan(300);
+    }
+    // Devoluciones, incidencias y eventos pueden referenciar el intento de pago.
+    for (const tabla of [
+      "withdrawal_requests", "order_refunds", "mp_payment_incidents", "mp_webhook_events",
+      "mp_payment_attempts", "arca_invoices", "order_items",
+    ]) {
+      const resultado = await rest("servicio", "DELETE", `${tabla}?order_id=in.(${ids})`);
+      expect(resultado.status, `limpiar ${tabla}`).toBeLessThan(300);
+    }
     const borrados = await rest("servicio", "DELETE", `orders?id=in.(${ids})`);
     expect(borrados.status, "limpiar orders").toBeLessThan(300);
   }
   const clientes = await rest("servicio", "DELETE", `customers?email=like.${patron}`);
   expect(clientes.status, "limpiar customers").toBeLessThan(300);
-  const solicitudes = await rest("servicio", "DELETE", `withdrawal_requests?email=like.${patron}`);
-  expect(solicitudes.status, "limpiar withdrawal_requests").toBeLessThan(300);
 }
