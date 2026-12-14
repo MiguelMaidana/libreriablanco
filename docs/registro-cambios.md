@@ -7,6 +7,21 @@ desarrollo → documentación → QA). Surgen de la revisión del responsable y 
 **Criterio:** un ajuste chico y acotado (sin cambio de alcance ni de datos) se registra acá. Un cambio de alcance o de
 modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 
+## 2026-12-14 · Numeración tras rechazo de ARCA
+
+El índice único incluía comprobantes rechazados e impedía reservar el último autorizado más uno para otro pedido.
+La migración 20261215162500 excluye únicamente rejected, sin modificar filas. Conserva número y resolución en el
+intento. Una respuesta ambigua requiere conciliación. El rechazo habilita el registro manual o un nuevo intento
+con los datos válidos del pedido. El cambio no incorpora edición de la copia fiscal de la compra.
+
+El panel traduce 10069 sin publicar mensajes de WSFE, muestra la condición de IVA legible y bloquea alícuotas
+hasta habilitar la emisión. El checkout compara el CUIT normalizado con ARCA_CUIT en servidor para ambos medios.
+Los errores de reserva se registran con motivos controlados.
+
+Prueba prevista en arca-numeracion-rechazo.test.sql. Antes, la segunda reserva del 1 falla con 23505.
+Después, otro pedido autoriza el 1 y el original conserva el rechazo al reintentar con el 2.
+Typecheck correcto. Pendientes de ejecución pgTAP, E2E y Vitest (spawn EPERM), y de completar el build (Google Fonts).
+
 ## 2026-12-08 · Revisión del responsable y pruebas en el preview
 
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
