@@ -22,7 +22,7 @@ function cuitValido(numero: string): boolean {
 }
 
 /** La compra sin A ignora datos residuales. La misma validación corre en navegador y servidor. */
-export function validarCheckout(entrada: unknown): ResultadoValidacionCheckout {
+export function validarCheckout(entrada: unknown, cuitEmisor?: string): ResultadoValidacionCheckout {
   if (!esObjeto(entrada)) {
     return { ok: false, esBot: false, errores: { general: MENSAJES_VALIDACION.formularioInvalido } };
   }
@@ -46,6 +46,8 @@ export function validarCheckout(entrada: unknown): ResultadoValidacionCheckout {
     const numero = validarDocumento("CUIT", entrada.numeroDocumento);
     if (entrada.tipoDocumento !== "CUIT" || !numero.ok || !cuitValido(numero.valor)) {
       errores.numeroDocumento = "Ingresá un CUIT válido de 11 dígitos.";
+    } else if (numero.valor === cuitEmisor) {
+      errores.numeroDocumento = "El CUIT del comprador no puede ser el de la librería.";
     }
     const condicionFiscal = entrada.condicionFiscal;
     const razon = validarTexto(entrada.razonSocial, { etiqueta: "la razón social", maximo: LARGOS_MAXIMOS.razonSocial });

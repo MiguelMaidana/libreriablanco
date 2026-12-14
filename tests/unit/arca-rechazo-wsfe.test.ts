@@ -57,6 +57,30 @@ describe("rechazos de emisión de WSFE", () => {
     dependencias.actualizarIntentoEnBase.mockResolvedValue(undefined);
   });
 
+  it.each(["errores", "observaciones"])("traduce 10069 en %s sin publicar el mensaje fiscal", async (campo) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    dependencias.solicitarCae.mockResolvedValueOnce({
+      resultado: "R", errores: [], observaciones: [], [campo]: [{ codigo: "10069", mensaje: "DocNro 12345678" }],
+    });
+    expect(await emitirFacturaConActor({ orderId: pedido.id, alicuotas: [] }, actor)).toEqual({
+      ok: false, codigo: "rechazado", motivo: "ARCA 10069 · El CUIT del comprador no puede ser el de la librería.",
+    });
+  });
+
+  it("una aprobación incompleta sin comprobante consultable sigue bloqueando la serie", async () => {
+    dependencias.solicitarCae.mockResolvedValueOnce({ resultado: "A", cae: null, vencimiento: null });
+    expect(await emitirFacturaConActor({ orderId: pedido.id, alicuotas: [] }, actor)).toEqual({ ok: false, codigo: "incierto" });
+    expect(dependencias.actualizarIntentoEnBase).toHaveBeenCalledWith(actor.id, "intento-ficticio", "uncertain");
+  });
+
+  it("registra el conflicto de reserva antes de solicitar CAE", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    dependencias.reservarFacturaEnBase.mockRejectedValueOnce(new Error("arca_reserva_conflicto_unico"));
+    await emitirFacturaConActor({ orderId: pedido.id, alicuotas: [] }, actor);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("antes de solicitar"), "arca_reserva_conflicto_unico");
+    expect(dependencias.solicitarCae).not.toHaveBeenCalled();
+  });
+
   it("persiste y registra los códigos y mensajes de observaciones sin datos sensibles", async () => {
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const resultado = await emitirFacturaConActor({ orderId: pedido.id, alicuotas: [] }, actor);

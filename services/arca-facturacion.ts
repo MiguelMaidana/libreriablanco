@@ -1,3 +1,4 @@
+import { motivoRechazo } from "@/lib/arca/rechazo";
 import "server-only";
 import { exigirPermiso } from "@/lib/auth/sesion";
 import { adaptarDetalleSegunTipo, armarDetalleFiscal, construirTotalesWsfe, coincideComprobanteConsultado, condicionIvaReceptorId, seleccionarTipoComprobante, validarPedidoFacturable } from "@/lib/arca/comprobante";
@@ -251,7 +252,7 @@ export async function emitirFacturaConActor(
           await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "occupied", { occupied_by_other: true });
           return { ok: true, data: { requiereNuevaConfirmacion: true, estado: "requiere_revision" } };
         }
-        if (consulta.tipo === "inconcluso") {
+        if (consulta.tipo === "inconcluso" || respuesta.resultado !== "R") {
           await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "uncertain");
           return { ok: false, codigo: "incierto" };
         }
@@ -274,10 +275,13 @@ export async function emitirFacturaConActor(
           })),
         };
         console.error("[arca.emitir] ARCA rechazó el comprobante:", JSON.stringify(detalleRechazo));
-        await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "rejected", {
+        const resolucion = {
           errors: respuesta.errores,
           observations: respuesta.observaciones,
-        });
+        };
+        await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "rejected", resolucion);
+        const motivo = motivoRechazo(resolucion);
+        if (motivo) return { ok: false, codigo: "rechazado", motivo };
         return { ok: false, codigo: "rechazado" };
       }
       await actualizarIntentoEnBase(actor.id, reserva.attempt_id, "authorized", { cae: respuesta.cae, cae_expires_on: `${respuesta.vencimiento.slice(0, 4)}-${respuesta.vencimiento.slice(4, 6)}-${respuesta.vencimiento.slice(6, 8)}` });

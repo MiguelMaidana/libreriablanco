@@ -54,6 +54,7 @@ export type ComprobanteArca = {
   numero: number;
   cae: string | null;
   caeVencimiento: string | null;
+  motivoRechazo?: string;
   estado: "reservado" | "incierto" | "rechazado" | "autorizado" | "requiere_revision" | "ausente_confirmado";
   totalCentavos: number;
   detalles: DetalleFiscalArca[];
@@ -61,7 +62,7 @@ export type ComprobanteArca = {
   attemptId?: string;
 };
 
-export type RespuestaArca<T> = { ok: true; data: T } | { ok: false; codigo: "no_encontrado" | "sin_permiso" | "sin_configuracion" | "invalido" | "ocupado" | "incierto" | "rechazado" | "ticket_arca_ya_vigente" | "error" };
+export type RespuestaArca<T> = { ok: true; data: T } | { ok: false; motivo?: string; codigo: "no_encontrado" | "sin_permiso" | "sin_configuracion" | "invalido" | "ocupado" | "incierto" | "rechazado" | "ticket_arca_ya_vigente" | "error" };
 
 export type RespuestaWsfeArca = {
   resultado: "A" | "R";

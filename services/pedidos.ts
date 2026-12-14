@@ -50,7 +50,7 @@ export async function confirmarPedido(
   paymentMethod: "BANK_TRANSFER" | "MERCADO_PAGO" = "BANK_TRANSFER",
 ): Promise<ResultadoCheckout> {
   try {
-    const datos = validarCheckout(entrada);
+    const datos = validarCheckout(entrada, process.env.ARCA_CUIT?.trim());
     // Campo trampa lleno: no se crea nada y se responde el mismo error genérico (no revela el motivo).
     if (!datos.ok && datos.esBot) return RESPUESTA_ERROR;
 

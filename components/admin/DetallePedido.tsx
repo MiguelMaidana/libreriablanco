@@ -1,3 +1,4 @@
+import { ETIQUETAS_CONDICION_FISCAL } from "@/lib/content/compra";
 import Link from "next/link";
 import { AccionesPedido } from "@/components/admin/AccionesPedido";
 import { CLASE_ACCION } from "@/components/admin/estilos-acciones";
@@ -94,7 +95,7 @@ export function DetallePedido({ pedido, permisos, solicitudId }: Props) {
         <h2 id="datos-fiscales-pedido" className="font-heading text-lg font-bold">Datos fiscales informados al comprar</h2>
         <p>Tipo de documento: {pedido.datosFiscales.tipoDocumento ?? "Sin informar"}</p>
         <p>Número de documento: {pedido.datosFiscales.numeroDocumento ?? "Sin informar"}</p>
-        <p>Condición frente al IVA: {pedido.datosFiscales.condicionFiscal ?? "Sin informar"}</p>
+        <p>Condición frente al IVA: {Object.entries(ETIQUETAS_CONDICION_FISCAL).find(([codigo]) => codigo === pedido.datosFiscales?.condicionFiscal)?.[1] ?? "Sin informar"}</p>
         <p>Razón social: {pedido.datosFiscales.razonSocial ?? "Sin informar"}</p>
       </section>
 

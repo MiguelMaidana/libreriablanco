@@ -167,8 +167,10 @@ export async function solicitarCae(
   const resultado = texto(encontrar(xml, "Resultado"));
   const cae = texto(encontrar(xml, "CAE"));
   const vencimiento = texto(encontrar(xml, "CAEFchVto"));
+  if (resultado !== "A" && resultado !== "R") throw new Error("arca_resultado_inconcluso");
+  if (resultado === "R" && cae) throw new Error("arca_resultado_contradictorio");
   return {
-    resultado: resultado === "A" ? "A" : "R",
+    resultado,
     cae: resultado === "A" ? cae : null,
     vencimiento: resultado === "A" ? vencimiento : null,
     errores: listaMensajes(xml, "Errors"),

@@ -25,7 +25,7 @@ export default async function DetalleFacturaPage({ params }: { params: Promise<{
   }
   const items: ItemFacturaPanel[] = pedido.items.map((item) => ({ id: item.id, nombre: item.nombre, cantidad: item.cantidad, subtotalCentavos: item.subtotalCentavos, alicuotaSnapshot: item.alicuotaSnapshot }));
   const actual: FacturaPanelVista | null = ficha ? {
-    tipo: ficha.factura.tipo, puntoVenta: ficha.factura.puntoVenta, numero: ficha.factura.numero, cae: ficha.factura.cae,
+    motivoRechazo: ficha.factura.motivoRechazo, tipo: ficha.factura.tipo, puntoVenta: ficha.factura.puntoVenta, numero: ficha.factura.numero, cae: ficha.factura.cae,
     caeVencimiento: ficha.factura.caeVencimiento, estado: ficha.factura.estado, totalCentavos: ficha.factura.totalCentavos, detalles: ficha.factura.detalles,
   } : null;
   return <div className="flex w-full min-w-0 flex-col gap-5"><Link href="/admin/facturas" className="self-start font-semibold text-primary underline">← Volver a facturación</Link>
