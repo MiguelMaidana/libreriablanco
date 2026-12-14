@@ -6,6 +6,19 @@ import type { CondicionFiscal, TipoDocumento } from "@/types/pedidos";
 
 const PAGE_SIZE = 20;
 
+// Misma prioridad que mp_estado_publico. El historial conserva su orden original.
+export function intentoEfectivoMercadoPago(intentos: readonly IntentoPagoMercadoPagoAdmin[]) {
+  function prioridad(intento: IntentoPagoMercadoPagoAdmin) {
+    if (intento.referencia !== null && ["approved", "refunded", "charged_back"].includes(intento.estado)) return 2;
+    return ["pending", "uncertain", "creating"].includes(intento.estado) ? 1 : 0;
+  }
+  return intentos.reduce<IntentoPagoMercadoPagoAdmin | null>((mejor, actual) => {
+    if (!mejor) return actual;
+    const diferencia = prioridad(actual) - prioridad(mejor);
+    return diferencia > 0 || (diferencia === 0 && actual.numero > mejor.numero) ? actual : mejor;
+  }, null);
+}
+
 function unico<T>(data: T | T[] | null): T | null { return Array.isArray(data) ? data[0] ?? null : data; }
 function dinero(value: number | string | null): number { return value === null ? 0 : Number(value); }
 
@@ -172,9 +185,10 @@ export async function obtenerPedido(id: string, conCosto: boolean): Promise<Pedi
       completadaPor: refund.completed_by ? nombres.get(refund.completed_by) ?? "Usuario administrativo" : null,
       referencia: refund.completion_reference, origen: refund.completion_origin };
   }
+  const efectivo = intentoEfectivoMercadoPago(intentos);
   return { ...pedido, version: fila.version, customerId: fila.customer_id, historial, devolucion,
     medioPago: fila.payment_method,
-    pagoMercadoPago: fila.payment_method === "MERCADO_PAGO" ? { ultimoEstado: intentos.at(-1)?.estado ?? null, referencia: intentos.at(-1)?.referencia ?? null, intentos, incidencias } : null,
+    pagoMercadoPago: fila.payment_method === "MERCADO_PAGO" ? { ultimoEstado: efectivo?.estado ?? null, referencia: efectivo?.referencia ?? null, intentos, incidencias } : null,
     datosFiscales: { tipoDocumento: fila.billing_document_type ?? null, numeroDocumento: fila.billing_document_number ?? null,
       condicionFiscal: fila.billing_tax_condition ?? null, razonSocial: fila.billing_business_name ?? null } };
 }
