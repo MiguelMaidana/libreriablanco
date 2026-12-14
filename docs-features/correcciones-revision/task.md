@@ -4,6 +4,10 @@ Estado: Aprobado por IA Maker
 Fecha de creación: 2026-12-14  
 Última actualización: 2026-12-14
 
+Estado de implementación (revisión 2026-12-14): Integrada en `rehacer` por `cbe38b9`, con corrección de consulta de contracargos y QA en `8e2a983`. Los hallazgos incluidos de la revisión se implementaron; C-04 era falso positivo, C-08 corresponde al pase productivo y C-11 se resolvió en Factura A. Esta cabecera no registra nuevas aprobaciones ni firmas del kit.
+
+El alcance aprobado que sigue conserva el contexto de su relevamiento; las referencias a «hoy» describen ese momento.
+
 ## Resumen
 
 Corregir los problemas encontrados por la revisión de código (`/code-review`, nivel high) y la revisión de seguridad

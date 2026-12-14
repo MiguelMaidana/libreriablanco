@@ -1,6 +1,6 @@
 # Librería Blanco
 
-Tienda online y panel de administración para **Librería Blanco — Sucursal Murguiondo**, una librería escolar y comercial
+Tienda online y panel de administración para **Librería Blanco**, una librería escolar y comercial
 de barrio en Argentina (útiles, papelería, arte, mochilas y libros).
 
 El comprador navega el catálogo y compra **sin crear cuenta**, paga por **transferencia** o **Mercado Pago** y retira en el
@@ -10,7 +10,7 @@ local (los envíos se coordinan por WhatsApp). El comercio gestiona catálogo, p
 > **Estado:** la rama `rehacer` contiene la reconstrucción completa del sistema. Producción
 > (https://libreriablanco.vercel.app, rama `main`) todavía corre la versión anterior. Ver [Estado](#estado-y-hoja-de-ruta).
 
-Documentación revisada al **14/12/2026** contra `rehacer` (`bd308ad`). Staging tiene 19 migraciones aplicadas hasta `20261215150000_mp_pago_tras_rechazo`, según el parte operativo del responsable; el Preview vigente usa `rehacer`.
+Documentación revisada al **14/12/2026** contra `rehacer` (`eeaeb4e`). Staging tiene 26 migraciones aplicadas hasta `20261215165000_qa_legal`, según el parte operativo del responsable; el Preview vigente usa `rehacer`.
 
 ---
 
@@ -19,18 +19,20 @@ Documentación revisada al **14/12/2026** contra `rehacer` (`bd308ad`). Staging 
 **Tienda pública**
 - Inicio con destacados, ofertas, novedades y categorías; tienda con búsqueda, filtros y orden.
 - Ficha de producto con variantes (p. ej. rayado / cuadriculado) y disponibilidad.
-- Carrito persistente y checkout como invitado, con datos de facturación opcionales.
+- Carrito persistente y checkout como invitado, con solicitud opcional de factura A (CUIT validado, razón social y condición fiscal).
 - Pago por transferencia (comprobante por WhatsApp) o Mercado Pago Checkout Pro.
-- Contacto, preguntas frecuentes, botón de arrepentimiento y modo "compra pausada".
+- Contacto, preguntas frecuentes, términos y privacidad (borradores), identificación del proveedor, Data Fiscal y enlaces de reclamos.
+- BOTÓN DE ARREPENTIMIENTO visible desde el inicio, constancia por pantalla y correo, precio sin impuestos nacionales y modo "compra pausada".
 - Navegación inferior mobile, acciones de compra persistentes y manifest para agregar la tienda a inicio según el navegador; sin modo offline.
 
 **Panel de administración** (`/admin`)
 - Acceso con contraseña temporal y cambio obligatorio; usuarios y roles con permisos por módulo y acción.
 - Catálogo: productos, variantes, fotos, precios y costos (con permiso propio), historial de precios, carga por planilla CSV y categorías.
 - Pedidos: estados **Nuevo → Confirmado → Finalizado**, cancelación con motivo y permiso propio para pedidos pagados, historial, pagos de Mercado Pago e incidencias.
-- Devoluciones pendientes: registro manual del reintegro realizado y cierre automático con evidencia completa de Mercado Pago; arrepentimientos vinculados a la cancelación.
+- Devoluciones con vistas Pendientes/Hechas: registro manual del reintegro realizado y cierre automático con evidencia completa de Mercado Pago; arrepentimientos vinculados a la cancelación.
 - Clientes con historial de compras; solicitudes de arrepentimiento.
-- Facturación ARCA en homologación: opcional por pedido, revisión del IVA, ticket de acceso persistente, comprobante privado imprimible con QR y pendientes de facturar.
+- Facturación ARCA A/B en homologación: revisión de IVA, ticket persistente, comprobante privado con CAE/QR, estado fiscal por pedido, marcas Comprobante en caja / No se factura, revisión por doble comprobante y resumen por fecha de cobro.
+- Libro de quejas con registro de respuesta, constancias por correo y calendario de feriados para vencimientos.
 - Dashboard con indicadores por período; configuración de la tienda, mensajes de WhatsApp y avisos por mail.
 
 **Avisos por mail** (Resend): aviso a la librería por cada pedido nuevo; mail al comprador listo para habilitar con dominio propio.
@@ -89,7 +91,7 @@ components/           UI: store/, admin/, shared/
 services/             Lógica de negocio y acceso a datos (servidor)
 lib/                  Validaciones, contenido, auth, clientes de Supabase, ARCA, Mercado Pago, mails
 types/ · utils/       Tipos de dominio y utilidades
-supabase/migrations/  Esquema SQL versionado y correcciones, en orden por nombre (19 archivos)
+supabase/migrations/  Esquema SQL versionado y correcciones, en orden por nombre (26 archivos)
 supabase/tests/       Tests pgTAP
 tests/unit · tests/e2e  Vitest y Playwright
 build/                Pasos operativos por ambiente y manifest de despliegue
@@ -100,6 +102,7 @@ docs/                 Documentación del proyecto
 
 | Documento | Contenido |
 |---|---|
+| [Guía de uso](docs/GUIA_DE_USO.md) | Pasos para la dueña y el equipo: pedidos, facturación, catálogo, reclamos y preparación de apertura |
 | [Documentación técnica](docs/DOCUMENTACION_TECNICA.md) | Arquitectura, modelo de datos, seguridad y permisos, flujos clave, integraciones, testing |
 | [Documentación funcional](docs/DOCUMENTACION_FUNCIONAL.md) | Recorrido de cada pantalla de la tienda y del panel, para el comercio |
 | [Infraestructura y despliegue](docs/infraestructura.md) | Ambientes, bases de datos, variables por ambiente y reglas para no afectar producción |
@@ -127,12 +130,19 @@ El flujo del kit exige relevamiento, plan firmado por el responsable, desarrollo
 
 Integrado en `rehacer`: tienda, compra como invitado, panel, experiencia mobile, ARCA en homologación con ticket persistente, correo, Mercado Pago de prueba con conciliación activa, manejo de intentos abiertos y pago tras rechazo, cancelaciones/devoluciones. El historial registra una factura B autorizada y ticket reutilizado entre despliegues el 12/12/2026. No implica habilitación fiscal ni cobros reales en producción.
 
-Pendiente:
-- Confirmar la matriz manual completa del Preview actual: webhook/retorno, intentos, pagos tras rechazo y reintegros; ampliar los escenarios fiscales de homologación ARCA.
-- `factura-a-control-fiscal`: task aprobada, implementación pendiente en este corte. `fix/devoluciones-ui` está en paralelo y queda fuera de esta documentación.
-- Dominio propio verificado en Resend (habilita el mail al comprador).
-- Datos reales del comercio, textos legales (términos, privacidad, datos del vendedor) y notas de crédito.
-- Plan de pase a producción y migración de la base anterior.
+También están integrados los ajustes de devoluciones (`9fafb89`), correcciones de revisión (`cbe38b9`), Factura A y control fiscal (`ecba11f`), numeración ARCA tras rechazo (`cf8ea83`) y cumplimiento legal (`eeaeb4e`). El checkout no revela números ni enlaces de pedidos por ingresar un email. Los textos jurídicos requieren aprobación profesional.
+
+## Pendientes para producción
+
+- ARCA: certificado y punto de venta propio para web services, distinto del de Comprobantes en Línea; habilitación productiva del módulo, hoy fijo en homologación.
+- Mercado Pago: credenciales reales y habilitación productiva; el módulo actual está limitado a pruebas.
+- Resend: dominio y remitente propios verificados; probar entrega y encender mail al cliente.
+- Aprobar el plan de migraciones y traslado de datos a producción con respaldo y recuperación, sin seed remoto.
+- Reemplazar datos **(ejemplo)**, revisar textos legales con abogado, Data Fiscal real e inscripción AAIP.
+- Confirmar con el contador formato de facturas, otros tributos y domicilio del receptor en Factura A (todavía no incorporado).
+- Cotejar feriados del año actual y de 2027 y completar recorridos manuales de compra, cobro, facturación, devolución y atención.
+
+Detalle y responsables en [Infraestructura](docs/infraestructura.md#pendientes-para-producción); resumen para el equipo en la [Guía de uso](docs/GUIA_DE_USO.md#12-pendientes-antes-de-abrir-al-público).
 
 ---
 

@@ -1,15 +1,15 @@
 # Infraestructura y despliegue — Librería Blanco
 
-Estado al 2026-12-14, revisión documental sobre `rehacer` (`bd308ad`). Este documento describe **dónde vive cada cosa**, qué ambiente usa qué base y cómo se despliega.
+Estado al 2026-12-14, revisión documental sobre `rehacer` (`eeaeb4e`). Este documento describe **dónde vive cada cosa**, qué ambiente usa qué base y cómo se despliega.
 **Nunca** se escriben aquí valores de claves, contraseñas ni tokens: solo nombres de variables y dónde se cargan.
 
-El parte operativo de la sesión del IA Maker informa **19 migraciones aplicadas en staging**, hasta `20261215150000_mp_pago_tras_rechazo`, y Preview vigente desde **`rehacer`**. El repositorio contiene esos 19 archivos en el mismo orden. Esta revisión no consultó Vercel ni Supabase remoto; la vigencia de las variables cargadas y las verificaciones manuales no informadas quedan **a confirmar**. Los datos de cuentas/proveedores del historial conservan su fecha de comprobación.
+El parte de entrega de esta sesión informa **26 migraciones aplicadas en staging**, hasta `20261215165000_qa_legal`, y Preview vigente desde **`rehacer`**. El repositorio contiene esos 26 archivos en el mismo orden. Esta revisión no consultó Vercel ni Supabase remoto; la vigencia de las variables cargadas y las verificaciones manuales no informadas quedan **a confirmar**. Los datos de cuentas/proveedores del historial conservan su fecha de comprobación.
 
 ## Mapa general
 
 | Pieza | Producción | Staging / Preview | Local |
 |---|---|---|---|
-| Código | GitHub `MiguelMaidana/libreriablanco`, rama **`main`** (versión anterior) | Preview vigente: **`rehacer`** (reconstrucción) | Checkout de trabajo; esta revisión usa `docs/actualizacion` desde `bd308ad` |
+| Código | GitHub `MiguelMaidana/libreriablanco`, rama **`main`** (versión anterior) | Preview vigente: **`rehacer`** (reconstrucción) | Checkout de trabajo; esta revisión usa `docs/entrega-usuario` desde `eeaeb4e` |
 | Sitio | Vercel `libreriablanco` → https://libreriablanco.vercel.app | Vercel `libreriablanco`, deploys de **Preview** por rama | `corepack pnpm dev` → http://localhost:3000 |
 | Base de datos | Supabase **`libreriablanco`** (`mjnfhedqhftwuakgnvmj`, us-west-2) — esquema de la **versión anterior** | Supabase **`libreriablanco-staging`** (`blnizujzmgsvadreedyi`, Americas) — esquema de `rehacer` | Supabase local (Docker, CLI 3.4 vía `corepack pnpm exec supabase`) |
 | Organización Supabase | `MiguelMaidana's Org` (plan Free, 2 proyectos activos) | idem | — |
@@ -50,13 +50,20 @@ Sin las variables necesarias de ARCA la facturación informa falta de configurac
 
 ## Operaciones frecuentes
 
-**Migraciones ya aplicadas en staging:** el parte del IA Maker registra 19 hasta `20261215150000_mp_pago_tras_rechazo`. Incluye el ticket ARCA, intentos abiertos, cancelaciones y sus correcciones; no están pendientes de aplicación. El tramo final, después de `20261215122000_mercado_pago_ajustes_preview.sql`, es:
+**Migraciones ya aplicadas en staging:** el parte del IA Maker registra 19 hasta `20261215165000_qa_legal`. Incluye ticket ARCA, intentos abiertos, cancelaciones, correcciones de revisión, control fiscal, numeración tras rechazo y cumplimiento legal; no están pendientes de aplicación. El tramo final, después de `20261215122000_mercado_pago_ajustes_preview.sql`, es:
 
 1. `20261215123000_arca_ticket_acceso.sql`.
 2. `20261215124000_mp_intentos_abiertos.sql`.
 3. `20261215130000_cancelaciones_devoluciones.sql`.
 4. `20261215140000_cancelaciones_correcciones.sql`.
 5. `20261215150000_mp_pago_tras_rechazo.sql`.
+6. `20261215160000_mp_cancelados_email.sql`.
+7. `20261215161000_mp_aprobacion_reemplazo.sql`.
+8. `20261215162000_factura_a_control_fiscal.sql`.
+9. `20261215162500_arca_numeracion_rechazo.sql`.
+10. `20261215163000_cumplimiento_legal.sql`.
+11. `20261215164000_datos_emisor.sql`.
+12. `20261215165000_qa_legal.sql`.
 
 El SQL vive únicamente en `supabase/migrations/`; la secuencia completa está en [Documentación técnica](DOCUMENTACION_TECNICA.md#82-secuencia-sql-vigente). Aplicación y validación funcional son pasos diferentes: completar las comprobaciones de [cancelaciones/devoluciones](../build/2026-12-12-cancelaciones-devoluciones/02-validar-circuito.md) y del manifiesto que no tengan evidencia. El responsable debe reconciliar sus casillas con este parte operativo; esta sesión no las modifica. No aplicar estas migraciones en Production, cuya base conserva el esquema anterior.
 
@@ -123,9 +130,26 @@ Después verificar nuevamente los rangos e iniciar Supabase. No borrar exclusion
 | 2026-12-08 | Vercel: variables de staging cargadas por el responsable **solo para Preview** (URL, publishable key, secret key como Sensitive), según el registro histórico. Vigencia y tipo actuales: a confirmar. |
 | 2026-12-08 | Primer push de la rama `rehacer` a GitHub (sin tocar `main`); Vercel genera el deploy de Preview. |
 | 2026-12-08 | Creado Supabase `libreriablanco-staging` (el responsable definió la contraseña). Aplicadas las 12 migraciones de `rehacer` y el seed de ejemplo; `migration list` local = remoto. |
-| 2026-12-14 | Parte operativo del IA Maker: staging con 19 migraciones, hasta `20261215150000_mp_pago_tras_rechazo`; Preview vigente desde `rehacer`. Sin nueva consulta remota en esta revisión. |
+| 2026-12-14 | Parte anterior del IA Maker: staging con 19 migraciones, hasta `20261215150000_mp_pago_tras_rechazo`; Preview desde `rehacer`. Registro histórico previo a esta entrega. |
+| 2026-12-14 | Parte de entrega de esta sesión: staging con 26 migraciones hasta `20261215165000_qa_legal`; documentación contrastada con `eeaeb4e`. Sin nueva consulta remota. |
 
-## Pendientes
+## Pendientes para producción
+
+| Pendiente | Responsable y condición de cierre |
+|---|---|
+| ARCA productivo | Responsable fiscal/técnico: certificado y punto de venta propio para web services, distinto del de Comprobantes en Línea. Preparar habilitación productiva: los endpoints actuales siguen en homologación; cambiar credenciales no basta. |
+| Mercado Pago real | Responsable técnico y comercio: credenciales reales y habilitación del flujo productivo. El modo actual exige cuentas de prueba. Validar webhook, retorno, conciliación e incidencias. |
+| Resend | Comercio y responsable técnico: verificar dominio y remitente propios, probar entrega, luego encender mail al cliente. Verificar constancias legales aunque el interruptor comercial esté apagado. |
+| Migraciones y datos | Responsable del pase: plan aprobado para el esquema anterior, orden de las 26 migraciones, traslado de datos, respaldo, recuperación y ventana coordinada. No aplicar directamente la secuencia sobre la base anterior ni usar seed remoto. |
+| Textos legales | Abogado y comercio: aprobar términos, privacidad, plazos y atención de reclamos; revisar acuerdos de tratamiento con proveedores. Los textos actuales son borradores. |
+| Identificación y Data Fiscal | Comercio: reemplazar todos los datos **(ejemplo)** y obtener/cargar el enlace real de Data Fiscal del dominio de producción. |
+| AAIP | Comercio con asesoramiento jurídico: gestionar inscripción de la base de datos y actualizar la referencia en privacidad al acreditarse. |
+| Comprobantes | Contador: confirmar formato A/B, IVA, otros tributos y domicilio del receptor en Factura A, todavía no incorporado. Definir criterio de marcas manuales y tratamiento de notas de crédito fuera del sistema. |
+| Feriados | Responsable de atención: cotejar el año actual y 2027 contra calendario oficial y traslados. Confirmar cada año en Configuración; cualquier cambio exige nuevo cotejo. |
+
+La preparación detallada de cumplimiento legal está en [validación por ambiente](../build/2026-12-14-cumplimiento-legal/01-validacion-manual.md). Antes del pase de control fiscal, pausar compras y emisiones, drenar operaciones en vuelo y desplegar una versión compatible con la firma fiscal actual; seguir [validación de control fiscal](../build/2026-12-15-factura-a-control-fiscal/01-validacion.md). No ejecutar estos pasos desde la sesión de redacción.
+
+### Seguimiento operativo
 
 - A confirmar: matriz manual completa del Preview actual para cancelaciones, reintegros, pago tras rechazo y recepción del webhook; actualizar las evidencias operativas de build por el responsable.
 - **Rotación recomendada:** la secret key de staging cargada en Preview quedó visible en una captura compartida durante la
@@ -134,4 +158,4 @@ Después verificar nuevamente los rangos e iniciar Supabase. No borrar exclusion
 - Pasar `SUPABASE_SERVICE_ROLE_KEY` de producción a tipo Sensitive (requiere reingresar el valor).
 - A confirmar: vigencia de variables, remitente/destinatarios Resend y administración inicial de staging. El historial ya registra pruebas de Mercado Pago y factura B de ARCA; no tratarlas como integraciones sin probar.
 - El proyecto no tiene MCP habilitados según `AGENTS.md`; cualquier cambio requiere decisión del responsable.
-- Plan de pase a producción: migración de datos de la base vieja, dominio propio y verificación en Resend.
+- Registrar responsable, versión y evidencia de cierre de cada pendiente de producción antes de habilitar la apertura.
