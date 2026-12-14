@@ -2,7 +2,7 @@
 
 Cómo levantar el proyecto en tu máquina. El contexto general del proyecto está en `AGENTS.md`.
 
-Revisión al 14/12/2026 contra `rehacer` (`bd308ad`): 19 migraciones, cancelaciones/devoluciones, conciliación de Mercado Pago, ticket ARCA persistente y experiencia mobile integrados. Estado remoto y preparación de integraciones: [Infraestructura](infraestructura.md).
+Revisión al 14/12/2026 contra `rehacer` (`eeaeb4e`): 26 migraciones, cancelaciones/devoluciones, conciliación de Mercado Pago, ticket ARCA persistente, experiencia mobile, Factura A/control fiscal, correcciones de revisión y cumplimiento legal integrados. Estado remoto y preparación de integraciones: [Infraestructura](infraestructura.md).
 
 ## Requisitos
 
@@ -99,11 +99,13 @@ $proyectosE2e = @(
   'mutaciones-admin-catalogo-qa'
   'mutaciones-admin-pedidos'
   'mutaciones-admin-facturas'
+  'mutaciones-control-fiscal'
   'mutaciones-admin-pedidos-qa'
   'mutaciones-mercado-pago-admin'
   'mutaciones-cancelaciones-devoluciones'
   'mutaciones-notificaciones-mail'
   'mutaciones-notificaciones-mail-concurrencia'
+  'mutaciones-cumplimiento-legal'
 )
 foreach ($proyectoE2e in $proyectosE2e) {
   corepack pnpm test:e2e "--project=$proyectoE2e" --no-deps --workers=1
@@ -111,7 +113,7 @@ foreach ($proyectoE2e in $proyectosE2e) {
 }
 ```
 
-La cadena efectiva empieza en `chromium → mutaciones` (cambios en base) y sigue el orden listado desde `mutaciones-pedidos` hasta `mutaciones-notificaciones-mail-concurrencia`. Mercado Pago crea intentos/incidencias; cancelaciones/devoluciones corre después; notificaciones cierra la cadena. `--no-deps` sirve para continuar tandas ya preparadas, no para omitir fixtures ni la preparación local.
+La cadena efectiva empieza en `chromium → mutaciones` (cambios en base) y sigue el orden listado desde `mutaciones-pedidos` hasta `mutaciones-cumplimiento-legal`. Mercado Pago crea intentos/incidencias; cancelaciones/devoluciones corre después; notificaciones sigue a cancelaciones; cumplimiento legal cierra la cadena. Control fiscal corre después de admin-facturas. `--no-deps` sirve para continuar tandas ya preparadas, no para omitir fixtures ni la preparación local.
 
 Detalle del corte actual: `chromium.testIgnore` no excluye `notificaciones-mail.spec.ts` ni `notificaciones-mail-concurrencia.spec.ts`; esos archivos también se seleccionan en chromium y luego en sus proyectos dedicados. Se documenta esta duplicación existente, sin cambiar tests/configuración. Un conteo por tandas puede repetir casos y no equivale a una cifra de pruebas únicas. `--workers=1` evita su ejecución simultánea dentro de la tanda.
 
@@ -119,7 +121,7 @@ Si Docker no puede publicar puertos locales, consultá [Supabase local y WinNAT]
 
 ### Migraciones locales
 
-Hay 19 archivos en `supabase/migrations/`, hasta `20261215150000_mp_pago_tras_rechazo.sql`. Con Supabase iniciado, `corepack pnpm exec supabase db push` aplica las pendientes sin resetear toda la base: el README del CLI 3.4 instalado documenta destino local por defecto y `--remote` para el proyecto vinculado. Para una regresión limpia, el reset aplica todo y carga el seed, pero elimina datos y usuarios locales: coordiná antes. Nunca uses `--linked`, `--remote` ni seed remoto para preparar tests. El estado informado de staging ya incluye las 19; no confundir fechas de archivos con fechas de aplicación. La disponibilidad de flags adicionales de otras versiones del CLI queda a confirmar con su ayuda; no se asume compatibilidad con ejemplos de CLI anteriores.
+Hay 26 archivos en `supabase/migrations/`, hasta `20261215165000_qa_legal.sql`. Con Supabase iniciado, `corepack pnpm exec supabase db push` aplica las pendientes sin resetear toda la base: el README del CLI 3.4 instalado documenta destino local por defecto y `--remote` para el proyecto vinculado. Para una regresión limpia, el reset aplica todo y carga el seed, pero elimina datos y usuarios locales: coordiná antes. Nunca uses `--linked`, `--remote` ni seed remoto para preparar tests. El estado informado de staging ya incluye las 26; no confundir fechas de archivos con fechas de aplicación. La disponibilidad de flags adicionales de otras versiones del CLI queda a confirmar con su ayuda; no se asume compatibilidad con ejemplos de CLI anteriores.
 
 ### Compra como invitado
 
@@ -134,6 +136,18 @@ El checkout también permite elegir Mercado Pago Checkout Pro en modo de prueba.
 Para probar la integración externa se necesita Preview público autorizado, las migraciones vigentes y las variables de servidor `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_WEBHOOK_URL` y `MP_RETURN_URL_BASE`; los tokens `APP_USR-` además requieren `MP_MODO_PRUEBA=true` y vendedor `test_user` verificado. Consultá [el paquete de build](../build/manifest.md#2026-12-15--mercado-pago) y [cuentas/tarjetas de prueba](infraestructura.md#mercado-pago-cuentas-y-tarjetas-de-prueba). La verificación integral del webhook no funciona contra localhost; las suites locales simulan el proveedor.
 
 La cancelación pagada requiere `ORDERS:REFUND`, crea `order_refunds` y no realiza el reintegro. El cierre manual y el automático con evidencia de MP se prueban con datos ficticios. ARCA usa WSAA/WSFE en homologación y tickets persistidos; hay evidencia histórica de una factura B autorizada el 12/12, sin habilitación productiva. No usar credenciales reales para las suites.
+
+### Validar control fiscal y cumplimiento legal
+
+La revisión documental no ejecuta servicios externos. Para validar cambios de aplicación, usar solo Supabase local con datos ficticios y proveedores simulados: `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm supabase:test`, `corepack pnpm build` y las tandas E2E pertinentes. Para una regresión completa, recorrer la cadena indicada arriba, incluida `mutaciones-control-fiscal` y `mutaciones-cumplimiento-legal`, sin ejecutarlas simultáneamente.
+
+- Checkout sin A y con A (RI/Monotributista): CUIT y dígito verificador, campos obligatorios, rechazo del propio emisor para ambos medios y aceptación legal por texto sin casilla.
+- Fiscal: marcas caja/no facturado, reversión e historial, resumen por fecha de cobro en Argentina, autorización tardía y revisión con nota, bloqueo de nuevas emisiones sobre resolución vigente. Tras un rechazo confirmado, verificar que otro pedido pueda reservar el siguiente número autorizado sin perder el intento rechazado.
+- Devoluciones: diálogo de cancelación, referencia obligatoria para cierre y navegación Pendientes/Hechas. Mercado Pago: aviso genérico sin token por email, cancelados que no bloquean compras, reemplazo aprobado, contracargos y firma con ventana de cinco minutos.
+- Legal: altas limitadas/deduplicadas de quejas, vencimiento provisional y cotejo anual, registro de fecha real de respuesta, constancias con estados y reenvío controlado, identidad/Data Fiscal validado e `issuer_snapshot` inmutable. Las facturas históricas sin copia usan datos vigentes.
+- Recorrido visual en celular y escritorio, teclado y foco del diálogo, primer acceso al BOTÓN DE ARREPENTIMIENTO sin scroll, enlaces legales y comprobantes A/B con QR, IVA contenido, exento y centavos.
+
+No hay variables nuevas para control fiscal ni cumplimiento legal. Se reutilizan los nombres de ARCA, Resend y `SITE_URL`. Los agentes no leen archivos `.env*`; el responsable configura los valores por ambiente. La guía de preparación de [cumplimiento legal](../build/2026-12-14-cumplimiento-legal/01-validacion-manual.md) y la de [control fiscal](../build/2026-12-15-factura-a-control-fiscal/01-validacion.md) detallan los pasos humanos; no ejecutarlos como parte de una prueba local.
 
 ### Panel de administración
 
@@ -247,7 +261,7 @@ En Vercel, el responsable carga `RESEND_API_KEY` como variable secreta de servid
 
 Después de aplicar `supabase/migrations/20261212120000_notificaciones_mail.sql` mediante el procedimiento de [`build/2026-12-08-notificaciones-mail/01-aplicar-migracion.md`](../build/2026-12-08-notificaciones-mail/01-aplicar-migracion.md), una persona con permisos `SETTINGS:VIEW` puede consultar la sección «Notificaciones por email» de `/admin/configuracion`; para editar hace falta `SETTINGS:EDIT`. La casilla privada recibe los avisos internos. Si queda vacía, se usa el email público del comercio en `settings`; un destinatario inválido se omite. El remitente y el interruptor de cliente se guardan en la misma sección. El cliente inicia apagado; tras verificación operativa del dominio y remitente, una persona autorizada puede seleccionar el remitente verificado y habilitarlo. Seguí [`02-configurar-resend-y-validar.md`](../build/2026-12-08-notificaciones-mail/02-configurar-resend-y-validar.md) para la comprobación manual por ambiente, sin enviar pruebas a compradores reales.
 
-El checkout programa notificaciones únicamente para pedidos recién creados y usa `after()` después de la respuesta. Cada audiencia tiene un plazo de cinco segundos; fallos detectables generan logs con códigos sin datos personales. No hay reenvíos ni notificación de pago confirmado de Mercado Pago. Una terminación abrupta puede perder el aviso y también impedir el log.
+El checkout programa notificaciones únicamente para pedidos recién creados y usa `after()` después de la respuesta. Cada audiencia tiene un plazo de cinco segundos; fallos detectables generan logs con códigos sin datos personales. Los avisos comerciales de pedido no tienen reenvío ni notificación adicional de pago confirmado de Mercado Pago. Las constancias legales usan otro circuito persistido con reintento manual controlado. Una terminación abrupta puede perder el aviso y también impedir el log.
 
 ## Flujo del kit y validación
 
@@ -257,8 +271,24 @@ Los scripts se ejecutan desde la raíz con ruta relativa y `/`, por ejemplo `nod
 
 Validación mínima de cambios de aplicación: `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm build`; además pgTAP para reglas de base y E2E/recorrido visual de los flujos afectados. Nunca contra producción. La actualización documental del 14/12 no ejecutó esas suites; sus totales/resultados actuales están **a confirmar**, sin reutilizar cifras de entregas anteriores como evidencia vigente.
 
-Los ajustes de interfaz de `fix/devoluciones-ui` y la feature `factura-a-control-fiscal` no integran el comportamiento documentado en este corte. Las tasks preservan requisitos e historia aprobados; su cabecera agrega el estado de implementación comprobado en git.
+Los ajustes de interfaz de `fix/devoluciones-ui`, las correcciones de revisión, Factura A/control fiscal, el hotfix de numeración y cumplimiento legal están integrados hasta `eeaeb4e`. Las tasks preservan requisitos e historia aprobados; su cabecera agrega el estado de implementación comprobado en git.
 
 ## Infraestructura
 
 Ambientes, bases, variables por ambiente, reglas para no romper producción y operaciones de staging: ver [`docs/infraestructura.md`](infraestructura.md).
+
+## Pendientes para producción
+
+El pase requiere ARCA productivo (certificado y punto de venta web services propio), Mercado Pago real, Resend verificado y activación de correo al cliente, plan de migraciones y traslado de datos, revisión jurídica de textos, Data Fiscal real, AAIP, aprobación contable de comprobantes/otros tributos/domicilio del receptor A y cotejo de feriados 2027. Ver [Infraestructura](infraestructura.md#pendientes-para-producción). Las pruebas locales no reemplazan esa preparación.
+
+## Capturas de pantalla (documentación y video)
+
+Las capturas de `docs/capturas/` se regeneran con datos ficticios, solo en la base local:
+
+1. `pnpm exec supabase db reset` (carga `supabase/seed.sql`).
+2. `docker exec -i supabase_db_libreria-blanco psql -U postgres -v ON_ERROR_STOP=1 -q < supabase/capturas/datos-demo.sql`
+   (pedidos en distintos estados, facturas A y B simuladas, marca en caja, devolución, arrepentimiento y queja).
+3. `pnpm build` y `pnpm exec playwright test -c playwright.capturas.config.ts` (servidor de producción, idioma es-AR,
+   CUIT y punto de venta de ejemplo para la vista previa; no llama a ARCA ni envía correos).
+
+El script no limpia la base: es de demostración. Para volver a los tests, repetir el paso 1.

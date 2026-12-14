@@ -4,6 +4,10 @@ Estado: Aprobado por IA Maker
 Fecha de creación: 2026-12-14  
 Última actualización: 2026-12-14
 
+Estado de implementación (revisión 2026-12-14): Integrada en `rehacer` por `eeaeb4e`, con correcciones de QA, límite de altas y emisor congelado (`037dd12`, `62043a6`). Textos jurídicos, datos reales, Data Fiscal, AAIP, conformidad contable y cotejo anual siguen sujetos a pasos humanos de producción. Esta cabecera no registra nuevas aprobaciones ni firmas del kit.
+
+El alcance aprobado que sigue conserva el contexto de su relevamiento; las referencias a «hoy» describen ese momento.
+
 ## Resumen
 
 Incorporar a la tienda y al panel lo que la normativa argentina y de la Ciudad de Buenos Aires exige a una tienda online,

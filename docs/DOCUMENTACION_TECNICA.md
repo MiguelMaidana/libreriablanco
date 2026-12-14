@@ -1,6 +1,6 @@
 # Documentación técnica — Librería Blanco
 
-Este documento describe el sistema reconstruido de la rama `rehacer`, contrastado al 14 de diciembre de 2026 contra `bd308ad` y sus 19 migraciones. Consolida las decisiones técnicas de las funcionalidades implementadas para que puedan consultarse desde el repositorio, sin depender de documentación local no versionada. Excluye los cambios en curso de `fix/devoluciones-ui` y el alcance pendiente de `factura-a-control-fiscal`.
+Este documento describe el sistema reconstruido de la rama `rehacer`, contrastado al 14 de diciembre de 2026 contra `eeaeb4e` y sus 26 migraciones. Consolida las decisiones técnicas de las funcionalidades implementadas para que puedan consultarse desde el repositorio, sin depender de documentación local no versionada. Incluye devoluciones-ui, correcciones-revision, Factura A/control fiscal, numeración ARCA tras rechazo y cumplimiento legal, integrados hasta `eeaeb4e`.
 
 La presencia de una integración en el código no acredita su habilitación en un ambiente. Mercado Pago está limitado a pruebas; ARCA apunta a homologación; la entrega de correos depende de la configuración y verificación del proveedor. Producción todavía corresponde a la versión anterior, según el estado registrado en [Infraestructura](infraestructura.md).
 
@@ -17,6 +17,7 @@ La presencia de una integración en el código no acredita su habilitación en u
 9. [Decisiones y limitaciones](#9-decisiones-y-limitaciones)
 10. [Glosario](#10-glosario)
 11. [Fuentes y mantenimiento](#11-fuentes-y-mantenimiento)
+- [Pendientes para producción](#pendientes-para-producción)
 
 ## 1. Visión general y alcance
 
@@ -31,7 +32,8 @@ El comprador no crea una cuenta. Supabase Auth se utiliza para el personal admin
 | Catálogo administrativo | Productos, categorías, variantes de un atributo, fotos, precios, ofertas, costos privados, historial e importación CSV. |
 | Operación | Estados e historial de pedidos, clientes, atención de arrepentimientos, devoluciones, métricas y pausa de compras. |
 | Administración | Login, contraseñas temporales, usuarios, roles, permisos y auditoría transaccional. |
-| Facturación | Previsualización, reserva, emisión y conciliación ARCA en homologación; representación privada imprimible con QR. |
+| Facturación | A/B, marcas caja/no facturado, revisión por doble comprobante y resumen por fecha de cobro; emisión y conciliación ARCA en homologación, representación privada con CAE/QR. |
+| Cumplimiento legal | Términos y privacidad en borrador, identificación/Data Fiscal, libro de quejas, calendario anual y constancias con seguimiento. |
 | Pagos y avisos | Intentos y webhook de Mercado Pago de prueba; avisos de pedido nuevo con Resend. |
 
 Quedan fuera el stock cuantitativo, el registro de compradores, el cálculo y contratación de envíos, las variantes de múltiples atributos, las notas de crédito y la habilitación de cobros reales de Mercado Pago. Las devoluciones de dinero se realizan manualmente; Mercado Pago puede confirmar y cerrar el registro administrativo cuando aporta evidencia completa del reintegro del pago principal.
@@ -97,7 +99,7 @@ Los datos faltantes o los errores esperados se traducen a estados amigables. Los
 
 | Ruta o grupo | Uso técnico |
 |---|---|
-| `/`, `/tienda`, `/producto/[slug]`, `/contacto`, `/faq` | Lecturas públicas sujetas a RLS. |
+| `/`, `/tienda`, `/producto/[slug]`, `/contacto`, `/faq`, `/terminos-y-condiciones`, `/privacidad`, `/libro-de-quejas` | Lecturas públicas sujetas a RLS. |
 | `/tienda?q=...&categoria=...&orden=...&pagina=...` | Estado de búsqueda y filtros en URL; no existe `/categoria/[slug]`. |
 | `/carrito`, `/checkout` | Carrito local y confirmación mediante Server Actions. |
 | `/compra-exitosa?token=...` | Proyección mínima del pedido y pago; no permite consultar por número correlativo. |
@@ -175,7 +177,20 @@ Las contraseñas pertenecen a Supabase Auth, no a tablas de negocio. Los roles y
 | `mp_payment_incidents` | Aprobación tardía, devolución, contracargo, reclamo, diferencias de importe/moneda, pago real, pendiente sobre cancelado, pago adicional o evidencia de reintegro insuficiente/ausente. Conserva referencia al pedido/intento, importe y moneda cuando están disponibles. |
 | `mail_notification_settings` | Fila privada de configuración de correo: casilla interna, remitente, activación del correo al cliente y versión independiente de `settings`. |
 
-No hay una tabla de cola, historial de entrega ni bandeja de reenvío de correo. Los eventos de Mercado Pago y los intentos ARCA sí se persisten porque participan en la conciliación de operaciones externas.
+Los avisos comerciales de pedidos no tienen cola durable, historial de entrega ni reenvío. Las constancias legales sí tienen registro persistente y reintento manual controlado en `legal_receipts`; aceptación del proveedor no acredita entrega. Los eventos de Mercado Pago y los intentos ARCA sí se persisten porque participan en la conciliación de operaciones externas.
+
+### 3.4.1. Control fiscal y cumplimiento legal
+
+| Entidad | Uso |
+|---|---|
+| `order_fiscal_status` | Vista privada del estado fiscal actual por pedido: pending, A, B, counter, unbilled o review. |
+| `order_fiscal_events` | Historial inmutable de marcas fiscales con actor, fecha y estado anterior/nuevo. |
+| `legal_settings` | Identificación pública, datos comerciales del emisor y cobertura/versionado del calendario. |
+| `non_working_days` | Días no hábiles con fecha, motivo y fuente; no se actualizan desde un proveedor externo. |
+| `complaints` | Presentaciones, identidad/contacto, texto, respuesta y plazo registrado al cerrar. |
+| `legal_receipts` | Estado e intentos de constancias de quejas y arrepentimientos; hash del destinatario para limitar envíos. |
+
+`arca_invoices` y `arca_invoice_attempts` incorporan `issuer_snapshot`: copia de datos comerciales del emisor capturada al reservar la emisión. No se reescribe al cambiar Configuración. Las filas históricas sin copia conservan fallback a los datos vigentes.
 
 ### 3.5. Relaciones principales
 
@@ -268,7 +283,7 @@ El registro público de Auth debe estar deshabilitado y la contraseña mínima c
 
 ### 4.3. RBAC
 
-El catálogo vigente contiene siete módulos con `VIEW`, `CREATE`, `EDIT`, `DELETE` (28 combinaciones), Pedidos agrega `REFUND` y Facturación contiene `VIEW`, `CREATE`: 31 permisos. Las acciones distintas de Ver implican Ver dentro del mismo módulo. La existencia de una celda en el catálogo no significa que haya una pantalla para todas sus acciones. `ORDERS:REFUND` se etiqueta «Cancelar pedidos pagados y registrar devoluciones» y se asigna inicialmente solo a `SUPER_ADMIN`.
+El catálogo vigente contiene siete módulos con `VIEW`, `CREATE`, `EDIT`, `DELETE` (28 combinaciones), Pedidos agrega `REFUND` y Facturación contiene `VIEW`, `CREATE`: 33 permisos al sumar `COMPLAINTS:VIEW` y `COMPLAINTS:EDIT`. Las acciones distintas de Ver implican Ver dentro del mismo módulo. La existencia de una celda en el catálogo no significa que haya una pantalla para todas sus acciones. `ORDERS:REFUND` se etiqueta «Cancelar pedidos pagados y registrar devoluciones» y se asigna inicialmente solo a `SUPER_ADMIN`.
 
 | Módulo | Código | Uso efectivo principal |
 |---|---|---|
@@ -279,7 +294,8 @@ El catálogo vigente contiene siete módulos con `VIEW`, `CREATE`, `EDIT`, `DELE
 | Clientes | `CUSTOMERS` | Consultar resumen/historial acotado y editar contacto/datos fiscales con `EDIT`. |
 | Configuración | `SETTINGS` | Ver y editar secciones comerciales y de correo con `VIEW`/`EDIT`. |
 | Usuarios y roles | `USERS_ROLES` | Gestión administrativa sujeta a límites de escalamiento. |
-| Facturación | `INVOICES` | `VIEW`: consultar, previsualizar e imprimir; `CREATE`: emitir y conciliar. No existen Editar/Eliminar fiscal. |
+| Facturación | `INVOICES` | `VIEW`: control fiscal, consulta, vista previa e impresión; `CREATE`: emitir, conciliar, registrar/deshacer marcas y resolver revisión con nota. |
+| Libro de quejas | `COMPLAINTS` | `VIEW`: presentaciones, plazos y constancias; `EDIT`: registrar respuesta y reenviar constancia. Asignación inicial solo a SUPER_ADMIN. |
 
 Reglas que requieren especial atención:
 
@@ -288,7 +304,7 @@ Reglas que requieren especial atención:
 - `ORDERS:VIEW` permite ver los snapshots fiscales del comprador y la alícuota histórica de los ítems; no permite acceder a facturas, emitirlas ni imprimirlas.
 - `CUSTOMERS:VIEW` alcanza para resumen e historial acotado del cliente. Abrir el detalle completo del pedido requiere `ORDERS:VIEW`.
 - Facturación funciona con `INVOICES:VIEW` aun sin `ORDERS:VIEW`. Sus proyecciones excluyen costos y contacto no necesario; payloads e intentos crudos no se entregan a componentes cliente.
-- Un administrador no puede asignar permisos fuera de su alcance ni gestionar usuarios con atribuciones que lo excedan. `SUPER_ADMIN` es inmutable y no puede dejarse al sistema sin el último superadministrador activo.
+- El alta verifica permisos antes de crear la cuenta de Auth. Un administrador no puede asignar permisos fuera de su alcance ni gestionar usuarios con atribuciones que lo excedan. `SUPER_ADMIN` es inmutable y no puede dejarse al sistema sin el último superadministrador activo.
 
 ### 4.4. Funciones SQL y auditoría
 
@@ -345,7 +361,7 @@ La unicidad de `orders.client_request_id` y `ON CONFLICT` evitan pedidos duplica
 
 La RPC no vuelve a obtener el precio público: confía en el servicio de servidor que lo calculó, comprueba coherencia y obtiene costo/IVA para los snapshots desde las tablas. Por eso no puede concederse su ejecución al navegador. Existe una ventana entre la lectura del catálogo y la inserción: no se mantiene un bloqueo de catálogo durante todo el checkout.
 
-Para transferencia, `/compra-exitosa` presenta datos bancarios, retiro y el enlace de WhatsApp para adjuntar manualmente el comprobante. La aplicación no sube ni verifica ese comprobante. Abrir el enlace de confirmación no vacía por sí mismo un carrito nuevo.
+Para transferencia pendiente, `/compra-exitosa` presenta datos bancarios, retiro y el enlace de WhatsApp para adjuntar manualmente el comprobante. Si el pedido ya se pagó o canceló, no vuelve a ofrecer instrucciones para transferir. La aplicación no sube ni verifica ese comprobante. Abrir el enlace de confirmación no vacía por sí mismo un carrito nuevo.
 
 ### 5.3. Pedidos, concurrencia y métricas
 
@@ -368,13 +384,13 @@ Un pedido pagado crea una única fila privada en `order_refunds`, con estado `PE
 
 Para cancelar un pedido de Mercado Pago, el servidor consulta de nuevo todos sus pagos. Si la API falla o deja intentos abiertos, la operación se bloquea. La RPC compara bajo bloqueo la huella de intentos observada con la persistida y determina el pago principal mediante la referencia de la transición que confirmó el pedido. Si la referencia falta o es ambigua, requiere revisión. Un pago adicional no puede cerrar la devolución asociada al principal.
 
-El cierre automático de Mercado Pago exige pago e intento principal coincidentes, moneda ARS, referencia e importe reintegrado verificado mayor o igual al importe registrado. En la respuesta de pago se toma `transaction_amount_refunded`; `transaction_amount` solo representa el cobro original. Un reintegro parcial genera `refund_shortfall`; la evidencia ausente/incorrecta genera `refund_evidence_missing`. El adaptador actual de reclamos/contracargos envía importe y moneda nulos: aunque SQL contempla `reimbursed` sobre el principal en `charged_back`, ese canal no cierra automáticamente una devolución en la integración actual. Un contracargo en `in_process` o `settled` tampoco la cierra. El detalle del pedido conserva el cierre; `/admin/devoluciones` lista únicamente pendientes, con paginación. Los pedidos pagados cancelados antes de esta migración no reciben filas retroactivas.
+El cierre automático de Mercado Pago exige pago e intento principal coincidentes, moneda ARS, referencia e importe reintegrado verificado mayor o igual al importe registrado. En la respuesta de pago se toma `transaction_amount_refunded`; `transaction_amount` solo representa el cobro original. Un reintegro parcial genera `refund_shortfall`; la evidencia ausente/incorrecta genera `refund_evidence_missing`. La revisión corrigió la consulta de contracargos con `X-Caller-Id` y el procesamiento de su evidencia. Un cierre automático sigue exigiendo evidencia completa del reintegro principal; consultar las incidencias cuando el recurso no la aporta. Un contracargo en `in_process` o `settled` tampoco la cierra. El detalle del pedido conserva el cierre; `/admin/devoluciones` permite filtrar Pendientes/Hechas, con paginación y, para hechas, fecha, referencia y actor u origen del cierre. Los pedidos pagados cancelados antes de esta migración no reciben filas retroactivas.
 
 El despliegue requiere aplicar en orden `20261215130000_cancelaciones_devoluciones.sql` y `20261215140000_cancelaciones_correcciones.sql`. Ambos pasos y sus verificaciones por ambiente se describen en [infraestructura](infraestructura.md) y en el [manifiesto de build](../build/manifest.md). Las migraciones no se aplican desde la aplicación.
 
 Clientes y configuración usan también control optimista por versión; las RPC devuelven la nueva versión directamente. La configuración de correo tiene su propio contador.
 
-Las métricas asignan ventas por fecha de pago en Buenos Aires, considerando pedidos confirmados/finalizados y excluyendo cancelados. El ranking agrega variantes por producto. La ganancia usa costo histórico por ítem y distingue cobertura completa, parcial o no calculable; no reemplaza costos desconocidos por cero. Los históricos sin fecha de pago se identifican para no atribuirles una fecha inventada.
+El índice de comprobantes también recorre las páginas de la base, evitando truncar el listado por el límite implícito del proveedor. Las métricas recorren todas las páginas de pedidos y consultan ítems en lotes, evitando el límite implícito de mil filas y consultas por pedido. Asignan ventas por fecha de pago en Buenos Aires, considerando pedidos confirmados/finalizados y excluyendo cancelados. El ranking agrega variantes por producto. La ganancia usa costo histórico por ítem y distingue cobertura completa, parcial o no calculable; no reemplaza costos desconocidos por cero. Los históricos sin fecha de pago se identifican para no atribuirles una fecha inventada.
 
 ### 5.4. Arrepentimiento
 
@@ -404,7 +420,7 @@ Los permisos se comprueban por fila y por lote. Confirmar la importación acepta
 
 `services/arca-facturacion.ts` coordina cálculo, persistencia y servicios SOAP. La emisión es manual, independiente del éxito de checkout y del pago. Se consideran pedidos `CONFIRMED` o `COMPLETED` con fecha de pago, datos fiscales y snapshots válidos.
 
-La selección implementada usa factura A para receptores responsables inscriptos o monotributistas cuando el emisor es responsable inscripto, B para consumidor final/exento y C como alternativa con emisor monotributista. Son reglas del módulo implementado; su validación operativa se realiza en homologación. Los ajustes de alícuota quedan en el detalle fiscal y no reescriben el catálogo ni el snapshot original del pedido.
+El flujo habilitado se limita a A/B con emisor Responsable Inscripto: A para Responsable inscripto o Monotributista; B para consumidor final/exento. Aunque el calculador conserva la selección histórica C, el flujo actual no habilita emitirla y el pase exige revisar cualquier C histórica antes de activar. Los ajustes de alícuota quedan en el detalle fiscal y no reescriben el catálogo ni el snapshot original del pedido.
 
 El flujo de emisión es:
 
@@ -427,27 +443,25 @@ La persistencia de tickets permite reutilizarlos entre procesos y despliegues. P
 
 Los clientes WSAA/WSFE actuales usan endpoints de homologación y plazos de 15 segundos por llamada. Se rechazan XML con declaraciones de entidades/DOCTYPE y se validan respuestas WSFE. No existe selección automática de endpoints productivos por cargar credenciales distintas.
 
-La lista de pendientes de facturar es informativa y no activa emisión: filtra pedidos pagados confirmados/finalizados sin autorización ni estados fiscales activos, y pagina después de determinar elegibilidad. Puede consultarse sin configuración ARCA. La preparación o emisión sin CUIT/punto de venta devuelve un estado específico de falta de configuración.
+La lista de pendientes de facturar usa `fiscal_pending`, es informativa y no activa emisión: filtra pedidos pagados confirmados/finalizados sin autorización, marca manual ni estados fiscales activos, y pagina en servidor con las reglas de elegibilidad. Puede consultarse sin configuración ARCA. La preparación o emisión sin CUIT/punto de venta devuelve un estado específico de falta de configuración.
 
 Para imprimir o guardar PDF desde el navegador, la ruta privada verifica sesión, permiso, autorización completa y QR. `lib/arca/qr-comprobante.ts` construye el JSON v1 desde datos fiscales persistidos, lo codifica en Base64 y genera la imagen localmente con `qrcode`. Valida concordancia de numeración, total, documento y CAE. Si falla, no se entrega una representación fiscal incompleta. No hay PDF público ni envío automático de factura por WhatsApp.
 
 ### 5.7. Mercado Pago Checkout Pro de prueba
 
-La integración mantiene transferencia. El panel de Mercado Pago puede emitir credenciales de prueba con prefijo `APP_USR-`. El servidor admite los tokens `TEST-` y exige `MP_MODO_PRUEBA=true` para admitir `APP_USR-`. Antes de crear una preferencia consulta `GET /users/me` y exige la etiqueta `test_user` en la cuenta vendedora. Comparte el resultado por token durante cinco minutos en cada proceso. Si falta la etiqueta o la consulta falla, bloquea la creación.
+La integración mantiene transferencia. El panel de Mercado Pago puede emitir credenciales de prueba con prefijo `APP_USR-`. El servidor admite los tokens `TEST-` y exige `MP_MODO_PRUEBA=true` para admitir `APP_USR-`. Antes de crear una preferencia consulta `GET /users/me` y exige la etiqueta `test_user` en la cuenta vendedora. Conserva la verificación exitosa por token durante cinco minutos en cada proceso; los fallos transitorios no quedan cacheados como vendedor inválido. Si falta la etiqueta o la consulta falla, bloquea la creación.
 
 El cliente HTTP de servidor crea una preferencia en ARS por el total persistido del pedido y usa el ID del intento como `external_reference` y `X-Idempotency-Key`. Entrega el enlace HTTPS validado de Mercado Pago que corresponde a la credencial, `sandbox_init_point` con `TEST-` e `init_point` con `APP_USR-` de un vendedor de prueba verificado. Al reintentar con `APP_USR-`, vuelve a consultar la preferencia guardada por ID y actualiza cualquier enlace anterior.
 
 Antes de crear otra preferencia, busca una existente por referencia. Si hay más de una coincidencia o la búsqueda es incompleta, conserva incertidumbre. Los intentos abiertos `creating`, `pending` y `uncertain` se reutilizan; un reintento elegible después de rechazo/fallo pertenece al mismo pedido. No se crea a ciegas otra preferencia para resolver un resultado ambiguo.
 
-La creación del primer intento ocurre junto con el pedido. Un bloqueo por email y las verificaciones de servidor impiden abrir otra compra mientras haya un pago Mercado Pago abierto para ese contacto. Con cualquiera de los dos medios, el checkout muestra el número de pedido y un enlace para retomarlo solo cuando coincide el email normalizado. La respuesta contiene únicamente el número y el token público del pedido.
+La creación del primer intento ocurre junto con el pedido. Un bloqueo por email y las verificaciones de servidor impiden abrir otra compra mientras haya un pago Mercado Pago abierto para ese contacto. Con cualquiera de los dos medios, el checkout devuelve un aviso genérico de pago en curso, sin número ni token de pedido. Conocer un email no habilita recuperar el enlace de otra compra.
 
 Al consultar el estado del pedido o comprobar si el email tiene un pago abierto, el servidor puede liberar intentos `creating`, `pending` o `uncertain` que tengan al menos 30 minutos y carezcan de pago asociado. Primero busca por referencia externa y procesa los pagos encontrados con las reglas del webhook. Solo con una búsqueda exitosa y vacía pasa el intento a `failed`. La RPC verifica nuevamente la antigüedad y que el intento no haya cambiado durante la consulta. La operación se hace a demanda, sin cron. Un pedido nuevo queda reintentable y el vencimiento local no cancela una preferencia que ya exista en Mercado Pago.
 
-En pedidos cancelados, el checkout concilia de inmediato por email, incluso si el pago ya figura como aprobado. Si falta el webhook, la conciliación puede detectar una devolución o un contracargo y retirar ese bloqueo. Un pago aprobado sigue bloqueando ante una búsqueda vacía, fallida o incompleta y nunca vence por antigüedad. El pedido sigue cancelado.
+Los pedidos cancelados no bloquean nuevas compras del mismo email, aunque conserven un pago asociado. Sus pagos se preservan para conciliación e incidencias administrativas. La consulta registra `late_approval` o `cancelled_pending` sin duplicarlas y mantiene `live_payment` para revisión. Antes de cancelar pedidos abandonados se concilian y vencen intentos elegibles sin pago; la cancelación se bloquea si el proveedor no permite verificar el estado.
 
-La RPC de consulta también registra incidencias por pago y tipo (`late_approval` o `cancelled_pending`) sin duplicarlas. Se conserva `live_payment` para revisar pagos reales. El responsable debe consultar la referencia en el detalle administrativo y verificar el estado en Mercado Pago antes de resolver el reclamo.
-
-En ambos medios de compra, el resultado `pago-pendiente` incluye `pedidoCancelado: true` solo para un pedido cancelado con pago asociado pendiente o aprobado. El aviso enlaza al pedido y abre WhatsApp con la plantilla general del comercio y el número de pedido. Si falta un número válido, enlaza a `/contacto`.
+El aviso público de pago en curso remite a revisar el correo o contactar al comercio sin revelar el pedido asociado al email.
 
 El webhook implementa esta secuencia:
 
@@ -458,11 +472,11 @@ El webhook implementa esta secuencia:
 4. Procesar la RPC bajo bloqueos de pago, pedido e intento; deduplicar el evento, comprobar referencia, moneda ARS e importe exacto.
 5. Si el pago está aprobado y el pedido sigue `NEW`, confirmar una sola vez con fecha de pago, versión e historial de origen Mercado Pago. Un error de procesamiento devuelve 503 para permitir reentrega del proveedor.
 
-Los estados de intento son `creating`, `pending`, `uncertain`, `rejected`, `approved`, `refunded`, `charged_back` y `failed`. El procesamiento evita retroceder estados por notificaciones obsoletas. El timestamp forma parte de la firma; el verificador actual no aplica una ventana adicional de antigüedad, por lo que la deduplicación persistente también es relevante.
+Los estados de intento son `creating`, `pending`, `uncertain`, `rejected`, `approved`, `refunded`, `charged_back` y `failed`. El procesamiento evita retroceder estados por notificaciones obsoletas. El timestamp forma parte de la firma; el verificador acepta timestamps de 10 o 13 dígitos y exige diferencia absoluta de hasta cinco minutos con el reloj del servidor. La deduplicación persistente complementa esa verificación.
 
 Si el comprador cambia de medio dentro del mismo checkout, Mercado Pago puede devolver varios IDs para la misma `external_reference`. Tras un rechazo o cancelación del pago, o con el intento en `failed`, otro ID aprobado, pendiente o en proceso puede reemplazar al anterior. Un pendiente del mismo ID rechazado sigue siendo obsoleto. Los estados `pending`, `approved`, `refunded` y `charged_back` protegen al principal frente a otros IDs. La devolución sigue vinculada al pago que confirmó el pedido.
 
-Si el reemplazo pendiente encuentra otro intento abierto sin pago, la RPC cierra ese otro intento como `failed` para respetar el índice de un solo abierto. Si ese otro intento ya tiene pago, conserva el nuevo como `additional_payment`; una aprobación posterior puede procesarse. El resumen público (`mp_estado_publico`) y el administrativo (`intentoEfectivoMercadoPago`) priorizan un intento con pago en `approved`/`refunded`/`charged_back`, luego uno abierto y finalmente el de mayor número: un rechazo posterior no oculta el cobro principal.
+Si un reemplazo pendiente o aprobado encuentra otro intento abierto sin pago, la RPC cierra ese otro intento como `failed` para respetar el índice de un solo abierto. Si ese otro intento ya tiene pago, conserva el nuevo como `additional_payment`; una aprobación posterior puede procesarse. El resumen público (`mp_estado_publico`) y el administrativo (`intentoEfectivoMercadoPago`) priorizan un intento con pago en `approved`/`refunded`/`charged_back`, luego uno abierto y finalmente el de mayor número: un rechazo posterior no oculta el cobro principal.
 
 Para recuperar pedidos que quedaron en `NEW`, abrir la página pública de estado después de aplicar `20261215150000_mp_pago_tras_rechazo.sql`. La conciliación consulta la API por intento y vuelve a procesar cada pago. Si la misma clave quedó como `additional_payment`, la RPC comprueba pago, estado, intento, importe y moneda bajo bloqueo antes de admitir el reemplazo. Marca la incidencia como `resolved` y, al confirmar, registra `confirmed` en el evento original. Las reentregas posteriores de esa clave no duplican el historial. Un pedido cancelado conserva su estado y genera `late_approval`.
 
@@ -474,7 +488,7 @@ El retorno de Checkout Pro conserva el token de pedido y consulta estado al serv
 
 El envoltorio de persistencia del checkout programa `notificarPedidoNuevo(token)` con `after()` solo para una inserción nueva. El correo representa la creación del pedido, no la confirmación de su pago. Esto aplica también al pedido de Mercado Pago antes de completarse su cobro.
 
-El servicio relee snapshots y configuración. Prioriza la casilla interna privada; si está vacía, utiliza `settings.email`. Si la casilla elegida es inválida o el envío falla, no prueba otro destinatario. El correo al comprador se envía únicamente con su interruptor habilitado, apagado por defecto.
+El servicio relee snapshots y configuración. La plantilla distingue medios: Mercado Pago no recibe datos de transferencia ni pedido de comprobante bancario. Incorpora enlaces a términos y arrepentimiento. Prioriza la casilla interna privada; si está vacía, utiliza `settings.email`. Si la casilla elegida es inválida o el envío falla, no prueba otro destinatario. El correo al comprador se envía únicamente con su interruptor habilitado, apagado por defecto.
 
 Las audiencias habilitadas se ejecutan independientemente y en paralelo con un plazo de cinco segundos cada una. Se produce HTML y texto plano, sin costos internos. `SITE_URL` valida el origen de enlaces administrativos; no se toma del encabezado `Host` del comprador. Un origen inválido omite el enlace absoluto y registra un código, sin impedir por sí solo el aviso.
 
@@ -491,6 +505,30 @@ En SQL, la búsqueda de una clave idempotente existente precede al control de pa
 Por debajo de 768 px, `NavegacionInferior` ofrece Inicio, Tienda, Carrito, WhatsApp configurado y Más; oculta pie y botón flotante. Más es un diálogo con gestión de foco y cierre. Los filtros de categoría son deslizables y producto, carrito y checkout tienen acciones inferiores. `app/globals.css` reserva espacio para las barras, áreas seguras y campos/avisos; `visualViewport` ajusta el desplazamiento al teclado. La comprobación del teclado y la instalación en dispositivos reales sigue siendo complementaria a Playwright.
 
 `/manifest.webmanifest` declara inicio `/`, modo `standalone` e iconos de 192/512 px; el layout de tienda enlaza el manifest. No hay service worker ni funcionamiento offline implementado. La posibilidad de agregar a inicio depende del navegador y del dispositivo.
+
+### 5.11. Factura A y control fiscal
+
+El checkout solo solicita datos fiscales al abrir «¿Necesitás factura A?»: CUIT con dígito verificador, razón social y condición RI/Monotributista. La validación se repite en servidor y la RPC; el servidor compara el CUIT normalizado con `ARCA_CUIT` y rechaza el propio emisor. Sin A se trata como consumidor final; los snapshots anteriores se conservan. Cambiar la ficha del cliente no corrige una copia fiscal de pedido.
+
+`services/control-fiscal.ts` invoca `fiscal_detail`, `fiscal_pending`, `fiscal_summary` y `fiscal_change` con actor y permisos. Las marcas counter/unbilled y su reversión a pending requieren `INVOICES:CREATE`, versión vigente y pedido habilitado. Caja admite número opcional; No se factura, motivo opcional. Los eventos se conservan sin modificación/borrado por service role. Una resolución manual vigente bloquea la reserva fiscal y oculta vista previa/confirmación.
+
+Si una autorización tardía llega después de una marca manual, la actualización de cinco argumentos guarda CAE y revisión juntos. Se bloquean otra emisión y cambios de marca. Resolver exige nota, conserva CAE e historial y no anula comprobantes. Las alertas de revisión se consultan también fuera del período seleccionado y aun para cancelados.
+
+El resumen agrupa estado actual de pedidos cobrados no cancelados por `payment_confirmed_at`, en America/Argentina/Buenos_Aires. Abre el mes actual, filtra fechas/estado y pagina de a 25. No es reporte por fecha de emisión ni exportación contable.
+
+La migración 20261215162500 excluye `rejected` del índice único de numeración. Mantiene el rechazo en el intento y permite reservar el último autorizado más uno para otro pedido. No libera respuestas ambiguas: exigen conciliación. `lib/arca/rechazo.ts` transforma códigos conocidos (incluido 10069) en motivos legibles sin publicar mensajes crudos de WSFE.
+
+La impresión A/B muestra documento y condición IVA del receptor; B incorpora transparencia fiscal, IVA Contenido e Importe Otros Tributos. El cálculo conserva el total en centavos y separa exento. El formato se contrastó con un comprobante ARCA real sin incorporarlo al repositorio; conformidad contable y domicilio del receptor A siguen pendientes.
+
+### 5.12. Cumplimiento legal y constancias
+
+Las rutas `/terminos-y-condiciones`, `/privacidad` y `/libro-de-quejas`, los enlaces de reclamos, identificación del proveedor y Data Fiscal son públicos. Términos/privacidad en `lib/content/legales.ts` son borradores para revisión jurídica. El checkout muestra aceptación por texto con enlaces, sin checkbox. El BOTÓN DE ARREPENTIMIENTO queda visible desde el inicio en mobile y escritorio. El precio público informa neto sin impuestos nacionales según IVA, sin reemplazar el precio final a cobrar.
+
+`services/legales.ts` y `legales-datos.ts` administran identidad, calendario y quejas. Las tablas tienen RLS y las mutaciones privadas verifican actor/permisos en servidor y base. El enlace Data Fiscal acepta solo el patrón HTTPS oficial validado, sin HTML libre. El alta de quejas valida campos y trampa, deduplica `submission_id` y aplica bloqueo transaccional: hasta tres altas por hora por email, teléfono o documento normalizados y treinta por hash de origen. Los hashes antiguos de origen se limpian oportunistamente; no se registra la dirección de origen en claro en esa columna.
+
+El plazo de respuesta se calcula desde el día siguiente en horario argentino: 15 días hábiles, excluyendo fines de semana y `non_working_days`. El calendario 2026/2027 precargado es provisional hasta cotejo anual con fuente oficial. Cualquier edición invalida el cotejo. Las quejas abiertas se recalculan; al registrar respuesta se conserva vencimiento, provisionalidad y versión del calendario. El panel guarda fecha/hora real de respuesta, no envía esa respuesta: se hace desde el correo comercial.
+
+Las acciones de quejas y arrepentimiento programan con `after()` el despacho de `services/constancias.ts`: copia literal de queja o código de arrepentimiento. Usa Resend y remitente configurado, sin depender del interruptor comercial de correo al cliente. `legal_receipts` distingue pending/sending/uncertain/failed/accepted; exige reintento manual, con espera de cinco minutos para pending/sending y verificación de no aceptación para sending/uncertain. Hay un límite conjunto de cinco envíos por hora/destinatario; los ingresos excedidos conservan el fallo de envío. Aceptación no garantiza entrega y no hay worker automático de recuperación. Revisar bandejas tras interrupciones. El código de arrepentimiento se presenta de inmediato; la comunicación dentro de 24 horas requiere seguimiento operativo.
 
 ## 6. Integraciones y configuración
 
@@ -533,7 +571,7 @@ La validación de variables de Supabase ocurre al pedir el cliente. Esto permite
 | TypeScript | Contratos y tipos estrictos de toda la aplicación. | `pnpm typecheck` |
 | Build | Compilación de producción y resolución de rutas/componentes. | `pnpm build` |
 
-Los conteos de pruebas de entregas anteriores son históricos y no certifican `bd308ad`. En esta actualización documental no se ejecutaron suites de aplicación ni llamadas a proveedores; el total vigente y el resultado de una regresión completa quedan **a confirmar** con su revisión y selección de proyectos. Las correcciones recientes tienen casos en Vitest, pgTAP y Playwright, incluidos cancelaciones/devoluciones y pagos posteriores a rechazo.
+Los conteos de pruebas de entregas anteriores son históricos y no certifican `eeaeb4e`. En esta actualización documental no se ejecutaron suites de aplicación ni llamadas a proveedores; el total vigente y el resultado de una regresión completa quedan **a confirmar** con su revisión y selección de proyectos. Las correcciones recientes tienen casos en Vitest, pgTAP y Playwright, incluidos cancelaciones/devoluciones y pagos posteriores a rechazo.
 
 Vitest utiliza entorno Node, alias `@` y un reemplazo de `server-only` exclusivo de pruebas. Los casos de ARCA y Mercado Pago simulan servicios externos; aprobarlos no acredita conectividad, credenciales ni un cobro/emisión real. El QR se comprueba también con decodificación independiente en pruebas.
 
@@ -586,7 +624,7 @@ Las variables de Supabase deben pertenecer al ámbito correcto de Vercel. La con
 
 ### 8.2. Secuencia SQL vigente
 
-El orden válido lo determinan los nombres de las migraciones y sus dependencias, no las fechas de las carpetas de build. Actualmente hay 19 archivos:
+El orden válido lo determinan los nombres de las migraciones y sus dependencias, no las fechas de las carpetas de build. Actualmente hay 26 archivos SQL:
 
 | Orden | Migración | Cambio principal |
 |---|---|---|
@@ -609,6 +647,13 @@ El orden válido lo determinan los nombres de las migraciones y sus dependencias
 | 17 | `20261215130000_cancelaciones_devoluciones.sql` | Permiso REFUND, devoluciones, cancelación vinculada y evidencia MP. |
 | 18 | `20261215140000_cancelaciones_correcciones.sql` | Seguridad de RPC, bloqueo por pedido y correcciones de conciliación. |
 | 19 | `20261215150000_mp_pago_tras_rechazo.sql` | Reemplazo de pago rechazado, recuperación y prioridad del intento efectivo. |
+| 20 | `20261215160000_mp_cancelados_email.sql` | Cancelados no bloquean compras nuevas por email. |
+| 21 | `20261215161000_mp_aprobacion_reemplazo.sql` | Aprobación de reemplazo y cierre de intentos sin pago. |
+| 22 | `20261215162000_factura_a_control_fiscal.sql` | Validación A, estado fiscal, eventos, marcas y resumen. |
+| 23 | `20261215162500_arca_numeracion_rechazo.sql` | Rechazados no ocupan la numeración de otra reserva. |
+| 24 | `20261215163000_cumplimiento_legal.sql` | Identidad, calendario, quejas, constancias y permisos. |
+| 25 | `20261215164000_datos_emisor.sql` | Datos comerciales del emisor. |
+| 26 | `20261215165000_qa_legal.sql` | Límite transaccional de altas y copia del emisor en facturas. |
 
 El SQL vive únicamente en [supabase/migrations](../supabase/migrations). [build/manifest.md](../build/manifest.md) referencia archivos, orden, verificaciones y pasos manuales de Auth, Storage, configuración e integraciones. No se deben copiar migraciones a `/build` ni modificar una migración ya aplicada como método de actualización de ambientes; los cambios posteriores requieren una migración correctiva revisada.
 
@@ -618,7 +663,7 @@ El responsable revisa el destino y las migraciones pendientes, inspecciona el dr
 
 El seed es exclusivamente local. No se debe usar `supabase db push --include-seed`, `supabase db reset --linked` ni cargar manualmente el seed en bases remotas. Una carga histórica de ejemplo en staging no constituye autorización para repetirla.
 
-La sesión de actualización del IA Maker informa 19 migraciones aplicadas en staging hasta `20261215150000_mp_pago_tras_rechazo`; no se consultó el remoto en esta revisión. Las casillas de build y las fichas históricas no prueban por sí solas el estado remoto y pueden conservar pendientes anteriores. Antes de operar hay que verificar el registro real de migraciones del ambiente. Los timestamps de archivos SQL identifican su secuencia y no acreditan la fecha de un despliegue.
+La sesión de actualización del IA Maker informa 26 migraciones aplicadas en staging hasta `20261215165000_qa_legal`; no se consultó el remoto en esta revisión. Las casillas de build y las fichas históricas no prueban por sí solas el estado remoto y pueden conservar pendientes anteriores. Antes de operar hay que verificar el registro real de migraciones del ambiente. Los timestamps de archivos SQL identifican su secuencia y no acreditan la fecha de un despliegue.
 
 Con datos reales, una reversión no consiste en borrar tablas, pedidos, intentos o auditoría. Se debe conservar la trazabilidad y preparar una corrección compatible. Los ejemplos de rollback destructivo de entregas iniciales solo describen ambientes vacíos sin actividad; no son una estrategia de recuperación productiva.
 
@@ -641,7 +686,7 @@ Con datos reales, una reversión no consiste en borrar tablas, pedidos, intentos
 | ARCA en homologación | Endpoints fijados a homologación. El historial registra factura B autorizada y ticket reutilizado el 12/12; resta preparar producción y validar los demás casos fiscales por ambiente. |
 | Factura opcional y manual | No se emite al comprar o pagar. No existen notas de crédito ni cancelación de factura autorizada. PDF e intercambio por WhatsApp son manuales. |
 | Resend sin dominio propio verificado | El estado operativo documentado restringe las pruebas a destinatarios permitidos por la cuenta. Mantener apagado el correo al cliente hasta verificar dominio/remitente. |
-| `after()` sin cola durable | Puede perderse el correo y su log. No hay garantía de entrega ni reenvío y no se avisa por pago confirmado. |
+| `after()` sin worker durable | Los avisos de pedido pueden perderse sin reenvío. Las constancias legales tienen registro y reintento manual, sin garantía de entrega. No se avisa por pago confirmado. |
 | Token público sin vencimiento | La posesión del enlace permite consultar la proyección acotada. No debe ampliarse con datos privados. |
 | Supabase Free | Capacidad, pausas y recuperación dependen del plan. El pase productivo necesita una estrategia explícita de respaldo/recuperación; el código no implementa backups propios. |
 | Observabilidad y gate | Hay logs de servidor y suites de pruebas. No está configurado un quality gate de formato/análisis/hooks ni una consola general de auditoría o entrega de correos. |
@@ -666,11 +711,12 @@ Con datos reales, una reversión no consiste en borrar tablas, pedidos, intentos
 
 ## 11. Fuentes y mantenimiento
 
-La descripción se contrastó con servicios, tipos, rutas, configuración de pruebas, las 19 migraciones y el historial integrado en `rehacer` hasta `bd308ad`. El estado remoto de staging proviene del parte operativo de la sesión del IA Maker; no se usaron credenciales ni conexiones remotas. Las tasks conservan sus requisitos aprobados como historia del alcance y agregan un estado de implementación separado.
+La descripción se contrastó con servicios, tipos, rutas, configuración de pruebas, las 26 migraciones y el historial integrado en `rehacer` hasta `eeaeb4e`. El estado remoto de staging proviene del parte operativo de la sesión del IA Maker; no se usaron credenciales ni conexiones remotas. Las tasks conservan sus requisitos aprobados como historia del alcance y agregan un estado de implementación separado.
 
 Referencias versionadas para continuar el mantenimiento:
 
 - [AGENTS.md](../AGENTS.md): convenciones del proyecto y límites de operación.
+- [Guía de uso](GUIA_DE_USO.md): operación paso a paso para la dueña y el equipo.
 - [Desarrollo local](desarrollo.md): preparación, scripts, fixtures y pruebas.
 - [Infraestructura](infraestructura.md): ambientes, separación de bases, variables y pendientes de despliegue.
 - [Manifiesto de build](../build/manifest.md): secuencia y pasos por ambiente.
@@ -679,3 +725,7 @@ Referencias versionadas para continuar el mantenimiento:
 - [Especificación de referencia](referencia/LIBRERIA_BLANCO_MASTER_SPEC_v0.4.md): alcance funcional y decisiones de producto; las entregas evolutivas implementadas deben interpretarse junto con el código vigente.
 
 Al modificar un contrato, permiso, tabla o integración, actualizar esta documentación y el procedimiento ambiental afectado. Diferenciar siempre implementación, prueba automatizada y validación real del proveedor; registrar las cifras de pruebas junto con su corte de revisión y evidencia de ejecución.
+
+## Pendientes para producción
+
+ARCA requiere certificado y punto de venta web services propio, distinto del de Comprobantes en Línea, y habilitación productiva (endpoints actuales de homologación). Mercado Pago requiere credenciales y habilitación de cobros reales; Resend, dominio/remitente propios verificados y activación del cliente. El pase necesita plan aprobado de migraciones y datos, respaldo y recuperación sin seed remoto. Completar revisión jurídica, Data Fiscal real, AAIP, aprobación contable (formato, otros tributos y domicilio del receptor A) y cotejo de feriados 2027. Ver [responsables y validaciones](infraestructura.md#pendientes-para-producción).

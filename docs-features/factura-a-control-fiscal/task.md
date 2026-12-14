@@ -4,7 +4,7 @@ Estado: Aprobado por IA Maker
 Fecha de creación: 2026-12-12  
 Última actualización: 2026-12-14
 
-Estado de implementación (revisión 2026-12-14): Pendiente de implementación en `rehacer` al corte `bd308ad`; alcance aprobado, sin flujo de control fiscal/caja integrado. No se infiere firma ni autorización del plan a partir de esta cabecera.
+Estado de implementación (revisión 2026-12-14): Integrada en `rehacer` (`ecba11f`), incluida revisión por doble comprobante (`12ed895`); hotfix de numeración (`cf8ea83`) y ajustes legales de comprobantes integrados hasta `eeaeb4e`. Homologación y producción requieren validación por ambiente. Esta cabecera no registra firmas ni nuevas aprobaciones.
 
 El contenido aprobado se conserva como registro del alcance y del contexto de su relevamiento; las referencias a «hoy», borradores o pasos no iniciados describen ese momento. Esta cabecera no registra nuevas aprobaciones ni firmas del kit.
 
