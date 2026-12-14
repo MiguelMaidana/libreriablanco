@@ -4,9 +4,14 @@ const formatoPrecio = new Intl.NumberFormat("es-AR", {
   maximumFractionDigits: 0,
 });
 
-/** Precio en pesos argentinos, sin decimales (por ejemplo "$ 8.500"). */
+const precioConCentavos = new Intl.NumberFormat("es-AR", {
+  style: "currency", currency: "ARS", minimumFractionDigits: 2, maximumFractionDigits: 2,
+});
+
+/** Conserva los centavos y omite el sufijo ,00 en precios enteros. */
 export function formatearPrecio(valor: number): string {
-  return formatoPrecio.format(valor);
+  const pesos = Math.round(valor * 100) / 100;
+  return (Number.isInteger(pesos) ? formatoPrecio : precioConCentavos).format(pesos);
 }
 
 /** "1 unidad" / "N unidades". */

@@ -5,6 +5,7 @@ export type Identidad = {
   area: string;
   fiscal_url: string | null;
 };
+export type EmisorFiscal = EmisorComercial & { issuerCuit: string; issuerCondition: string };
 export type EmisorComercial = {
   business_name: string;
   commercial_address: string;

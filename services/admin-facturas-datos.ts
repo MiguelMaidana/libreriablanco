@@ -10,7 +10,17 @@ import { leerPedidoParaFactura } from "./arca-datos";
 const PAGE_SIZE = 20;
 
 export type FacturaIndice = { orderId: string; orderNumber: string; status: ComprobanteArca["estado"]; tipo: ComprobanteArca["tipo"]; puntoVenta: number; numero: number | null; total: number; cae: string | null; caeVencimiento: string | null };
-export type FacturaPrivada = { numeroOcupado: boolean; factura: ComprobanteArca; orderNumber: string; receptor: { nombre: string | null; tipoDocumento: number; numeroDocumento: string; condicion: string | null } };
+function leerCopiaFiscal(valor: unknown): import("@/types/legales").EmisorFiscal | null {
+  if (valor == null) return null;
+  const d = valor as Record<string, unknown>;
+  if (typeof d.business_name !== "string" || typeof d.commercial_address !== "string" ||
+      typeof d.gross_income_registration !== "string" || (d.activity_start !== null && typeof d.activity_start !== "string") ||
+      typeof d.issuerCuit !== "string" || typeof d.issuerCondition !== "string") throw new Error("Copia fiscal incompleta");
+  return { business_name:d.business_name,commercial_address:d.commercial_address,gross_income_registration:d.gross_income_registration,
+    activity_start:d.activity_start,issuerCuit:d.issuerCuit,issuerCondition:d.issuerCondition };
+}
+
+export type FacturaPrivada = { emisor: import("@/types/legales").EmisorFiscal | null; numeroOcupado: boolean; factura: ComprobanteArca; orderNumber: string; receptor: { nombre: string | null; tipoDocumento: number; numeroDocumento: string; condicion: string | null } };
 export type PedidoPendienteFactura = { orderId: string; orderNumber: string; paymentConfirmedAt: string; total: number; tipoComprobante: "A" | "B" | null };
 export type PaginaPedidosPendientesFactura = { items: PedidoPendienteFactura[]; total: number; pagina: number; totalPaginas: number };
 
@@ -93,9 +103,10 @@ export async function obtenerFacturaPrivada(orderId: string): Promise<FacturaPri
   const invoice = raw.invoice;
   if (!invoice || typeof invoice.id !== "string") return null;
   const [orderResult] = await Promise.all([
-    admin.from("orders").select("order_number").eq("id", orderId).maybeSingle(),
+    admin.from("orders").select("order_number,order_items(id,sku_snapshot)").eq("id", orderId).maybeSingle(),
   ]);
   if (orderResult.error) throw new Error(`No se pudo leer el número fiscal (${orderResult.error.code})`);
+  const codigos = new Map<string,string | null>((orderResult.data?.order_items ?? []).map((i: {id:string;sku_snapshot:string|null}) => [i.id,i.sku_snapshot]));
   const payload = typeof invoice.payload === "object" && invoice.payload !== null ? invoice.payload as Record<string, unknown> : undefined;
   const estados = new Set(["reserved", "uncertain", "authorized", "rejected", "requires_review", "absent"]);
   const status = typeof invoice.status === "string" && estados.has(invoice.status) ? invoice.status : "requires_review";
@@ -110,14 +121,14 @@ export async function obtenerFacturaPrivada(orderId: string): Promise<FacturaPri
     estado: estadoInterno(status),
     motivoRechazo: status === "rejected" ? motivoRechazo(raw.attempt?.resolution) : undefined,
     totalCentavos: Math.round(Number(invoice.total) * 100),
-    detalles: (raw.items ?? []).map((item) => ({ orderItemId: String(item.order_item_id), descripcion: String(item.description), cantidad: Number(item.quantity),
+    detalles: (raw.items ?? []).map((item) => ({ codigo: codigos.get(String(item.order_item_id)) ?? null, orderItemId: String(item.order_item_id), descripcion: String(item.description), cantidad: Number(item.quantity),
       alicuotaOriginal: Number(item.original_vat_rate) as 21 | 10.5 | 0, alicuotaAplicada: Number(item.applied_vat_rate) as 21 | 10.5 | 0,
       subtotalCentavos: Math.round(Number(item.subtotal) * 100), netoCentavos: Math.round(Number(item.taxable_base) * 100),
       ivaCentavos: Math.round(Number(item.vat_amount) * 100), exentoCentavos: Math.round(Number(item.exempt_amount) * 100) })),
     payload,
     attemptId: typeof raw.attempt?.id === "string" ? raw.attempt.id : undefined,
   };
-  return { factura, numeroOcupado: raw.attempt?.status === "occupied", orderNumber: String(orderResult.data?.order_number ?? ""), receptor: {
+  return { factura, emisor: leerCopiaFiscal(invoice.issuer_snapshot), numeroOcupado: raw.attempt?.status === "occupied", orderNumber: String(orderResult.data?.order_number ?? ""), receptor: {
     nombre: typeof payload?.businessName === "string" ? payload.businessName : null,
     condicion: typeof payload?.condition === "string" ? payload.condition : null,
     tipoDocumento: typeof payload?.documentType === "number" ? payload.documentType : 99,

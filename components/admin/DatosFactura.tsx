@@ -13,9 +13,11 @@ export type ReceptorFactura = {
 export function DatosReceptor({
   receptor,
   tipo,
+  impresion = false,
 }: {
   receptor: ReceptorFactura;
   tipo: TipoComprobanteArca | null;
+  impresion?: boolean;
 }) {
   const { tipoDocumento, numeroDocumento, nombre, condicion } = receptor;
   const etiqueta = documentos.get(tipoDocumento) ?? "Otro documento";
@@ -24,10 +26,17 @@ export function DatosReceptor({
       ? numeroDocumento.replace(/^(\d{2})(\d{8})(\d)$/, "$1-$2-$3")
       : numeroDocumento;
   const iva =
-    tipo === "B"
+    tipo === "B" && !condicion
       ? "Consumidor final"
       : (Object.entries(ETIQUETAS_CONDICION_FISCAL).find(([codigo]) => codigo === condicion)?.[1] ??
         "Sin informar");
+  if (impresion) return <>
+    <p>Doc.: {numero && numero !== "0" ? <span>{etiqueta}: {numero}</span> : "-"}</p>
+    <p>Apellido y Nombre / Razón Social: {nombre ?? ""}</p>
+    <p>Condición frente al IVA: {condicion === "EXENTO" ? "IVA Sujeto Exento" : condicion === "RESPONSABLE_INSCRIPTO" ? "IVA Responsable Inscripto" : iva}</p>
+    <p>Domicilio:</p>
+    <p>Condición de venta: Contado</p>
+  </>;
   return (
     <>
       {nombre && <p>Razón social: {nombre}</p>}

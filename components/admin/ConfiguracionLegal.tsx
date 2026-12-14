@@ -31,8 +31,7 @@ export function ConfiguracionLegal({
       <h2 className="text-xl font-bold">Identificación y cumplimiento legal</h2>
       <p>
         Términos y privacidad son borradores para revisión jurídica. Reemplazá los ejemplos antes de
-        publicar. La razón social y los datos comerciales del emisor se usan también al reimprimir
-        comprobantes. El contacto y los horarios se toman de la configuración comercial.
+        publicar. Los datos del emisor quedan guardados al emitir. Las facturas anteriores sin copia usan los datos comerciales vigentes. El contacto y los horarios se toman de la configuración comercial.
       </p>
       <fieldset disabled={!editar || pending} className="min-w-0 space-y-4">
         <form action={action} className="grid gap-3 md:grid-cols-2">

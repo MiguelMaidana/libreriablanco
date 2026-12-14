@@ -35,7 +35,9 @@ export function FormularioQueja() {
         try {
           id.current ||= crypto.randomUUID();
           f.set("submission_id", id.current);
-          if (await presentar(f)) setOk(true);
+          const resultado = await presentar(f);
+          if (resultado === "limite") setError("Recibimos varias presentaciones en la última hora. Conservá tu texto y volvé a intentar más tarde o contactanos por los canales de la tienda.");
+          else if (resultado) setOk(true);
           else setError("No pudimos registrar la presentación. Volvé a intentar.");
         } catch {
           setError("No pudimos confirmar la recepción. Volvé a intentar.");

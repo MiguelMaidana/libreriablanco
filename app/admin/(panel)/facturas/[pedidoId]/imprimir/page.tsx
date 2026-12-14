@@ -17,11 +17,11 @@ export default async function ImprimirFacturaPage({ params }: { params: Promise<
   if (!ficha || ficha.factura.estado !== "autorizado" || !ficha.factura.cae || !ficha.factura.caeVencimiento) return <AvisoAdmin tipo="error">No se puede mostrar una representación fiscal sin una autorización completa de ARCA.</AvisoAdmin>;
   let qr;
   try { qr = await generarQrComprobante(ficha.factura); } catch { return <AvisoAdmin tipo="error">No pudimos validar el QR de esta factura. No se generó el documento imprimible.</AvisoAdmin>; }
-  const emisor = await leerEmisor(contexto);
+  const emisor = ficha.emisor ?? await leerEmisor(contexto);
   if (!emisor) return <AvisoAdmin tipo="error">No se pudieron consultar los datos del emisor.</AvisoAdmin>;
   const payload = ficha.factura.payload;
   if (!payload || typeof payload.date !== "string" || typeof payload.issuerCuit !== "string" || typeof payload.issuerCondition !== "string") return <AvisoAdmin tipo="error">Faltan datos fiscales guardados. No se generó el documento imprimible.</AvisoAdmin>;
   return <ComprobanteImprimible emisor={emisor} orderNumber={ficha.orderNumber}
     factura={{ tipo: ficha.factura.tipo, puntoVenta: ficha.factura.puntoVenta, numero: ficha.factura.numero, cae: ficha.factura.cae, caeVencimiento: ficha.factura.caeVencimiento, totalCentavos: ficha.factura.totalCentavos, detalles: ficha.factura.detalles }}
-    receptor={ficha.receptor} cuitEmisor={payload.issuerCuit} condicionEmisor={payload.issuerCondition.replaceAll("_", " ")} fechaEmision={payload.date} qr={qr} />;
+    receptor={ficha.receptor} cuitEmisor={ficha.emisor?.issuerCuit ?? payload.issuerCuit} condicionEmisor={ficha.emisor?.issuerCondition ?? payload.issuerCondition} fechaEmision={payload.date} qr={qr} />;
 }

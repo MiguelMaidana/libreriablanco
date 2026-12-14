@@ -139,3 +139,11 @@ La causa fue que la solicitud no incluía `CondicionIVAReceptorId`, obligatorio 
 | Pendiente | Compra, Mercado Pago y administración | Instrucciones de doble pago, exposición del pedido por email, bloqueos indebidos, eventos mal procesados, alta sin permiso previo y listados incompletos. | Controles de medio, estado, permiso, firma y paginación insuficientes. | C-01/02/03/05/06/07/09/10/12/13/14/15. Aviso genérico, conciliación y contracargos por pago, permiso antes de Auth y lecturas por lotes. | Typecheck local. Pendientes suites, build, staging y QA cruzado con otra cuenta. |
 | Pendiente | Checkout, facturación y correo | C-11 permitía solicitar A con DNI. Faltaba distinguir caja y pedidos sin facturar. | Validación fiscal genérica y ausencia de resolución manual. | Factura A con CUIT verificado, razón y condición. Control auditado, resumen por cobro, idioma español y capitalización del saludo. | Typecheck local. Pendientes Vitest, pgTAP, Playwright y homologación autorizada. |
 | Pendiente | Cumplimiento legal R1–R11 | Faltaban textos, datos del proveedor, canales de reclamo, netos y transparencia fiscal. | Alcance legal relevado el 14/12/2026. | Borradores, pie y primer acceso móvil, libro privado con calendario y constancias, precios netos, correo de compra e impresión B. | Typecheck local aprobado. Pendientes suites, QA cruzado, cotejo de feriados y validación jurídica y contable. |
+
+## 2026-12-14 · cumplimiento-legal · correcciones del QA cruzado (vuelta 1)
+
+- Libro de quejas: límite de 3 presentaciones por hora por email, teléfono o documento y 30 por origen, antes de guardar.
+- Comprobante: condición frente al IVA real del receptor (exento), datos del emisor congelados al emitir
+  (`issuer_snapshot`), formato alineado a una factura B real emitida por ARCA.
+- Precios: se muestran centavos cuando el precio los tiene; el precio sin impuestos usa el mismo formato.
+- Migración `20261215165000_qa_legal.sql`.

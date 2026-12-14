@@ -20,8 +20,9 @@ export default async function DetalleFacturaPage({ params }: { params: Promise<{
   if (!contexto) return <SinPermiso />;
   const { pedidoId } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pedidoId)) return <AvisoAdmin tipo="error">No encontramos el pedido.</AvisoAdmin>;
-  const [pedido, ficha, control, emisor] = await Promise.all([obtenerPedidoFiscal(pedidoId), obtenerFacturaPrivada(pedidoId), detalleFiscal(pedidoId), leerEmisor(contexto)]);
+  const [pedido, ficha, control] = await Promise.all([obtenerPedidoFiscal(pedidoId), obtenerFacturaPrivada(pedidoId), detalleFiscal(pedidoId)]);
   if (!pedido) return <AvisoAdmin tipo="error">No encontramos los datos fiscales del pedido.</AvisoAdmin>;
+  const emisor = ficha?.emisor ?? await leerEmisor(contexto);
   let qrDisponible = false;
   if (ficha?.factura.estado === "autorizado") {
     try { await generarQrComprobante(ficha.factura); qrDisponible = true; } catch { qrDisponible = false; }

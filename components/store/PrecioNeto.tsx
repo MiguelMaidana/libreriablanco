@@ -1,4 +1,4 @@
-import { importeFiscal } from "@/lib/content/legales";
+import { formatearPrecio } from "@/utils/formato";
 export function PrecioNeto({ neto }: { neto?: number | null }) {
   return (
     <small className="mt-1 block text-xs font-normal leading-4 text-muted-foreground">
@@ -7,7 +7,7 @@ export function PrecioNeto({ neto }: { neto?: number | null }) {
       ) : neto === undefined ? (
         "Consultando precio sin impuestos…"
       ) : (
-        <>PRECIO SIN IMPUESTOS NACIONALES {importeFiscal(neto)}</>
+        <>PRECIO SIN IMPUESTOS NACIONALES {formatearPrecio(neto)}</>
       )}
     </small>
   );

@@ -12,8 +12,10 @@ describe("formatearPrecio", () => {
     expect(sinEspaciosRaros(formatearPrecio(0))).toBe("$ 0");
   });
 
-  it("no muestra decimales", () => {
-    expect(sinEspaciosRaros(formatearPrecio(1234.5))).not.toContain(",");
+  it("muestra centavos solo cuando el precio los tiene (QA H-03 de cumplimiento-legal)", () => {
+    expect(sinEspaciosRaros(formatearPrecio(1234.5))).toBe("$ 1.234,50");
+    expect(sinEspaciosRaros(formatearPrecio(10.49))).toBe("$ 10,49");
+    expect(sinEspaciosRaros(formatearPrecio(1234))).not.toContain(",");
   });
 });
 

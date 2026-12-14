@@ -272,7 +272,10 @@ it("R11: solo B incluye IVA del comprobante mixto, sin suponer otros impuestos",
   expect(imprimir("A")).not.toContain(transparencia.titulo);
   const b = imprimir("B");
   expect(b).toContain(transparencia.titulo);
-  expect(b).toContain("IVA Contenido · " + importeFiscal(21));
-  expect(b).toContain(transparencia.otros);
+  // Formato de la factura B real de ARCA: "IVA Contenido: $ x" y "Importe Otros Tributos" en totales, sin línea de
+  // otros impuestos nacionales indirectos (decisión 8 ajustada el 2026-12-14).
+  expect(b.replace(/\s/g, " ")).toContain("IVA Contenido: $ 21,00");
+  expect(b).toContain("Importe Otros Tributos:");
+  expect(b).not.toContain("otros impuestos nacionales indirectos");
   expect(b).toContain("Código QR");
 });

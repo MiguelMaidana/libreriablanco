@@ -20,22 +20,31 @@
   background: white;
 }
 
+.original { text-align: center; font-weight: 700; border-bottom: 1px solid; padding-bottom: .4rem; }
 .encabezado {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  font-size: .85rem;
   justify-content: space-between;
-  gap: 2rem;
+  gap: .75rem;
   border-bottom: 2px solid #222;
   padding-bottom: 1rem;
 }
 
 .encabezado h1 { font-size: 1.5rem; font-weight: 700; }
 .encabezado p, .numeracion span { display: block; margin-top: .25rem; }
-.tipo { font-size: .75rem; font-weight: 700; letter-spacing: .1em; }
+.tipo { text-align: center; align-self: start; font-size: .7rem; font-weight: 700; border: 1px solid; border-top: 0; padding: .25rem .65rem; }
+.tipo strong { display:block; font-size: 2rem; line-height:1.1; }
+.tabla { overflow-x:auto; }
 .numeracion { display: grid; align-content: start; gap: .4rem; text-align: right; }
 .receptor { margin: 1.25rem 0; padding: 1rem; border: 1px solid #aaa; }
 .receptor h2, .autorizacion h2 { margin-bottom: .5rem; font-weight: 700; }
-.items { width: 100%; border-collapse: collapse; }
-.items th, .items td { border-bottom: 1px solid #bbb; padding: .6rem .4rem; text-align: left; }
+.items { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.items th { background: #eee; }
+.items tr, .totales, .encabezado, .receptor { break-inside: avoid; }
+.items td:not(:first-child):not(:nth-child(2)) { text-align:right; white-space:nowrap; }
+.items th:nth-child(2) { min-width:6rem; }
+.items th, .items td { border-bottom: 1px solid #bbb; padding: .4rem .2rem; text-align: left; }
 .totales { display: grid; gap: .4rem; max-width: 300px; margin: 1rem 0 1rem auto; }
 .totales div { display: flex; justify-content: space-between; gap: 1rem; }
 .total { border-top: 2px solid #222; padding-top: .5rem; font-size: 1.15rem; font-weight: 700; }
@@ -47,11 +56,18 @@
   .controles { display: none !important; }
   .documento { color: #000; }
   .factura { max-width: none; margin: 0; padding: 0; border: 0; }
-  .qr { break-inside: avoid; }
+  .autorizacion { break-inside: avoid; }
+  .tabla { overflow: visible; }
+  .items { font-size: 8pt; }
+  .items th, .items td { padding: 3pt 2pt; }
+  .encabezado, .receptor, .autorizacion { font-size: 9pt; }
+  .qr img { width: 32mm; height: 32mm; }
   @page { size: A4; margin: 14mm; }
 }
 
-@media (max-width: 600px) {
+@media screen and (max-width: 600px) {
+  .encabezado { display:flex; }
+  .tipo { order:-1; align-self:center; }
   .controles, .encabezado, .autorizacion { align-items: flex-start; flex-direction: column; }
   .factura { padding: 1rem; }
   .numeracion { text-align: left; }

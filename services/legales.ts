@@ -8,7 +8,9 @@ import { vencimiento } from "@/utils/dias-habiles";
 import { calendario } from "./legales-datos";
 import { despachar } from "./constancias";
 
-export async function registrarQueja(f: FormData) {
+export class LimitePresentaciones extends Error {}
+
+export async function registrarQueja(f: FormData, origen: string | null = null) {
   if (!(f instanceof FormData)) return false;
   const datos = validarQueja(f),
     submission_id = f.get("submission_id");
@@ -16,16 +18,18 @@ export async function registrarQueja(f: FormData) {
   try {
     const { data, error } = await crearClienteAdmin()
       .from("complaints")
-      .upsert({ ...datos, submission_id }, { onConflict: "submission_id", ignoreDuplicates: true })
+      .upsert({ ...datos, submission_id, origin_hash: origen }, { onConflict: "submission_id", ignoreDuplicates: true })
       .select("id")
       .maybeSingle();
+    if (error?.message === "legal_intake_limit") throw new LimitePresentaciones();
     if (error) return false;
     if (data)
       after(async () => {
         await despachar({ queja: data.id });
       });
     return true;
-  } catch {
+  } catch (error) {
+    if (error instanceof LimitePresentaciones) throw error;
     return false;
   }
 }

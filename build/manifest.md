@@ -292,7 +292,8 @@ Fecha de preparación. La secuencia técnica sigue a la corrección de numeraci�
 |---|---|---|---|
 | 1 | [Cumplimiento legal](../supabase/migrations/20261215163000_cumplimiento_legal.sql) | Historial hasta 20261215162500 | Identificación, calendario, libro y constancias. Comprobar cuatro tablas con RLS, permisos, auditoría y netos de catálogo. |
 | 2 | [Datos del emisor](../supabase/migrations/20261215164000_datos_emisor.sql) | 20261215163000 | Verificar las tres columnas de legal_settings y la edición versionada con SETTINGS:EDIT. Reemplazar ejemplos antes de emitir. |
-| 3 | [Guía de validación](2026-12-14-cumplimiento-legal/01-validacion-manual.md) | Migración y aplicación compatibles | Verificar calendario oficial, correos, accesos, textos, 960/D e impresión. Preservar registros ante reversión. |
+| 3 | [Correcciones QA](../supabase/migrations/20261215165000_qa_legal.sql) | 20261215164000 | Límite de altas del libro de quejas (3 por hora por dato de contacto o documento, 30 por origen) y copia congelada del emisor en facturas e intentos. Las facturas previas quedan sin copia y se reimprimen con Configuración vigente. |
+| 4 | [Guía de validación](2026-12-14-cumplimiento-legal/01-validacion-manual.md) | Migración y aplicación compatibles | Verificar calendario oficial, correos, accesos, textos, 960/D e impresión. Preservar registros ante reversión. |
 
 - [ ] Local descartable — fecha ____ · responsable ____
 - [ ] Preview con staging — fecha ____ · responsable ____

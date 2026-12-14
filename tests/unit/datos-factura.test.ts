@@ -40,7 +40,7 @@ it.each([
 it.each([
   ["A", "MONOTRIBUTISTA", "Monotributista"],
   ["A", null, "Sin informar"],
-  ["B", "EXENTO", "Consumidor final"],
+  ["B", "EXENTO", "Exento"],
   ["B", null, "Consumidor final"],
 ] as const)("IVA en %s con condición %s", (tipo, condicion, etiqueta) => {
   const html = renderToStaticMarkup(

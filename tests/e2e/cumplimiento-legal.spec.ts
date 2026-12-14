@@ -169,28 +169,28 @@ for (const tipo of ["A", "B"] as const) {
             ),
           ).toBeVisible();
           await expect(page.getByText(/Documento: (80|96)/)).toHaveCount(0);
+          // QA H-04: la factura ya emitida conserva el emisor copiado al emitir; el cambio de Configuración no la altera.
+          await expect(page.getByText("Emisor E2E legal")).toHaveCount(0);
           await expect(
             page
-              .getByText(tipo === "A" ? "Emisor E2E legal" : String(previo.business_name))
+              .getByText(String(previo.business_name))
               .first(),
           ).toBeVisible();
           await expect(
             page.getByText(
               "Domicilio comercial: " +
-                (tipo === "A" ? "Calle de prueba 123" : previo.commercial_address),
+                previo.commercial_address,
             ),
           ).toBeVisible();
           await expect(
             page.getByText(
-              "Ingresos brutos: " + (tipo === "A" ? "IIBB-123" : previo.gross_income_registration),
+              "Ingresos brutos: " + previo.gross_income_registration,
             ),
           ).toBeVisible();
           await expect(
             page.getByText(
               "Inicio de actividades: " +
-                (tipo === "A"
-                  ? "01/04/1995"
-                  : (previo.activity_start?.split("-").reverse().join("/") ?? "(ejemplo)")),
+                (previo.activity_start?.split("-").reverse().join("/") ?? "(ejemplo)"),
             ),
           ).toBeVisible();
           await expect(
@@ -231,7 +231,9 @@ for (const tipo of ["A", "B"] as const) {
         await expect(page.getByText(/IVA Contenido/)).toContainText(
           iva.toLocaleString("es-AR", { minimumFractionDigits: 2 }),
         );
-        await expect(page.getByText(/Otros Impuestos Nacionales Indirectos/)).toBeVisible();
+        // Formato de la factura B real de ARCA: totales con "Importe Otros Tributos", sin línea aparte.
+        await expect(page.getByText(/Importe Otros Tributos/)).toBeVisible();
+        await expect(page.getByText(/Otros Impuestos Nacionales Indirectos/)).toHaveCount(0);
       } finally {
         if (tipo === "A")
           await rest(
