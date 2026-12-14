@@ -58,7 +58,7 @@ create temp table ped_b2 as
 select * from public.create_order(
   '20000000-0000-0000-0000-000000000012',
   '{"first_name":"Beatriz","last_name":"Luna","email":"bea@pgtap.example","phone":"1155550021"}'::jsonb,
-  '{"document_type":"CUIT","document_number":"30123456789","tax_condition":"RESPONSABLE_INSCRIPTO","business_name":"Luna SA"}'::jsonb,
+  '{"document_type":"CUIT","document_number":"30123456781","tax_condition":"RESPONSABLE_INSCRIPTO","business_name":"Luna SA"}'::jsonb,
   '[{"product_id":"00000000-0000-0000-0000-0000000000f1","variant_id":null,"product_name":"Producto restricciones","sku":"SKU-R1","variant_attribute":null,"variant_value":null,"unit_price":1000,"quantity":3}]'::jsonb,
   3000,
   3000
@@ -334,7 +334,7 @@ select is(
 select results_eq(
   $$select billing_document_type, billing_document_number, billing_tax_condition, billing_business_name, contact_first_name, contact_phone
     from public.orders where client_request_id = '20000000-0000-0000-0000-000000000012'$$,
-  $$values ('CUIT'::text, '30123456789'::text, 'RESPONSABLE_INSCRIPTO'::text, 'Luna SA'::text, 'Beatriz'::text, '1155550021'::text)$$,
+  $$values ('CUIT'::text, '30123456781'::text, 'RESPONSABLE_INSCRIPTO'::text, 'Luna SA'::text, 'Beatriz'::text, '1155550021'::text)$$,
   'el pedido de la segunda compra guarda la copia de lo ingresado, incluidos los datos fiscales'
 );
 

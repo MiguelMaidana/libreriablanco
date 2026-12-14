@@ -1,3 +1,5 @@
+import { ControlFiscalPedido } from "@/components/admin/ControlFiscalPedido";
+import { detalleFiscal } from "@/services/control-fiscal";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AvisoAdmin } from "@/components/admin/AvisoAdmin";
@@ -21,9 +23,12 @@ export default async function PaginaDetallePedido({ params, searchParams }: Prop
   if (!esUuid(id)) return <AvisoAdmin tipo="error">No encontramos el pedido. Puede que ya no exista.</AvisoAdmin>;
   const resultado = await cargarPedido(id);
 
+  const verFiscal = resultado.ok && contexto.permisos.has("INVOICES:VIEW");
+  const control = verFiscal ? await detalleFiscal(id) : null;
   return (
     <div className="flex flex-col gap-6">
       <Link href="/admin/pedidos" className={`${CLASE_ACCION} self-start`}>Volver a pedidos</Link>
+      {verFiscal && <ControlFiscalPedido pedido={id} detalle={control} />}
       {resultado.ok ? (
         <DetallePedido
           pedido={resultado.data}

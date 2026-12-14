@@ -72,15 +72,22 @@ describe("confirmarPedido", () => {
   it("con factura abierta reenvía los datos fiscales normalizados", async () => {
     const { deps, crearPedido } = crearDeps();
     await confirmarPedido(
-      entradaValida({ facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20-12345678-6", condicionFiscal: "EXENTO" }),
+      entradaValida({ facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20-12345678-6", condicionFiscal: "MONOTRIBUTISTA", razonSocial: " Prueba SRL " }),
       deps,
     );
     expect(crearPedido.mock.calls[0][0].datos.factura).toEqual({
       tipoDocumento: "CUIT",
       numeroDocumento: "20123456786",
-      condicionFiscal: "EXENTO",
-      razonSocial: null,
+      condicionFiscal: "MONOTRIBUTISTA",
+      razonSocial: "Prueba SRL",
     });
+  });
+
+  it("no crea una compra si se fuerza exento en la solicitud de A", async () => {
+    const { deps, crearPedido } = crearDeps();
+    await confirmarPedido(entradaValida({ facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20123456786",
+      condicionFiscal: "EXENTO", razonSocial: "Ejemplo" }), deps);
+    expect(crearPedido).not.toHaveBeenCalled();
   });
 
   it("campo trampa lleno: no llama a nada y responde el error genérico", async () => {

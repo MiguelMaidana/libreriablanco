@@ -196,13 +196,14 @@ test.describe("checkout: el servidor no confía en lo que manda el navegador", (
     const email = emailPrueba("fiscalmal");
     let documento: Objeto = { tipoDocumento: "DNI", numeroDocumento: "123456" };
     await forzarAccion(page, "checkout", (entrada) => {
-      Object.assign(entrada, { facturaAbierta: true, ...documento });
+      Object.assign(entrada, { facturaAbierta: true, condicionFiscal: "RESPONSABLE_INSCRIPTO", razonSocial: "Prueba", ...documento });
     });
     await prepararCheckout(page, [ledesma], email);
 
     for (const caso of [
       { tipoDocumento: "DNI", numeroDocumento: "123456" },
       { tipoDocumento: "CUIT", numeroDocumento: "2012345678" },
+      { tipoDocumento: "DNI", numeroDocumento: "12345678" },
       { tipoDocumento: "PASAPORTE", numeroDocumento: "12345678" },
     ]) {
       documento = caso;
@@ -212,7 +213,7 @@ test.describe("checkout: el servidor no confía en lo que manda el navegador", (
     }
   });
 
-  test("un CUIT de 11 dígitos con verificador incorrecto se acepta y se guarda normalizado (R-A3)", async ({ page }) => {
+  test("un CUIT de 11 dígitos con verificador incorrecto se rechaza sin crear cliente ni pedido", async ({ page }) => {
     const ledesma = await lineaDe(PRODUCTOS.ledesmaEspiral.slug, { cantidad: 1 });
     const email = emailPrueba("cuit");
     await forzarAccion(page, "checkout", (entrada) => {
@@ -226,17 +227,10 @@ test.describe("checkout: el servidor no confía en lo que manda el navegador", (
     });
     await prepararCheckout(page, [ledesma], email);
 
-    await page.getByRole("button", { name: "Confirmar pedido" }).click();
-    await page.waitForURL(/\/compra-exitosa\?token=/);
-
-    const pedido = await pedidoPorToken(tokenDeUrl(page.url()));
-    expect(pedido?.billing_document_type).toBe("CUIT");
-    expect(pedido?.billing_document_number).toBe("20123456780");
-    expect(pedido?.billing_tax_condition).toBe("MONOTRIBUTISTA");
-    expect(pedido?.billing_business_name).toBe("Prueba SRL");
-    const cliente = (await clientesDe(email))[0];
-    expect(cliente.document_number).toBe("20123456780");
-    expect(cliente.business_name).toBe("Prueba SRL");
+    await enviarYEsperarRespuesta(page, "Confirmar pedido");
+    await expect(page.getByRole("alert").filter({ hasText: "Revisá los datos marcados" })).toBeVisible();
+    expect(await pedidosDe(email)).toHaveLength(0);
+    expect(await clientesDe(email)).toHaveLength(0);
   });
 
   test("un reenvío idéntico de la misma petición (misma clave de solicitud) no duplica el pedido", async ({ page }) => {

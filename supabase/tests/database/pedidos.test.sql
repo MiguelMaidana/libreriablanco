@@ -133,7 +133,7 @@ create temp table pedido_1 as
 select * from public.create_order(
   '10000000-0000-0000-0000-000000000001',
   '{"first_name":"Ana","last_name":"Pérez","email":"ana@pgtap.example","phone":"1155550001"}'::jsonb,
-  '{"document_type":"CUIT","document_number":"20123456789","tax_condition":"MONOTRIBUTISTA","business_name":"Ana SRL"}'::jsonb,
+  '{"document_type":"CUIT","document_number":"20123456786","tax_condition":"MONOTRIBUTISTA","business_name":"Ana SRL"}'::jsonb,
   '[{"product_id":"00000000-0000-0000-0000-0000000000e1","variant_id":null,"product_name":"Producto uno","sku":"SKU-1","variant_attribute":null,"variant_value":null,"unit_price":1000,"quantity":2},
     {"product_id":"00000000-0000-0000-0000-0000000000e2","variant_id":"00000000-0000-0000-0000-0000000000e3","product_name":"Producto dos","sku":"SKU-2","variant_attribute":"Tipo","variant_value":"Rayado","unit_price":800.50,"quantity":1}]'::jsonb,
   2800.50,
@@ -205,7 +205,7 @@ select results_eq(
 select results_eq(
   $$select contact_first_name, contact_email, billing_document_type, billing_document_number, billing_tax_condition, billing_business_name
     from public.orders where client_request_id = '10000000-0000-0000-0000-000000000001'$$,
-  $$values ('Ana'::text, 'ana@pgtap.example'::text, 'CUIT'::text, '20123456789'::text, 'MONOTRIBUTISTA'::text, 'Ana SRL'::text)$$,
+  $$values ('Ana'::text, 'ana@pgtap.example'::text, 'CUIT'::text, '20123456786'::text, 'MONOTRIBUTISTA'::text, 'Ana SRL'::text)$$,
   'el pedido guarda la copia de los datos de contacto y fiscales'
 );
 

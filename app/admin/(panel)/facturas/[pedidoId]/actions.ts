@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cambioFiscal } from "@/lib/validations/control-fiscal";
+import { guardarFiscal } from "@/services/control-fiscal";
 import { redirect } from "next/navigation";
 import { exigirAdminAccion } from "@/lib/auth/sesion";
 import { prepararFactura, emitirFactura, reconciliarFactura } from "@/services/arca-facturacion";
@@ -71,8 +73,23 @@ export async function reconciliarFacturaAction(orderId: string): Promise<Resulta
   const result = await reconciliarFactura(orderId.toLowerCase());
   revalidatePath("/admin/facturas");
   revalidatePath(`/admin/facturas/${orderId}`);
+  revalidatePath("/admin/pedidos/" + orderId);
   if (!result.ok) return result;
   if ("requiereNuevaConfirmacion" in result.data) return { ok: true, data: result.data };
   const { payload: _payload, attemptId: _attemptId, ...safe } = result.data;
   return { ok: true, data: safe };
+}
+
+export async function cambiarFiscalAction(input: unknown) {
+  const guarda = await exigirAdminAccion();
+  if (guarda.tipo === "resultado" || !guarda.contexto.permisos.has("INVOICES:CREATE")) {
+    return "No tenés permiso para registrar cambios fiscales.";
+  }
+  const cambio = cambioFiscal(input);
+  if (!cambio) return "Revisá los datos del comprobante.";
+  const mensaje = await guardarFiscal(guarda.contexto.perfil.id, cambio);
+  revalidatePath("/admin/facturas");
+  revalidatePath("/admin/facturas/" + cambio.pedido);
+  revalidatePath("/admin/pedidos/" + cambio.pedido);
+  return mensaje;
 }

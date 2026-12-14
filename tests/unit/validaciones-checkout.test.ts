@@ -87,44 +87,40 @@ describe("validarCheckout: factura", () => {
     expect(resultado.ok && resultado.datos.factura).toBeNull();
   });
 
-  it("abierta exige tipo y número de documento", () => {
-    expect(errores({ facturaAbierta: true }).tipoDocumento).toBeDefined();
-    expect(errores({ facturaAbierta: true, tipoDocumento: "DNI", numeroDocumento: "" }).numeroDocumento).toBeDefined();
-    expect(errores({ facturaAbierta: true, tipoDocumento: "PASAPORTE", numeroDocumento: "123" }).tipoDocumento).toBeDefined();
+  const facturaA = { facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20123456786",
+    condicionFiscal: "MONOTRIBUTISTA", razonSocial: "Prueba SRL" };
+
+  it("abierta exige tipo CUIT y número, con error junto al campo visible", () => {
+    expect(errores({ facturaAbierta: true }).numeroDocumento).toBeDefined();
+    expect(errores({ ...facturaA, numeroDocumento: "" }).numeroDocumento).toBeDefined();
+    expect(errores({ ...facturaA, tipoDocumento: "PASAPORTE" }).numeroDocumento).toBeDefined();
   });
 
-  it("DNI de 6 dígitos se rechaza; de 7 y 8 se acepta", () => {
-    expect(errores({ facturaAbierta: true, tipoDocumento: "DNI", numeroDocumento: "123456" }).numeroDocumento).toBeDefined();
-    for (const numero of ["1234567", "12345678"]) {
-      expect(validarCheckout(entrada({ facturaAbierta: true, tipoDocumento: "DNI", numeroDocumento: numero })).ok).toBe(true);
+  it("C-11 rechaza DNI incluso con longitud correcta para ambas condiciones de A", () => {
+    for (const condicionFiscal of ["MONOTRIBUTISTA","RESPONSABLE_INSCRIPTO"]) {
+      for (const numeroDocumento of ["123456","1234567","12345678","123456789","12.345.678",facturaA.numeroDocumento]) {
+        expect(errores({ ...facturaA, tipoDocumento: "DNI", numeroDocumento, condicionFiscal }).numeroDocumento).toBeDefined();
+      }
     }
-    expect(errores({ facturaAbierta: true, tipoDocumento: "DNI", numeroDocumento: "123456789" }).numeroDocumento).toBeDefined();
   });
 
-  it("CUIT de 10 dígitos se rechaza; de 11 se acepta (incluso con verificador incorrecto)", () => {
-    expect(errores({ facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "2012345678" }).numeroDocumento).toBeDefined();
-    expect(validarCheckout(entrada({ facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20123456789" })).ok).toBe(true);
-    // 20-12345678-0 tiene el dígito verificador incorrecto: no se valida (no se inventan reglas fiscales).
-    expect(validarCheckout(entrada({ facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20123456780" })).ok).toBe(true);
+  it("exige 11 dígitos y verificador correcto", () => {
+    for (const numeroDocumento of ["2012345678","20123456789","20123456780","00000000000"]) {
+      expect(errores({ ...facturaA, numeroDocumento }).numeroDocumento).toBeDefined();
+    }
+    expect(validarCheckout(entrada(facturaA)).ok).toBe(true);
   });
 
-  it("normaliza separadores del número de documento", () => {
-    const resultado = validarCheckout(entrada({ facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20-12345678-9" }));
-    expect(resultado.ok && resultado.datos.factura?.numeroDocumento).toBe("20123456789");
-    const dni = validarCheckout(entrada({ facturaAbierta: true, tipoDocumento: "DNI", numeroDocumento: "12.345.678" }));
-    expect(dni.ok && dni.datos.factura?.numeroDocumento).toBe("12345678");
+  it("normaliza separadores del CUIT", () => {
+    const resultado = validarCheckout(entrada({ ...facturaA, numeroDocumento: "20-12345678-6" }));
+    expect(resultado.ok && resultado.datos.factura?.numeroDocumento).toBe("20123456786");
   });
 
-  it("condición fiscal y razón social son opcionales", () => {
-    const resultado = validarCheckout(
-      entrada({ facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20123456789", condicionFiscal: "", razonSocial: "  " }),
-    );
-    expect(resultado.ok && resultado.datos.factura).toEqual({
-      tipoDocumento: "CUIT",
-      numeroDocumento: "20123456789",
-      condicionFiscal: null,
-      razonSocial: null,
-    });
+  it("exige condición de A y razón social", () => {
+    for (const condicionFiscal of ["", null, "CONSUMIDOR_FINAL", "EXENTO"]) {
+      expect(errores({ ...facturaA, condicionFiscal }).condicionFiscal).toBeDefined();
+    }
+    expect(errores({ ...facturaA, razonSocial: "  " }).razonSocial).toBeDefined();
   });
 
   it("acepta una condición fiscal de la lista y una razón social", () => {
@@ -132,7 +128,7 @@ describe("validarCheckout: factura", () => {
       entrada({
         facturaAbierta: true,
         tipoDocumento: "CUIT",
-        numeroDocumento: "20123456789",
+        numeroDocumento: "20123456786",
         condicionFiscal: "RESPONSABLE_INSCRIPTO",
         razonSocial: "Ana SRL",
       }),
@@ -141,7 +137,7 @@ describe("validarCheckout: factura", () => {
   });
 
   it("rechaza una condición fiscal fuera de la lista y una razón social demasiado larga", () => {
-    const base = { facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20123456789" };
+    const base = { facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20123456786" };
     expect(errores({ ...base, condicionFiscal: "INVENTADA" }).condicionFiscal).toBeDefined();
     expect(errores({ ...base, razonSocial: "a".repeat(121) }).razonSocial).toMatch(/máximo 120/);
   });

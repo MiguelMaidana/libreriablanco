@@ -82,3 +82,16 @@ describe("plantillas de notificaciones", () => {
     }
   });
 });
+
+it.each(["BANK_TRANSFER", "MERCADO_PAGO"] as const)("M-01 y M-02 idioma y saludo para %s", medioPago => {
+  const datos = Object.freeze({ ...pedido, medioPago, nombre: "maría josé", apellido: "péRez" });
+  const cliente = crearEmailPedido(datos, config, "cliente");
+  const interno = crearEmailPedido(datos, config, "interno");
+  for (const mail of [cliente, interno]) {
+    expect(mail.html.match(/<html lang="es">/g)).toHaveLength(1);
+    expect(mail.html.endsWith("</body></html>")).toBe(true);
+  }
+  for (const texto of [cliente.text, cliente.html]) expect(texto).toContain("Gracias por tu compra, María José PéRez");
+  expect(interno.text).toContain("maría josé péRez");
+  expect(datos.nombre).toBe("maría josé");
+});
