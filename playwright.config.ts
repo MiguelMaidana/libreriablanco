@@ -61,6 +61,7 @@ export default defineConfig({
           use: { ...devices["Desktop Chrome"] },
           testIgnore: [
             "**/experiencia-mobile.spec.ts",
+            "**/cumplimiento-legal.spec.ts",
             "**/cambios-en-base.spec.ts",
             "**/pedidos.spec.ts",
             "**/arrepentimiento.spec.ts",
@@ -159,6 +160,7 @@ export default defineConfig({
           "cancelaciones-devoluciones",
           "notificaciones-mail",
           "notificaciones-mail-concurrencia",
+          "cumplimiento-legal",
         ].map((spec, indice, specs) => ({
           name: `mutaciones-${spec}`,
           use: { ...devices["Desktop Chrome"] },
@@ -168,6 +170,7 @@ export default defineConfig({
         })),
       ],
   webServer: {
+    env: { RESEND_API_KEY: "" },
     command: sinConfiguracion ? `npx next start -p ${puerto}` : `npx next dev -p ${puerto}`,
     url: baseURL,
     reuseExistingServer: process.env.E2E_FRESH_SERVER !== "1",

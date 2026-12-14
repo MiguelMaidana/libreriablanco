@@ -1,3 +1,4 @@
+import { PrecioNeto } from "@/components/store/PrecioNeto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -83,6 +84,7 @@ export default async function ProductoPage({ params }: Props) {
               </s>
             ) : null}
           </p>
+          <PrecioNeto neto={producto.national_net_price}/>
           {producto.description ? <p className="text-muted-foreground">{producto.description}</p> : null}
           {datosEditoriales.length > 0 ? (
             <dl data-testid="datos-editoriales" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -99,6 +101,7 @@ export default async function ProductoPage({ params }: Props) {
             productoId={producto.id}
             slug={producto.slug}
             precio={producto.effective_price}
+            neto={producto.national_net_price}
             nombre={producto.name}
             variantes={variantes}
             disponible={producto.is_available}

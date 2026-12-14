@@ -3,6 +3,7 @@
 import type { QrComprobante } from "@/lib/arca/qr-comprobante";
 import type { ComprobanteArca } from "@/types/arca";
 import { formatearPrecio } from "@/utils/formato";
+import { importeFiscal, transparencia } from "@/lib/content/legales";
 import styles from "./ComprobanteImprimible.module.css";
 
 type Props = {
@@ -30,6 +31,11 @@ export function ComprobanteImprimible({ empresa, orderNumber, factura, receptor,
         <section className={styles.receptor}><h2>Datos del receptor</h2><p>Documento: {receptor.tipoDocumento} · {receptor.numeroDocumento === "0" ? "Consumidor final" : receptor.numeroDocumento}</p>{receptor.nombre ? <p>Razón social: {receptor.nombre}</p> : null}</section>
         <table className={styles.items}><thead><tr><th>Descripción</th><th>Cantidad</th><th>IVA</th><th>Subtotal</th></tr></thead><tbody>{factura.detalles.map((item) => <tr key={item.orderItemId}><td>{item.descripcion}</td><td>{item.cantidad}</td><td>{String(item.alicuotaAplicada).replace(".", ",")}%</td><td>{formatearPrecio(item.subtotalCentavos / 100)}</td></tr>)}</tbody></table>
         <dl className={styles.totales}><div><dt>Neto gravado</dt><dd>{formatearPrecio(factura.detalles.reduce((sum, item) => sum + item.netoCentavos, 0) / 100)}</dd></div><div><dt>IVA</dt><dd>{formatearPrecio(factura.detalles.reduce((sum, item) => sum + item.ivaCentavos, 0) / 100)}</dd></div><div><dt>Exento</dt><dd>{formatearPrecio(factura.detalles.reduce((sum, item) => sum + item.exentoCentavos, 0) / 100)}</dd></div><div className={styles.total}><dt>Total</dt><dd>{formatearPrecio(factura.totalCentavos / 100)}</dd></div></dl>
+        {factura.tipo==="B" && <section className={styles.transparencia}>
+          <h2>{transparencia.titulo}</h2>
+          <p>{transparencia.iva} · {importeFiscal(factura.detalles.reduce((sum,item)=>sum+item.ivaCentavos,0)/100)}</p>
+          <p>{transparencia.otros} · {transparencia.importeOtros}</p>
+        </section>}
         <section className={styles.autorizacion}><div><h2>Comprobante autorizado</h2><p>CAE: {factura.cae}</p><p>Vencimiento del CAE: {factura.caeVencimiento}</p><p>Representación gráfica del comprobante original electrónico.</p></div><div className={styles.qr}><img src={qr.dataUrl} alt="Código QR para verificar esta factura en ARCA"/><a href={qr.url} className="break-all text-xs underline">Verificar comprobante en ARCA</a></div></section>
       </article>
     </main>

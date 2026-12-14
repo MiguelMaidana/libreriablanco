@@ -301,7 +301,7 @@ select ok(
 select is(
   (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
    where table_schema = 'public' and table_name = 'catalog_products' and ordinal_position > 23),
-  array['author', 'publisher', 'isbn', 'vat_rate']::text[],
+  array['author', 'publisher', 'isbn', 'vat_rate', 'national_net_price']::text[],
   'las columnas nuevas de catalog_products van al final'
 );
 select ok(

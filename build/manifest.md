@@ -273,3 +273,16 @@ Recuperación. Mantener compras y operación fiscal pausadas ante fallos. Conser
 - [ ] Local de pruebas — fecha ____ · responsable ____
 - [ ] Preview con staging — fecha ____ · responsable ____
 - [ ] Producción con autorización independiente — fecha ____ · responsable ____
+
+## 2026-12-14 · cumplimiento-legal
+
+Fecha de preparación. La secuencia técnica sigue a Factura A (20261215162000). Revisión jurídica y contable pendientes.
+
+| Orden | Artefacto | Dependencia | Propósito y control |
+|---|---|---|---|
+| 1 | [Migración única](../supabase/migrations/20261215163000_cumplimiento_legal.sql) | Historial hasta 20261215162000 | Identificación, calendario, libro y constancias. Comprobar cuatro tablas con RLS, permisos, auditoría y netos de catálogo. |
+| 2 | [Guía de validación](2026-12-14-cumplimiento-legal/01-validacion-manual.md) | Migración y aplicación compatibles | Verificar calendario oficial, correos, accesos, textos, 960/D e impresión. Preservar registros ante reversión. |
+
+- [ ] Local descartable — fecha ____ · responsable ____
+- [ ] Preview con staging — fecha ____ · responsable ____
+- [ ] Producción con autorización independiente — fecha ____ · responsable ____

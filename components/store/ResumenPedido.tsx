@@ -1,11 +1,14 @@
 "use client";
 
+import { PrecioNeto } from "@/components/store/PrecioNeto";
+import { useNetos } from "@/lib/carrito/useNetos";
 import type { LineaCarrito } from "@/types/pedidos";
 import { subtotalLinea, totalCarrito } from "@/utils/carrito";
 import { formatearPrecio } from "@/utils/formato";
 
 /** Resumen del pedido en solo lectura (lo usa el checkout): líneas, total y aviso de retiro. */
 export function ResumenPedido({ lineas }: { lineas: readonly LineaCarrito[] }) {
+  const neto=useNetos(lineas);
   return (
     <section aria-labelledby="titulo-resumen" className="rounded-lg border border-border bg-card p-4 shadow-card">
       <h2 id="titulo-resumen" className="font-heading text-lg font-bold">
@@ -18,7 +21,7 @@ export function ResumenPedido({ lineas }: { lineas: readonly LineaCarrito[] }) {
               <p className="font-semibold">{linea.nombre}</p>
               {linea.variante ? <p className="text-muted-foreground">{linea.variante}</p> : null}
               <p className="text-muted-foreground">
-                {linea.cantidad} × {formatearPrecio(linea.precio)}
+                {linea.cantidad} × {formatearPrecio(linea.precio)}<PrecioNeto neto={neto(linea)}/>
               </p>
             </div>
             <p className="font-semibold">{formatearPrecio(subtotalLinea(linea))}</p>

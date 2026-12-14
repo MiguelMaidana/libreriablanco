@@ -12,9 +12,9 @@ test.describe("experiencia mobile a 360 px", () => {
     await page.goto("/");
     const nav = page.getByTestId("navegacion-inferior");
     await expect(nav).toBeVisible();
-    await expect(page.getByRole("contentinfo")).toBeHidden();
+    await expect(page.getByRole("contentinfo")).toBeVisible();
     await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("link", { name: "Botón de arrepentimiento" })).toHaveAttribute("href", "/arrepentimiento");
+    await expect(page.getByTestId("revocacion-inicial")).toHaveAttribute("href", "/arrepentimiento");
 
     const rutas = [
       ["/", "Inicio"], ["/tienda", "Tienda"], [`/producto/${PRODUCTOS.rivadavia.slug}`, "Tienda"], ["/carrito", "Carrito"],
@@ -81,11 +81,14 @@ test.describe("experiencia mobile a 360 px", () => {
     await expect(page.getByTestId("linea-carrito")).toHaveCount(5);
     await expect(page.getByTestId("total-carrito-mobile")).toBeVisible();
     await expect(page.locator("[data-mobile-action]").getByRole("link", { name: "Finalizar compra" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Botón de arrepentimiento" })).toHaveAttribute("href", "/arrepentimiento");
+    await expect(page.getByTestId("revocacion-inicial")).toHaveAttribute("href", "/arrepentimiento");
     for (const fila of await page.getByTestId("linea-carrito").all()) {
+      await expect(fila).toContainText("PRECIO SIN IMPUESTOS NACIONALES");
       const caja = await fila.boundingBox();
-      // CA-05 pide "~90 px": la línea con variante mide 90-91 según el redondeo del navegador.
-      expect(caja?.height).toBeLessThanOrEqual(92);
+      // Conservamos el límite original para la fila sin el nuevo detalle fiscal.
+      const precio = fila.getByTestId("precio-unitario").locator("..");
+      const altura = await precio.evaluate(el => el.getBoundingClientRect().height);
+      expect(caja!.height - altura).toBeLessThanOrEqual(92);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     const lineaRivadavia = page.getByTestId("linea-carrito").filter({ hasText: PRODUCTOS.rivadavia.nombre });
@@ -218,7 +221,8 @@ test("corte a 768 px y una sola acción accesible por pantalla de compra", async
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/tienda");
     const elementosMobile = [nav, page.getByRole("navigation", { name: "Filtrar por categoría" })];
-    const elementosEscritorio = [page.getByRole("navigation", { name: "Principal", exact: true }), page.getByRole("contentinfo"), page.getByTestId("whatsapp-flotante"), page.locator("details").filter({ hasText: "Aplicar" })];
+    await expect(page.getByRole("contentinfo")).toBeVisible();
+    const elementosEscritorio = [page.getByRole("navigation", { name: "Principal", exact: true }), page.getByTestId("whatsapp-flotante"), page.locator("details").filter({ hasText: "Aplicar" })];
     for (const elemento of width < 768 ? elementosMobile : elementosEscritorio) await expect(elemento).toBeVisible();
     for (const elemento of width < 768 ? elementosEscritorio : elementosMobile) await expect(elemento).toBeHidden();
 
@@ -244,14 +248,20 @@ test("barras fijas dejan el contenido final libre a 320 px", async ({ page }) =>
   await sembrarCarrito(page, [await lineaDe(PRODUCTOS.ledesmaEspiral.slug)]);
   for (const [ruta, objetivo] of [["/", "Botón de arrepentimiento"], ["/carrito", "Botón de arrepentimiento"], ["/checkout", "total-resumen"]] as const) {
     await page.goto(ruta);
-    const destino = objetivo === "total-resumen" ? page.getByTestId(objetivo) : page.getByRole("main").getByRole("link", { name: objetivo });
+    const destino = objetivo === "total-resumen" ? page.getByTestId(objetivo) : page.getByRole(ruta === "/" ? "contentinfo" : "main").getByRole("link", { name: objetivo });
     await expect(destino).toBeVisible();
-    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await destino.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await expect(destino).toBeInViewport();
     const barra = ruta === "/" ? page.getByTestId("navegacion-inferior") : page.locator("[data-mobile-action]");
     const destinoCaja = await destino.boundingBox();
     const barraCaja = await barra.boundingBox();
     expect(destinoCaja && barraCaja && destinoCaja.y + destinoCaja.height <= barraCaja.y + 1, ruta).toBe(true);
+    // El último contenido ahora es el pie legal. Comprobar también el final real del documento.
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    const final = page.getByRole("contentinfo").getByRole("link", { name: /Dirección General de Defensa/ });
+    await expect(final).toBeInViewport({ ratio: 1 });
+    const finalCaja = await final.boundingBox();
+    expect(finalCaja && barraCaja && finalCaja.y + finalCaja.height <= barraCaja.y + 1, ruta).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
 });

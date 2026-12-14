@@ -1,3 +1,4 @@
+import { PrecioNeto } from "@/components/store/PrecioNeto";
 import Link from "next/link";
 import type { ProductoTarjeta } from "@/types/catalogo";
 import { formatearPrecio } from "@/utils/formato";
@@ -41,6 +42,7 @@ export function TarjetaProducto({ producto }: { producto: ProductoTarjeta }) {
             </s>
           ) : null}
         </p>
+        <PrecioNeto neto={producto.national_net_price}/>
         {modelo.textoDisponibilidad ? (
           <p className="mt-1 text-sm font-semibold text-muted-foreground">{modelo.textoDisponibilidad}</p>
         ) : null}

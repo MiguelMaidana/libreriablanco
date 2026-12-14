@@ -12,12 +12,12 @@ import {
 } from "@/utils/permisos";
 
 describe("catálogo de permisos", () => {
-  it("tiene seis módulos generales, cinco acciones de Pedidos y Facturación con Ver y Emitir", () => {
-    expect(MODULOS).toEqual(["PRODUCTS", "PRICES", "CATEGORIES", "ORDERS", "CUSTOMERS", "SETTINGS", "USERS_ROLES", "INVOICES"]);
+  it("tiene seis módulos generales, cinco acciones de Pedidos, Facturación y Libro de quejas", () => {
+    expect(MODULOS).toEqual(["PRODUCTS", "PRICES", "CATEGORIES", "ORDERS", "CUSTOMERS", "SETTINGS", "USERS_ROLES", "INVOICES", "COMPLAINTS"]);
     expect(ACCIONES).toEqual(["VIEW", "CREATE", "EDIT", "DELETE", "REFUND"]);
-    expect(TODOS_LOS_PERMISOS).toHaveLength(31);
-    expect(new Set(TODOS_LOS_PERMISOS).size).toBe(31);
-    expect(PERMISOS_SUPERADMIN.size).toBe(31);
+    expect(TODOS_LOS_PERMISOS).toHaveLength(33);
+    expect(new Set(TODOS_LOS_PERMISOS).size).toBe(33);
+    expect(PERMISOS_SUPERADMIN.size).toBe(33);
     expect(TODOS_LOS_PERMISOS.filter((permiso) => permiso.startsWith("INVOICES:"))).toEqual(["INVOICES:VIEW", "INVOICES:CREATE"]);
   });
 
@@ -81,7 +81,7 @@ describe("esSubconjunto (sobre la matriz completa)", () => {
     expect(esSubconjunto(["USERS_ROLES:VIEW"], rolA)).toBe(true);
   });
 
-  it("los 31 permisos solo son subconjunto de un conjunto con los 31", () => {
+  it("los 33 permisos solo son subconjunto de un conjunto con los 33", () => {
     expect(esSubconjunto(TODOS_LOS_PERMISOS, PERMISOS_SUPERADMIN)).toBe(true);
     expect(esSubconjunto(TODOS_LOS_PERMISOS, TODOS_LOS_PERMISOS.slice(1))).toBe(false);
   });

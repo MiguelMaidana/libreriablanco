@@ -1,5 +1,7 @@
 "use client";
 
+import { PrecioNeto } from "@/components/store/PrecioNeto";
+import { useNetos } from "@/lib/carrito/useNetos";
 import Link from "next/link";
 import { SelectorCantidad } from "@/components/shared/SelectorCantidad";
 import { almacenCarrito } from "@/lib/carrito/almacen";
@@ -22,6 +24,7 @@ const CLASE_BOTON_PRIMARIO =
 /** Contenido de `/carrito`: líneas editables, total (sin envío), retiro y "Finalizar compra". */
 export function ContenidoCarrito({ compraHabilitada, urlConsultaEnvio, contacto, compraPausada = false }: Props) {
   const carrito = useCarrito();
+  const neto=useNetos(carrito.cargado ? carrito.lineas : []);
 
   if (!carrito.cargado) {
     return (
@@ -60,8 +63,8 @@ export function ContenidoCarrito({ compraHabilitada, urlConsultaEnvio, contacto,
                   {linea.nombre}
                 </Link>
                 {linea.variante ? <p className="text-sm text-muted-foreground">{linea.variante}</p> : null}
-                <p className="hidden text-sm text-muted-foreground md:block">
-                  Precio unitario: <span data-testid="precio-unitario">{formatearPrecio(linea.precio)}</span>
+                <p className="text-sm text-muted-foreground">
+                  Precio unitario: <span data-testid="precio-unitario">{formatearPrecio(linea.precio)}</span><PrecioNeto neto={neto(linea)}/>
                 </p>
               </div>
               <div className="acciones-linea md:flex md:flex-wrap md:items-center md:justify-start md:gap-4">

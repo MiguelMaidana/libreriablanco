@@ -53,8 +53,8 @@ export async function notificarPedidoNuevo(token: string): Promise<void> {
 
     const resend = new Resend(process.env.RESEND_API_KEY);
     const envios: Promise<void>[] = [];
+    if (!origenSiteUrlValido()) registrarCodigo("mail_site_url_ausente_o_invalida");
     if (destinoInterno) {
-      if (!origenSiteUrlValido()) registrarCodigo("mail_site_url_ausente_o_invalida");
       const email = crearEmailPedido(datosPedido.pedido, datosPedido.config, "interno");
       envios.push(enviarConPlazo(resend, { from: formatearRemitente(datosPedido.config.storeName, remitente), to: destinoInterno, ...email }, "interno"));
     }

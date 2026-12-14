@@ -55,3 +55,6 @@
   .factura { padding: 1rem; }
   .numeracion { text-align: left; }
 }
+
+.transparencia { break-inside: avoid; break-after: avoid; margin-block: 1rem; text-align: left; font-size: 10pt; }
+.transparencia h2 { font-weight: bold; }

@@ -16,14 +16,14 @@ test.describe("CA-14 enlace del botón de arrepentimiento en el footer", () => {
   for (const ruta of RUTAS_CON_FOOTER) {
     test(`${ruta}: el footer lleva a /arrepentimiento`, async ({ page }) => {
       await page.goto(ruta);
-      const enlace = page.getByRole("contentinfo").getByRole("link", { name: "Botón de arrepentimiento" });
+      const enlace = page.getByRole("contentinfo").getByRole("link", { name: "BOTÓN DE ARREPENTIMIENTO", exact: true });
       await expect(enlace).toHaveAttribute("href", "/arrepentimiento");
     });
   }
 
   test("el enlace del footer abre la página del botón de arrepentimiento", async ({ page }) => {
     await page.goto("/faq");
-    await page.getByRole("contentinfo").getByRole("link", { name: "Botón de arrepentimiento" }).click();
+    await page.getByRole("contentinfo").getByRole("link", { name: "BOTÓN DE ARREPENTIMIENTO", exact: true }).click();
     await expect(page).toHaveURL(/\/arrepentimiento$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Botón de arrepentimiento");
   });

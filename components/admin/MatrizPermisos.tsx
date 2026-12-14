@@ -45,7 +45,7 @@ export function MatrizPermisos({ valor, onCambiar, actor, soloLectura = false }:
         <fieldset key={modulo} className="rounded-lg border border-border bg-card p-4" disabled={soloLectura}>
           <legend className="px-1 font-semibold">{ETIQUETAS_MODULOS[modulo]}</legend>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
-            {(modulo === "INVOICES" ? (["VIEW", "CREATE"] as const) : ACCIONES.filter((accion) => accion !== "REFUND" || modulo === "ORDERS")).map((accion) => {
+            {(modulo === "COMPLAINTS" ? (["VIEW","EDIT"] as const) : modulo === "INVOICES" ? (["VIEW", "CREATE"] as const) : ACCIONES.filter((accion) => accion !== "REFUND" || modulo === "ORDERS")).map((accion) => {
               const codigo = codigoPermiso(modulo, accion);
               const permitida = puedeMarcar(permisosActor, codigo);
               const deshabilitada = soloLectura || (!permitida && !marcados.has(codigo));

@@ -1,5 +1,7 @@
 "use server";
 
+import { administrar } from "@/services/legales";
+
 import { redirect } from "next/navigation";
 import { exigirAdminAccion } from "@/lib/auth/sesion";
 import { guardarConfiguracion } from "@/services/admin-pedidos";
@@ -38,4 +40,13 @@ export async function guardarNotificacionesMailAction(entrada: unknown) {
     console.error("[notificaciones-mail.admin] configuracion_guardar_fallida");
     return { ok: false as const, mensaje: "No pudimos guardar la configuración. Intentá nuevamente." };
   }
+}
+
+export async function guardarLegal(_: string, f: FormData) {
+  const guarda = await exigirAdminAccion();
+  if (guarda.tipo === "resultado") {
+    return guarda.resultado.tipo === "error" ? guarda.resultado.mensaje : "Revisá tu sesión antes de continuar.";
+  }
+  if (!guarda.contexto.permisos.has("SETTINGS:EDIT")) return "No tenés permiso para hacer esto.";
+  return administrar("config", f, guarda.contexto);
 }

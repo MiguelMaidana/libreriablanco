@@ -1,5 +1,6 @@
 "use client";
 
+import { PrecioNeto } from "@/components/store/PrecioNeto";
 import { useState } from "react";
 import { BotonWhatsApp } from "@/components/shared/BotonWhatsApp";
 import { SelectorCantidad } from "@/components/shared/SelectorCantidad";
@@ -14,6 +15,7 @@ type Props = {
   slug: string;
   /** Precio vigente (`effective_price`) que ve el comprador: el servidor lo revalida al confirmar. */
   precio: number;
+  neto?: number;
   nombre: string;
   variantes: Variante[];
   /** Disponibilidad del producto cuando no tiene variantes. */
@@ -27,7 +29,7 @@ type Props = {
  * selector de cantidad (1 a 99), "Agregar al carrito" y consulta por WhatsApp con producto y variante.
  * La cantidad es solo de pantalla: no modifica la URL ni el enlace de WhatsApp.
  */
-export function PanelCompra({ productoId, slug, precio, nombre, variantes, disponible, sku, numeroWhatsApp }: Props) {
+export function PanelCompra({ productoId, slug, precio, neto, nombre, variantes, disponible, sku, numeroWhatsApp }: Props) {
   const indiceInicial = Math.max(
     0,
     variantes.findIndex((variante) => variante.is_available),
@@ -98,7 +100,7 @@ export function PanelCompra({ productoId, slug, precio, nombre, variantes, dispo
       </div>
 
       <div data-mobile-action className="barra-accion-mobile md:hidden">
-        <p data-testid="precio-accion-mobile" className="min-w-0 text-lg font-bold text-primary">{formatearPrecio(precio)}</p>
+        <div className="max-w-[52%]"><p data-testid="precio-accion-mobile" className="min-w-0 text-lg font-bold text-primary">{formatearPrecio(precio)}</p><PrecioNeto neto={neto}/></div>
         <button type="button" disabled={!hayDisponibilidad} onClick={agregarAlCarrito} className="min-h-11 flex-1 rounded-lg bg-primary px-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">Agregar al carrito</button>
       </div>
 
