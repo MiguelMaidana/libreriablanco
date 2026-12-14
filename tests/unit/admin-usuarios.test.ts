@@ -19,7 +19,7 @@ const TEMPORAL = `t-${"9".repeat(10)}`;
 const actor: ContextoAdmin = {
   perfil: { id: ACTOR_ID, email: "sa@correo.example", nombre: "Super", rolId: "rol-sa", activo: true, debeCambiarContrasena: false },
   rolNombre: "Superadministrador",
-  permisos: new Set(),
+  permisos: new Set(["USERS_ROLES:CREATE"]),
   esSuperadmin: true,
 };
 

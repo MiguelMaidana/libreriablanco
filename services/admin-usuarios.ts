@@ -52,6 +52,7 @@ function resultadoDeRechazo(codigo: CodigoErrorAdmin): ResultadoAdmin {
  */
 export async function crearUsuario(actor: ContextoAdmin, entrada: unknown, deps: DependenciasUsuarios): Promise<ResultadoAdmin> {
   try {
+    if (!actor.permisos.has("USERS_ROLES:CREATE")) return errorDeCodigo("admin_sin_permiso");
     const validacion = validarUsuarioNuevo(entrada);
     if (!validacion.ok) return { tipo: "campos", errores: validacion.errores };
     const datos = validacion.datos;

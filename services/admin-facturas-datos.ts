@@ -40,16 +40,32 @@ export async function listarFacturas(): Promise<FacturaIndice[] | null> {
   const contexto = await exigirPermiso("INVOICES", "VIEW");
   if (!contexto) return null;
   const admin = crearClienteAdmin();
-  const { data, error } = await admin.from("arca_invoices").select("id,order_id,issuer_cuit,point_of_sale,voucher_type,voucher_number,status,cae,cae_expires_on,total,created_at").order("created_at", { ascending: false });
-  if (error) throw new Error(`No se pudieron leer las facturas (${error.code})`);
-  const rows = (data ?? []) as { order_id: string; point_of_sale: number; voucher_type: number; voucher_number: number | null; status: string; cae: string | null; cae_expires_on: string | null; total: string | number }[];
-  if (!rows.length) return [];
-  const ids = rows.map((row) => row.order_id);
-  const { data: orders, error: ordersError } = await admin.from("orders").select("id,order_number").in("id", ids);
-  if (ordersError) throw new Error(`No se pudieron identificar los pedidos fiscales (${ordersError.code})`);
-  const numbers = new Map(((orders ?? []) as { id: string; order_number: string }[]).map((order) => [order.id, order.order_number]));
-  return rows.map((row) => ({ orderId: row.order_id, orderNumber: numbers.get(row.order_id) ?? "Pedido", status: estadoInterno(row.status), tipo: tipoInterno(row.voucher_type),
-    puntoVenta: row.point_of_sale, numero: row.voucher_number, total: Number(row.total), cae: row.cae, caeVencimiento: row.cae_expires_on }));
+  const resultado: FacturaIndice[] = [];
+  const pagina = 500;
+  const lote = 50;
+  for (let offset = 0; ; ) {
+    const { data: rows, error } = await admin.from("arca_invoices")
+      .select("id,order_id,point_of_sale,voucher_type,voucher_number,status,cae,cae_expires_on,total,created_at")
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + pagina - 1);
+    if (error) throw new Error(`No se pudieron leer las facturas (${error.code})`);
+    if (!rows?.length) break;
+    offset += rows.length;
+    const ids = [...new Set(rows.map((row) => row.order_id))];
+    const numbers = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += lote) {
+      const { data: orders, error: ordersError } = await admin.from("orders").select("id,order_number").in("id", ids.slice(i, i + lote));
+      if (ordersError) throw new Error(`No se pudieron identificar los pedidos fiscales (${ordersError.code})`);
+      for (const order of orders ?? []) numbers.set(order.id, order.order_number);
+    }
+    for (const row of rows) {
+      resultado.push({
+        orderId: row.order_id, orderNumber: numbers.get(row.order_id) ?? "Pedido", status: estadoInterno(row.status),
+        tipo: tipoInterno(row.voucher_type), puntoVenta: row.point_of_sale, numero: row.voucher_number,
+        total: Number(row.total), cae: row.cae, caeVencimiento: row.cae_expires_on,
+      });
+    }
+  }
+  return resultado;
 }
 
 /** Lista pedidos aún facturables con una proyección fiscal informativa y mínima. */

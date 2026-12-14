@@ -347,42 +347,47 @@ export async function leerConfiguracionAdmin(): Promise<ConfiguracionAdmin> {
 
 export async function obtenerMetricasPedidos(desde: string | null, hasta: string | null, conCosto: boolean): Promise<DatosVentaMetrica[]> {
   const admin = crearClienteAdmin();
-  let query = admin.from("orders").select("id,order_number,status,payment_confirmed_at,total").in("status", ["CONFIRMED", "COMPLETED"]);
-  if (desde) query = query.gte("payment_confirmed_at", `${desde}T00:00:00-03:00`);
-  if (hasta) query = query.lt("payment_confirmed_at", inicioDiaSiguiente(hasta));
-  const { data, error } = await query;
-  if (error) throw new Error(`No se pudieron leer las métricas (${error.code})`);
-  const orders = (data ?? []) as { id: string; order_number: string; status: DatosVentaMetrica["status"]; payment_confirmed_at: string | null; total: number | string }[];
   const result: DatosVentaMetrica[] = [];
-  for (const order of orders) {
-    let items: DatosVentaMetrica["items"];
-    if (conCosto) {
-      const { data: rows, error } = await admin.from("order_items")
-        .select("product_id,sku_snapshot,product_name_snapshot,quantity,subtotal,unit_cost_snapshot").eq("order_id", order.id);
-      if (error) throw new Error(`No se pudieron leer las líneas de métricas (${error.code})`);
-      items = (rows ?? []).map((item) => ({
-        productId: item.product_id,
-        sku: item.sku_snapshot,
-        name: item.product_name_snapshot,
-        quantity: item.quantity,
-        subtotal: dinero(item.subtotal),
-        unitCostSnapshot: item.unit_cost_snapshot === null ? null : dinero(item.unit_cost_snapshot),
-      }));
-    } else {
-      const { data: rows, error } = await admin.from("order_items")
-        .select("product_id,sku_snapshot,product_name_snapshot,quantity,subtotal").eq("order_id", order.id);
-      if (error) throw new Error(`No se pudieron leer las líneas de métricas (${error.code})`);
-      items = (rows ?? []).map((item) => ({
-        productId: item.product_id,
-        sku: item.sku_snapshot,
-        name: item.product_name_snapshot,
-        quantity: item.quantity,
-        subtotal: dinero(item.subtotal),
-        unitCostSnapshot: null,
-      }));
+  const pagina = 500;
+  const lote = 50;
+  for (let offset = 0; ; ) {
+    let query = admin.from("orders").select("id,order_number,status,payment_confirmed_at,total").in("status", ["CONFIRMED", "COMPLETED"]);
+    if (desde) query = query.gte("payment_confirmed_at", `${desde}T00:00:00-03:00`);
+    if (hasta) query = query.lt("payment_confirmed_at", inicioDiaSiguiente(hasta));
+    const { data, error } = await query.order("id").range(offset, offset + pagina - 1);
+    if (error) throw new Error(`No se pudieron leer las métricas (${error.code})`);
+    if (!data?.length) break;
+    offset += data.length;
+    const ventas = new Map<string, DatosVentaMetrica>();
+    for (const order of data) {
+      ventas.set(order.id, {
+        id: order.id, orderNumber: order.order_number, status: order.status,
+        paymentConfirmedAt: order.payment_confirmed_at, total: dinero(order.total), items: [],
+      });
     }
-    result.push({ id: order.id, orderNumber: order.order_number, status: order.status, paymentConfirmedAt: order.payment_confirmed_at, total: dinero(order.total),
-      items });
+    const ids = [...ventas.keys()];
+    for (let i = 0; i < ids.length; i += lote) {
+      const pedidos = ids.slice(i, i + lote);
+      for (let inicio = 0; ; ) {
+        const columnas = "order_id,product_id,sku_snapshot,product_name_snapshot,quantity,subtotal";
+        const consulta = conCosto
+          ? admin.from("order_items").select(`${columnas},unit_cost_snapshot`)
+          : admin.from("order_items").select(columnas);
+        const { data: filas, error: errorItems } = await consulta.in("order_id", pedidos).order("id").range(inicio, inicio + pagina - 1);
+        if (errorItems) throw new Error(`No se pudieron leer las líneas de métricas (${errorItems.code})`);
+        if (!filas?.length) break;
+        inicio += filas.length;
+        for (const item of filas) {
+          const costo = conCosto && "unit_cost_snapshot" in item ? item.unit_cost_snapshot : null;
+          ventas.get(item.order_id)?.items.push({
+            productId: item.product_id, sku: item.sku_snapshot, name: item.product_name_snapshot,
+            quantity: item.quantity, subtotal: dinero(item.subtotal),
+            unitCostSnapshot: costo == null ? null : Number(costo),
+          });
+        }
+      }
+    }
+    result.push(...ventas.values());
   }
   return result;
 }

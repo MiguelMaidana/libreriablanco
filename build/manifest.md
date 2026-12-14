@@ -247,3 +247,13 @@ Rollback: conservar devoluciones, auditoría y eventos del proveedor. En un ambi
 
 - [ ] Aplicar `supabase/migrations/20261215150000_mp_pago_tras_rechazo.sql` después de `20261215140000_cancelaciones_correcciones.sql`, sin seed. Permite reemplazar un pago sin cobro en el mismo intento.
 - [ ] En el ambiente de prueba autorizado, consultar el estado público de un pedido afectado. Verificar una única confirmación de origen Mercado Pago con el nuevo ID y la incidencia anterior en `resolved`.
+
+## 2026-12-14 · Correcciones de revisión
+
+Responsable humano por ambiente. En staging se requiere autorización expresa del IA Maker. Consultar `docs/infraestructura.md` y confirmar destino e historial hasta `20261215150000_mp_pago_tras_rechazo.sql`. Sin seed, variables ni paquetes nuevos.
+
+- [ ] 1. Aplicar `supabase/migrations/20261215160000_mp_cancelados_email.sql`. El trigger excluye cancelados del bloqueo por email. Verificar que `mp_cliente_tiene_pago_abierto` siga informando intentos pendientes para conciliación.
+- [ ] 2. Aplicar `supabase/migrations/20261215161000_mp_aprobacion_reemplazo.sql`. Cierra reintentos abiertos sin pago al aprobar directamente el reemplazo. Verificar privilegios de las funciones y orden del historial.
+- [ ] Verificar Preview con el código corregido y datos de prueba. Confirmar nueva compra tras cancelación y devolución manual, incidencia única, devolución en su listado y bloqueo si hay otro intento activo. Comprobar aprobación de A con B sin pago, una confirmación y B cerrado.
+- [ ] Verificar con proveedor de prueba firma vigente, rechazo de firma vencida y reentrega después de cinco minutos con firma renovada sin duplicar efectos. Detener el pase si se reutiliza la firma vencida, difiere el historial o falla una migración. No continuar con la siguiente ni editar las aplicadas. Evaluar migración correctiva.
+- [ ] Registrar ambiente, responsable, fecha y evidencia saneada de QA cruzado. Producción fuera del alcance.

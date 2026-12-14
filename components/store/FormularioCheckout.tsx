@@ -209,7 +209,7 @@ export function FormularioCheckout({
               setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);
               return;
             case "pago-pendiente":
-              setMensajeGeneral(<AvisoPagoEnCurso pago={resultado} numeroWhatsApp={numeroWhatsApp} plantillaGeneral={plantillaGeneral} />);
+              setMensajeGeneral(<AvisoPagoEnCurso numeroWhatsApp={numeroWhatsApp} plantillaGeneral={plantillaGeneral} />);
               return;
             default:
               if ("token" in resultado && resultado.token) {
@@ -261,7 +261,7 @@ export function FormularioCheckout({
             setMensajeGeneral(MENSAJE_COMPRA_NO_DISPONIBLE);
             return;
           case "pago-pendiente":
-            setMensajeGeneral(<AvisoPagoEnCurso pago={resultado} numeroWhatsApp={numeroWhatsApp} plantillaGeneral={plantillaGeneral} />);
+            setMensajeGeneral(<AvisoPagoEnCurso numeroWhatsApp={numeroWhatsApp} plantillaGeneral={plantillaGeneral} />);
             return;
           case "compra-pausada":
             setMensajeGeneral(MENSAJE_COMPRA_PAUSADA);

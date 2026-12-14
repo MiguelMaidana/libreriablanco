@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dobles = vi.hoisted(() => ({ procesar: vi.fn(), clave: "hmac-ficticio-qa" }));
 vi.mock("@/services/mercado-pago", async () => {
@@ -25,6 +25,9 @@ function solicitud(opciones: { tema?: string; id?: string; firma?: string | null
     method: "POST", headers, body: opciones.cuerpo ?? JSON.stringify({ data: { id } }),
   });
 }
+
+beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(1700000000000); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe("QA HTTP del webhook con HMAC real y persistencia simulada", () => {
   beforeEach(() => { dobles.procesar.mockReset(); dobles.procesar.mockResolvedValue(undefined); });
@@ -69,6 +72,12 @@ describe("QA HTTP del webhook con HMAC real y persistencia simulada", () => {
     expect(await respuesta.json()).toEqual({ error: "No se pudo procesar la notificación" });
     expect((await POST(solicitud())).status).toBe(200);
     expect(dobles.procesar).toHaveBeenCalledTimes(2);
+  });
+
+  it("rechaza una firma vencida antes de consultar al proveedor", async () => {
+    vi.mocked(Date.now).mockReturnValue(1700000300001);
+    expect((await POST(solicitud())).status).toBe(401);
+    expect(dobles.procesar).not.toHaveBeenCalled();
   });
 
   it("no procesa temas fuera del contrato", async () => {

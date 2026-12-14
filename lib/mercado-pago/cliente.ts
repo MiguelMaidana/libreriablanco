@@ -100,15 +100,17 @@ async function consultarCuentaDePrueba(token: string, fetcher: typeof fetch): Pr
       signal: AbortSignal.timeout(5000),
     });
     const cuenta = await leerRespuesta<Record<string, unknown>>(respuesta);
-    if (Array.isArray(cuenta.tags) && cuenta.tags.includes("test_user")) return true;
-    registrarError("mercado-pago.verificar-cuenta", "La cuenta no está identificada como cuenta de prueba");
+    if (!Array.isArray(cuenta.tags) || !cuenta.tags.every((tag) => typeof tag === "string")) {
+      throw new ErrorMercadoPago("Respuesta de cuenta inválida", true);
+    }
+    return cuenta.tags.includes("test_user");
   } catch {
     registrarError("mercado-pago.verificar-cuenta", "No se pudo verificar la cuenta de prueba");
+    throw new ErrorMercadoPago("No se pudo verificar la cuenta de prueba", true);
   }
-  return false;
 }
 
-async function exigirCuentaDePrueba(token: string, fetcher: typeof fetch): Promise<void> {
+async function verificarCuentaDePrueba(token: string, fetcher: typeof fetch): Promise<boolean> {
   const ahora = Date.now();
   if (verificacion?.token !== token || verificacion.fetcher !== fetcher || verificacion.vence <= ahora) {
     verificacion = {
@@ -118,7 +120,18 @@ async function exigirCuentaDePrueba(token: string, fetcher: typeof fetch): Promi
       resultado: consultarCuentaDePrueba(token, fetcher),
     };
   }
-  if (!await verificacion.resultado) {
+  const actual = verificacion;
+  let confirmada = false;
+  try {
+    confirmada = await actual.resultado;
+    return confirmada;
+  } finally {
+    if (!confirmada && verificacion === actual) verificacion = undefined;
+  }
+}
+
+async function exigirCuentaDePrueba(token: string, fetcher: typeof fetch): Promise<void> {
+  if (!await verificarCuentaDePrueba(token, fetcher)) {
     throw new ErrorMercadoPago("Mercado Pago requiere una cuenta vendedora de prueba verificada", false);
   }
 }
@@ -239,12 +252,7 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
 
     /** true si la cuenta dueña de la credencial está verificada como test_user (cacheado; sin dinero real posible). */
     async esCuentaDePrueba(): Promise<boolean> {
-      try {
-        await exigirCuentaDePrueba(token, fetcher);
-        return true;
-      } catch {
-        return false;
-      }
+      return verificarCuentaDePrueba(token, fetcher);
     },
 
     /** Ids de pagos asociados a un intento (external_reference), del más nuevo al más viejo. */
@@ -306,7 +314,14 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",
       });
-      return leerRespuesta<RecursoIncidenciaMercadoPago>(response);
+      const recurso = await leerRespuesta<RecursoIncidenciaMercadoPago>(response);
+      if (tipo === "claim") return recurso;
+      // El ID firmado puede superar la precisión de un número JSON.
+      if (!/^\d+$/.test(id) || (typeof recurso.id === "string" ? recurso.id !== id :
+        typeof recurso.id !== "number" || recurso.id !== Number(id))) {
+        throw new ErrorMercadoPago("Contracargo inválido", true);
+      }
+      return { ...recurso, id };
     },
   };
 }

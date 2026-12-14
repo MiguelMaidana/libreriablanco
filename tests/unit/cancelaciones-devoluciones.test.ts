@@ -73,7 +73,7 @@ describe("evidencia de devoluciones Mercado Pago", () => {
     })));
     await procesarWebhookMercadoPago("topic_chargebacks_wh", "51");
     expect(mpMocks.rpc).toHaveBeenCalledExactlyOnceWith("mp_registrar_incidencia", {
-      p_event_key: "topic_chargebacks_wh:51", p_topic: "topic_chargebacks_wh", p_incident_id: "51",
+      p_event_key: "topic_chargebacks_wh:51:234:reimbursed", p_topic: "topic_chargebacks_wh", p_incident_id: "51",
       p_payment_id: "234", p_status: "reimbursed", p_incident_amount: null, p_currency: null,
     });
   });
