@@ -103,3 +103,9 @@ La causa fue que la solicitud no incluía `CondicionIVAReceptorId`, obligatorio 
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
 |---|---|---|---|---|---|
 | Pendiente | Mercado Pago | El pedido seguía en NEW tras cambiar de medio dentro del checkout. | El ID rechazado ocupaba el lugar del pago principal. | La RPC acepta el nuevo pago y permite conciliar eventos antes clasificados como adicionales. | pgTAP local y typecheck. Vitest pendiente por bloqueo de procesos. |
+
+## 2026-12-14 · Cancelación y devoluciones en el panel: visibilidad y historial
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| Pendiente | Pedidos, arrepentimientos y devoluciones | Costaba identificar la cancelación, entender cómo registrar el cierre y consultar devoluciones hechas. | Acciones poco diferenciadas, confirmaciones del navegador, referencia sin ayuda y listado limitado a pendientes. | Cancelación destacada, diálogo accesible, ayuda de referencia e historial paginado por cierre. | Typecheck aprobado. Vitest, Playwright y build bloqueados por spawn EPERM. |

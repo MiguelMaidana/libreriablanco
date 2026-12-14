@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { atenderArrepentimientoAction } from "@/app/admin/(panel)/arrepentimientos/actions";
+import { DialogoConfirmacion } from "./DialogoConfirmacion";
 import { AvisoAdmin } from "@/components/admin/AvisoAdmin";
 import { CLASE_ACCION } from "@/components/admin/estilos-acciones";
 import type { SolicitudAdmin } from "@/types/admin-pedidos";
@@ -24,13 +25,11 @@ export function ListaArrepentimientos(props: Props) {
   const [mensaje, setMensaje] = useState<{ tipo: "exito" | "error"; texto: string } | null>(null);
   const [notas, setNotas] = useState<Record<string, string>>({});
 
-  function atender(evento: React.FormEvent<HTMLFormElement>, solicitud: SolicitudConPedido) {
-    evento.preventDefault();
-    const vinculaPedido = solicitud.cotejo === "coincide" && Boolean(solicitud.pedidoId);
-    const confirmacion = vinculaPedido
-      ? "¿Marcar la solicitud como atendida y asociarla al pedido cuyo número y email coinciden?"
-      : "No hay un cotejo válido. ¿Marcar la solicitud como atendida sin asociarla a un pedido?";
-    if (!window.confirm(confirmacion)) return;
+  const [seleccion, setSeleccion] = useState<SolicitudAdmin | null>(null);
+  const vinculaPedido = seleccion?.cotejo === "coincide" && Boolean(seleccion.pedidoId);
+
+  function atender(solicitud: SolicitudAdmin) {
+    setSeleccion(null);
     setMensaje(null);
     iniciar(async () => {
       const resultado = await atenderArrepentimientoAction({ solicitudId: solicitud.id, pedidoId: vinculaPedido ? solicitud.pedidoId : null, notaInterna: notas[solicitud.id] ?? "" });
@@ -45,6 +44,14 @@ export function ListaArrepentimientos(props: Props) {
 
   return (
     <div className="flex flex-col gap-4">
+      {seleccion && <DialogoConfirmacion
+        titulo={"¿Marcar como atendida la solicitud " + seleccion.codigo + "?"}
+        descripcion={vinculaPedido
+          ? "Se asociará al pedido " + seleccion.numeroPedidoIngresado + " porque coinciden el número y el email."
+          : "No hay un cotejo válido. Se marcará como atendida sin asociarla a un pedido."}
+        onCancelar={() => setSeleccion(null)}
+        onConfirmar={() => atender(seleccion)}
+      />}
       {mensaje ? <AvisoAdmin tipo={mensaje.tipo}>{mensaje.texto}</AvisoAdmin> : null}
       <form method="get" className="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filtros de arrepentimientos">
         <label className="flex flex-col gap-1 text-sm font-semibold">Estado<select name="estado" defaultValue={props.estado} className="min-h-11 rounded-md border border-input bg-background px-3 text-base"><option value="PENDING">Pendientes</option><option value="ATTENDED">Atendidas</option><option value="todos">Todas</option></select></label>
@@ -71,7 +78,7 @@ export function ListaArrepentimientos(props: Props) {
               </dl>
               {solicitud.motivo ? <p><span className="font-semibold">Motivo:</span> {solicitud.motivo}</p> : <p className="text-sm text-muted-foreground">La persona no agregó un motivo.</p>}
               {solicitud.notaInterna ? <p><span className="font-semibold">Nota interna:</span> {solicitud.notaInterna}</p> : null}
-              {puedeAtender && solicitud.estado === "PENDING" ? <form onSubmit={(evento) => atender(evento, solicitud)} className="flex flex-col gap-3">
+              {puedeAtender && solicitud.estado === "PENDING" ? <form onSubmit={(evento) => { evento.preventDefault(); setSeleccion(solicitud); }} className="flex flex-col gap-3">
                 <label htmlFor={`nota-${solicitud.id}`} className="text-sm font-semibold">Nota interna (opcional)</label>
                 <textarea id={`nota-${solicitud.id}`} value={notas[solicitud.id] ?? ""} maxLength={1000} rows={3} onChange={(evento) => setNotas((actual) => ({ ...actual, [solicitud.id]: evento.target.value }))} className="w-full rounded-md border border-input bg-background p-3 text-base" />
                 <p className="text-sm text-muted-foreground">Hasta 1000 caracteres. La nota no se puede modificar luego.</p>

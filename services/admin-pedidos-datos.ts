@@ -1,7 +1,7 @@
 import "server-only";
 import { CONDICIONES_FISCALES, TIPOS_DOCUMENTO } from "@/lib/content/compra";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import type { ConfiguracionAdmin, DatosFiscalesClienteAdmin, DatosVentaMetrica, FiltroArrepentimientos, FiltroPedidos, PaginaPedidosCliente, PedidoAdmin, PedidoDetalleAdmin, SolicitudAdmin, ClienteAdmin, TransicionPedido, ResumenPedidoCliente, EstadoPagoMercadoPagoAdmin, IncidenciaPagoMercadoPagoAdmin, IntentoPagoMercadoPagoAdmin, MedioPagoPedidoAdmin, DevolucionPedidoAdmin } from "@/types/admin-pedidos";
+import type { ConfiguracionAdmin, DatosFiscalesClienteAdmin, DatosVentaMetrica, FiltroArrepentimientos, FiltroPedidos, PaginaPedidosCliente, PedidoAdmin, PedidoDetalleAdmin, SolicitudAdmin, ClienteAdmin, TransicionPedido, ResumenPedidoCliente, EstadoPagoMercadoPagoAdmin, IncidenciaPagoMercadoPagoAdmin, IntentoPagoMercadoPagoAdmin, MedioPagoPedidoAdmin, DevolucionPedidoAdmin, DevolucionListaAdmin } from "@/types/admin-pedidos";
 import type { CondicionFiscal, TipoDocumento } from "@/types/pedidos";
 
 const PAGE_SIZE = 20;
@@ -193,13 +193,29 @@ export async function obtenerPedido(id: string, conCosto: boolean): Promise<Pedi
       condicionFiscal: fila.billing_tax_condition ?? null, razonSocial: fila.billing_business_name ?? null } };
 }
 
-export async function listarDevolucionesPendientes(pagina = 1): Promise<{ items: { id: string; pedidoId: string; numero: string; cliente: string; importe: number; medioPago: MedioPagoPedidoAdmin; creadaEn: string }[]; total: number; pagina: number; totalPaginas: number }> {
+export async function listarDevoluciones(estado: DevolucionPedidoAdmin["estado"], pagina = 1): Promise<{ items: DevolucionListaAdmin[]; total: number; pagina: number; totalPaginas: number }> {
   const admin = crearClienteAdmin();
   const offset = (Math.max(1, pagina) - 1) * PAGE_SIZE;
-  const { data, error, count } = await admin.from("order_refunds").select("id,order_id,amount,payment_method,created_at,orders!inner(order_number,contact_first_name,contact_last_name)", { count: "exact" }).eq("status", "PENDING").order("created_at", { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
+  const { data, error, count } = await admin.from("order_refunds").select("id,order_id,amount,payment_method,created_at,completed_by,completed_at,completion_reference,completion_origin,orders!inner(order_number,contact_first_name,contact_last_name)", { count: "exact" })
+    .eq("status", estado)
+    .order(estado === "DONE" ? "completed_at" : "created_at", { ascending: estado === "PENDING" })
+    .order("id", { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
   if (error) throw new Error(`No se pudieron leer las devoluciones (${error.code})`);
-  const rows = (data ?? []) as unknown as { id: string; order_id: string; amount: number | string; payment_method: MedioPagoPedidoAdmin; created_at: string; orders: { order_number: string; contact_first_name: string; contact_last_name: string } | { order_number: string; contact_first_name: string; contact_last_name: string }[] }[];
-  const items = rows.map((row) => { const order = unico(row.orders); return { id: row.id, pedidoId: row.order_id, numero: order?.order_number ?? "Pedido", cliente: order ? `${order.contact_first_name} ${order.contact_last_name}` : "Cliente", importe: dinero(row.amount), medioPago: row.payment_method, creadaEn: row.created_at }; });
+  const rows = (data ?? []) as unknown as { id: string; order_id: string; amount: number | string; payment_method: MedioPagoPedidoAdmin; created_at: string; completed_by: string | null; completed_at: string | null; completion_reference: string | null; completion_origin: DevolucionListaAdmin["origen"]; orders: { order_number: string; contact_first_name: string; contact_last_name: string } | { order_number: string; contact_first_name: string; contact_last_name: string }[] }[];
+  const ids = [...new Set(rows.flatMap(row => row.completed_by ? [row.completed_by] : []))];
+  const perfiles = ids.length ? await admin.from("admin_profiles").select("id,full_name").in("id", ids) : { data: [], error: null };
+  if (perfiles.error) throw new Error("No se pudo leer el responsable de la devolución");
+  const nombres = new Map((perfiles.data ?? []).map(perfil => [perfil.id, perfil.full_name]));
+  const items = rows.map((row) => {
+    const order = unico(row.orders);
+    return {
+      id: row.id, pedidoId: row.order_id, numero: order?.order_number ?? "Pedido",
+      cliente: order ? order.contact_first_name + " " + order.contact_last_name : "Cliente",
+      importe: dinero(row.amount), medioPago: row.payment_method, creadaEn: row.created_at,
+      completadaEn: row.completed_at, origen: row.completion_origin, referencia: row.completion_reference,
+      completadaPor: row.completed_by ? nombres.get(row.completed_by) ?? "Usuario administrativo" : null,
+    };
+  });
   const total = count ?? 0;
   return { items, total, pagina: Math.max(1, pagina), totalPaginas: Math.ceil(total / PAGE_SIZE) };
 }
