@@ -241,3 +241,9 @@ Rollback: conservar devoluciones, auditoría y eventos del proveedor. En un ambi
 - [ ] DEV — fecha: ____ · responsable: ____
 - [ ] Preview — fecha: ____ · responsable: ____
 - [ ] Production — fecha: ____ · responsable: ____
+
+
+## 2026-12-14 · Mercado Pago tras un rechazo
+
+- [ ] Aplicar `supabase/migrations/20261215150000_mp_pago_tras_rechazo.sql` después de `20261215140000_cancelaciones_correcciones.sql`, sin seed. Permite reemplazar un pago sin cobro en el mismo intento.
+- [ ] En el ambiente de prueba autorizado, consultar el estado público de un pedido afectado. Verificar una única confirmación de origen Mercado Pago con el nuevo ID y la incidencia anterior en `resolved`.
