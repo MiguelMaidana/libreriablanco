@@ -21,7 +21,7 @@ const ROL_B: RolParaReglas = { id: "rol-b", esSistema: false, activo: true, perm
 const ROL_C: RolParaReglas = { id: "rol-c", esSistema: false, activo: true, permisos: ["PRODUCTS:VIEW"] };
 const ROL_C_OFF: RolParaReglas = { ...ROL_C, id: "rol-c-off", activo: false };
 const ROL_SA: RolParaReglas = { id: "rol-sa", esSistema: true, activo: true, permisos: [...TODOS_LOS_PERMISOS] };
-const ROL_30: RolParaReglas = { id: "rol-30", esSistema: false, activo: true, permisos: [...TODOS_LOS_PERMISOS] };
+const ROL_31: RolParaReglas = { id: "rol-31", esSistema: false, activo: true, permisos: [...TODOS_LOS_PERMISOS] };
 const ROL_VACIO: RolParaReglas = { id: "rol-vacio", esSistema: false, activo: true, permisos: [] };
 
 const A: ActorAdmin = { id: "u-a", rolId: ROL_A.id, esSuperadmin: false, permisos: new Set(PERMISOS_A) };
@@ -52,16 +52,16 @@ describe("CA-31: acciones sobre roles (A, B, C y el Superadministrador)", () => 
   it("(h) el superadministrador actúa sobre cualquier otro rol, incluso uno con permisos que nadie más tiene", () => {
     expect(accionesSobreRol(SA, ROL_A)).toEqual(TODAS);
     expect(accionesSobreRol(SA, ROL_B)).toEqual(TODAS);
-    expect(accionesSobreRol(SA, ROL_30)).toEqual(TODAS);
+    expect(accionesSobreRol(SA, ROL_31)).toEqual(TODAS);
   });
 
-  it("variante 1: con las 30 casillas marcadas no se es superadministrador (el rol del sistema va antes del subconjunto)", () => {
-    const con30: ActorAdmin = { id: "u-30", rolId: ROL_30.id, esSuperadmin: false, permisos: new Set(TODOS_LOS_PERMISOS) };
-    expect(accionesSobreRol(con30, ROL_SA)).toEqual(NINGUNA_ROL);
+  it("variante 1: con las 31 casillas marcadas no se es superadministrador (el rol del sistema va antes del subconjunto)", () => {
+    const con31: ActorAdmin = { id: "u-31", rolId: ROL_31.id, esSuperadmin: false, permisos: new Set(TODOS_LOS_PERMISOS) };
+    expect(accionesSobreRol(con31, ROL_SA)).toEqual(NINGUNA_ROL);
     expect(
-      accionesSobreUsuario(con30, { id: "u-sa", activo: true }, ROL_SA),
+      accionesSobreUsuario(con31, { id: "u-sa", activo: true }, ROL_SA),
     ).toEqual({ editar: false, cambiarRol: false, asignarTemporal: false, deshabilitar: false, rehabilitar: false });
-    expect(rolesAsignables(con30, [ROL_SA, ROL_C])).toEqual([ROL_C]);
+    expect(rolesAsignables(con31, [ROL_SA, ROL_C])).toEqual([ROL_C]);
   });
 
   it("variante 2: un rol DISTINTO con los mismos permisos que el propio sí se puede editar (es subconjunto y no es el propio)", () => {
@@ -166,10 +166,10 @@ describe("rolesAsignables (R11 punto 3)", () => {
 });
 
 describe("menú y accesos del inicio (CA-17, CA-18)", () => {
-  it("cada sección depende del permiso Ver de su módulo: Productos, Categorías, Usuarios y Roles", () => {
-    expect(modulosVisibles(A).map((modulo) => modulo.clave)).toEqual(["pedidos", "arrepentimientos", "productos", "usuarios", "roles"]);
+  it("Pedidos y Devoluciones dependen de ORDERS:VIEW, igual que las demás secciones de cada módulo", () => {
+    expect(modulosVisibles(A).map((modulo) => modulo.clave)).toEqual(["pedidos", "arrepentimientos", "devoluciones", "productos", "usuarios", "roles"]);
     expect(modulosVisibles(SA).map((modulo) => modulo.clave)).toEqual([
-      "pedidos", "arrepentimientos", "clientes", "configuracion", "facturas", "productos", "categorias", "usuarios", "roles",
+      "pedidos", "arrepentimientos", "devoluciones", "clientes", "configuracion", "facturas", "productos", "categorias", "usuarios", "roles",
     ]);
     expect(modulosVisibles({ ...A, permisos: new Set(["CUSTOMERS:VIEW", "SETTINGS:VIEW", "INVOICES:VIEW"]) }).map((modulo) => modulo.clave)).toEqual([
       "clientes", "configuracion", "facturas",

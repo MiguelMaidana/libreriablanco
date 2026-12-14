@@ -207,13 +207,16 @@ function crearDependenciasReales(): DependenciasServicio {
       };
     },
     async registrarPago(tema, pago) {
+      const refunded = pago.transaction_amount_refunded;
       const { error } = await admin.rpc("mp_registrar_pago", {
-        p_event_key: tema + ":" + String(pago.id) + ":" + pago.status,
+        p_event_key: tema + ":" + String(pago.id) + ":" + pago.status + ":" + (typeof refunded === "number" ? refunded : "sin-evidencia") + ":" + pago.currency_id + ":" + (pago.status_detail ?? ""),
         p_payment_id: String(pago.id),
         p_external_reference: pago.external_reference,
         p_status: pago.status,
         p_amount: pago.transaction_amount,
         p_currency: pago.currency_id,
+        p_status_detail: pago.status_detail ?? null,
+        p_refunded_amount: typeof refunded === "number" && Number.isFinite(refunded) && refunded >= 0 ? refunded : null,
       });
       if (error) throw error;
     },
@@ -235,6 +238,9 @@ function crearDependenciasReales(): DependenciasServicio {
         p_incident_id: String(incidencia.id),
         p_payment_id: String(pagoRelacionado),
         p_status: incidencia.status ?? "unknown",
+        // La forma oficial consultada no confirma un importe de contracargo. Se envía null hasta verificarla.
+        p_incident_amount: null,
+        p_currency: null,
       });
       if (error) throw error;
     },
@@ -247,6 +253,26 @@ function crearDependenciasReales(): DependenciasServicio {
     cuentaVendedoraDePrueba: () => obtenerCliente().esCuentaDePrueba(),
     obtenerIncidencia: (tipo, id) => obtenerCliente().obtenerIncidencia(tipo, id),
   };
+}
+
+/** Concilia el estado remoto antes de cancelar y devuelve la huella leída por la RPC bajo bloqueo. */
+export async function conciliarPedidoParaCancelacion(orderId: string): Promise<{ id: string; status: string; payment_id: string | null }[]> {
+  const admin = crearClienteAdmin();
+  const { data: order, error: orderError } = await admin.from("orders").select("id,payment_method").eq("id", orderId).maybeSingle();
+  if (orderError) throw orderError;
+  if (!order || order.payment_method !== "MERCADO_PAGO") return [];
+  const cliente = crearClienteMercadoPago();
+  const { data: rows, error } = await admin.from("mp_payment_attempts").select("id,status,payment_id").eq("order_id", orderId).order("id");
+  if (error) throw error;
+  for (const row of rows ?? []) {
+    const ids = new Set(await cliente.buscarPagosPorReferencia(row.id));
+    if (row.payment_id) ids.add(row.payment_id);
+    for (const id of ids) await crearServicioMercadoPago(crearDependenciasReales()).procesarWebhook("payment", id);
+  }
+  const { data: current, error: currentError } = await admin.from("mp_payment_attempts").select("id,status,payment_id").eq("order_id", orderId).order("id");
+  if (currentError) throw currentError;
+  if ((current ?? []).some((row) => ["creating", "pending", "uncertain"].includes(row.status))) throw new Error("mp_conciliacion_pendiente");
+  return (current ?? []).map((row) => ({ id: row.id, status: row.status, payment_id: row.payment_id }));
 }
 
 export function mercadoPagoDisponible(): boolean {

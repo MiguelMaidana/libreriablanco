@@ -51,8 +51,8 @@ select ok((select cancelled from public.mp_pagos_abiertos_por_email('mp-preview-
   'El servidor recibe el cancelado para conciliarlo antes de liberarlo');
 do $$ begin
   perform public.mp_vencer_intento_sin_pago(md5('mp-preview-attempt-5')::uuid, now());
-  perform public.mp_registrar_pago('preview-6', '99606', md5('mp-preview-attempt-6')::uuid::text, 'approved', 100, 'ARS');
-  perform public.mp_registrar_pago('preview-7', '99607', md5('mp-preview-attempt-7')::uuid::text, 'in_process', 100, 'ARS');
+  perform public.mp_registrar_pago('preview-6', '99606', md5('mp-preview-attempt-6')::uuid::text, 'approved', 100, 'ARS', null, null);
+  perform public.mp_registrar_pago('preview-7', '99607', md5('mp-preview-attempt-7')::uuid::text, 'in_process', 100, 'ARS', null, null);
   perform public.mp_vencer_intento_sin_pago(md5('mp-preview-attempt-8')::uuid, now());
   perform public.mp_pagos_abiertos_por_email('mp-preview-7@example.com');
 end $$;

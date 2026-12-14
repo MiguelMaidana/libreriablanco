@@ -7,7 +7,8 @@ import { armarUrlWhatsApp } from "@/utils/whatsapp";
 
 type Props = {
   pedido: PedidoDetalleAdmin;
-  permisos: { editar: boolean; cancelar: boolean; verClientes: boolean; verFactura: boolean };
+  solicitudId?: string;
+  permisos: { editar: boolean; cancelar: boolean; cancelarPagado: boolean; verClientes: boolean; verFactura: boolean };
 };
 
 const ETIQUETA_ESTADO: Record<EstadoPedidoAdmin, string> = { NEW: "Nuevo", CONFIRMED: "Confirmado", COMPLETED: "Finalizado", CANCELLED: "Cancelado" };
@@ -31,7 +32,7 @@ const TIPOS_INCIDENCIA_MP: Record<string, string> = {
 const ESTADOS_INCIDENCIA_MP: Record<string, string> = { pending: "Pendiente", opened: "Abierta", resolved: "Resuelta", closed: "Cerrada", additional_payment: "Pago adicional" };
 const textoMp = (mapa: Record<string, string>, valor: string | null | undefined) => (valor ? mapa[valor] ?? valor : "");
 
-export function DetallePedido({ pedido, permisos }: Props) {
+export function DetallePedido({ pedido, permisos, solicitudId }: Props) {
   const celular = /^[+\d\s().-]+$/.test(pedido.telefono) ? pedido.telefono.replace(/\D/g, "") : "";
   const urlWhatsApp = armarUrlWhatsApp(celular, mensajeWhatsApp(pedido));
   return (
@@ -136,7 +137,8 @@ export function DetallePedido({ pedido, permisos }: Props) {
         )}
       </section>
 
-      <AccionesPedido pedidoId={pedido.id} version={pedido.version} estado={pedido.estado} total={pedido.total} puedeEditar={permisos.editar} puedeCancelar={permisos.cancelar} puedeConfirmarPago={pedido.medioPago === "BANK_TRANSFER"} />
+      {pedido.devolucion ? <section aria-labelledby="devolucion-pedido" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 shadow-card"><h2 id="devolucion-pedido" className="font-heading text-lg font-bold">Devolución</h2><p>Importe: {formatearPrecio(pedido.devolucion.importe)} · {pedido.devolucion.estado === "PENDING" ? "Pendiente" : "Hecha"}</p><p>Registrada: {formatoFecha.format(new Date(pedido.devolucion.creadaEn))} por {pedido.devolucion.creadaPor}</p>{pedido.devolucion.completadaEn ? <p>Completada: {formatoFecha.format(new Date(pedido.devolucion.completadaEn))} · {pedido.devolucion.origen === "MERCADO_PAGO" ? "Mercado Pago" : pedido.devolucion.completadaPor}</p> : null}{pedido.devolucion.referencia ? <p className="break-all">Referencia: {pedido.devolucion.referencia}</p> : null}</section> : null}
+      <AccionesPedido pedidoId={pedido.id} version={pedido.version} estado={pedido.estado} total={pedido.total} nombreCliente={`${pedido.nombreCliente} ${pedido.apellidoCliente}`} medioPago={pedido.medioPago} pagoConfirmado={Boolean(pedido.pagoConfirmadoEn || pedido.pagoMercadoPago?.intentos.some((intento) => ["approved", "refunded", "charged_back"].includes(intento.estado)))} solicitudId={solicitudId} puedeEditar={permisos.editar} puedeCancelar={permisos.cancelar} puedeCancelarPagado={permisos.cancelarPagado} puedeConfirmarPago={pedido.medioPago === "BANK_TRANSFER"} />
     </div>
   );
 }

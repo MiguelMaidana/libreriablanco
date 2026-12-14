@@ -49,6 +49,13 @@ Mercado Pago la opción aparece deshabilitada; sin `RESEND_API_KEY` no se envía
 
 ## Operaciones frecuentes
 
+**Cancelaciones y devoluciones — pendiente en staging:** el despliegue aprobado contiene dos migraciones nuevas todavía no aplicadas a Supabase `libreriablanco-staging`. Aplicarlas en este orden mediante el flujo autorizado de migraciones, sin incluir el seed:
+
+1. `supabase/migrations/20261215130000_cancelaciones_devoluciones.sql`, después de `20261215124000_mp_intentos_abiertos.sql`. Seguir [el paso de aplicación](../build/2026-12-12-cancelaciones-devoluciones/01-aplicar-migracion.md).
+2. `supabase/migrations/20261215140000_cancelaciones_correcciones.sql`, después de la migración anterior. Seguir [el paso de aplicación de correcciones](../build/2026-12-13-cancelaciones-correcciones/01-aplicar-migracion.md).
+
+Después, verificar las migraciones registradas y completar las comprobaciones manuales descritas en [validación del circuito](../build/2026-12-12-cancelaciones-devoluciones/02-validar-circuito.md). El responsable de staging registra la ejecución en `build/manifest.md`; las casillas siguen pendientes hasta entonces. No aplicar estas migraciones en Production, cuya base conserva el esquema de la versión anterior.
+
 **Aplicar migraciones a staging** (después de cada feature con migración nueva):
 
 ```powershell
@@ -84,6 +91,7 @@ de Preview. Para Mercado Pago sandbox, cargar `MP_*` con la URL del preview y re
 
 ## Pendientes
 
+- Aplicar y validar en staging, en el orden indicado, `20261215130000_cancelaciones_devoluciones.sql` y `20261215140000_cancelaciones_correcciones.sql`. Ambas siguen pendientes y sus pasos están enlazados arriba y en `build/manifest.md`.
 - **Rotación recomendada:** la secret key de staging cargada en Preview quedó visible en una captura compartida durante la
   configuración (2026-12-08). El responsable decidió mantenerla por ahora; rotarla en Supabase staging (New secret key →
   actualizar la variable de Preview → borrar la anterior) antes de usar staging con datos reales.

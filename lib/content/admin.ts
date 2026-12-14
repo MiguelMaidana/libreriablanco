@@ -75,6 +75,7 @@ export const ETIQUETAS_ACCIONES: Record<AccionPermiso, string> = {
   CREATE: "Crear",
   EDIT: "Editar",
   DELETE: "Eliminar o anular",
+  REFUND: "Cancelar pedidos pagados y registrar devoluciones",
 };
 
 export function etiquetaAccionPermiso(modulo: ModuloPermiso, accion: AccionPermiso): string {
@@ -88,6 +89,7 @@ export function etiquetaAccionPermiso(modulo: ModuloPermiso, accion: AccionPermi
 export const SECCIONES_PANEL = [
   { clave: "pedidos", etiqueta: "Pedidos", href: "/admin/pedidos", descripcion: "Revisá compras, pagos y estados.", modulo: "ORDERS" },
   { clave: "arrepentimientos", etiqueta: "Arrepentimientos", href: "/admin/arrepentimientos", descripcion: "Cotejá y atendé solicitudes recibidas.", modulo: "ORDERS" },
+  { clave: "devoluciones", etiqueta: "Devoluciones", href: "/admin/devoluciones", descripcion: "Consultá y registrá devoluciones pendientes.", modulo: "ORDERS" },
   { clave: "clientes", etiqueta: "Clientes", href: "/admin/clientes", descripcion: "Consultá clientes y su historial.", modulo: "CUSTOMERS" },
   { clave: "configuracion", etiqueta: "Configuración", href: "/admin/configuracion", descripcion: "Mantené los datos de la tienda y la compra.", modulo: "SETTINGS" },
   { clave: "facturas", etiqueta: "Facturación", href: "/admin/facturas", descripcion: "Consultá y emití comprobantes fiscales.", modulo: "INVOICES" },

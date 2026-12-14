@@ -30,7 +30,7 @@ select is((select count(*) from public.mp_payment_incidents where attempt_id = m
 
 -- Simula un webhook procesado después de obtener el snapshot de conciliación.
 select public.mp_registrar_pago('intentos-qa-pending', '991002', md5('intentos-qa-attempt-2')::uuid::text,
-  'in_process', 100, 'ARS');
+  'in_process', 100, 'ARS', null, null);
 select public.mp_vencer_intento_sin_pago(md5('intentos-qa-attempt-2')::uuid, now());
 select is((select status from public.mp_payment_attempts where id = md5('intentos-qa-attempt-2')::uuid),
   'pending', 'Un payment_id incorporado por webhook impide el cierre aun con updated_at coincidente');
@@ -42,7 +42,7 @@ select is((select count(*) from public.mp_payment_incidents where incident_key =
   1::bigint, 'Consultas repetidas deduplican cancelled_pending');
 
 select public.mp_registrar_pago('intentos-qa-approved', '991002', md5('intentos-qa-attempt-2')::uuid::text,
-  'approved', 100, 'ARS');
+  'approved', 100, 'ARS', null, null);
 do $$ begin
   perform public.mp_pagos_abiertos_por_email('intentos-qa-2@example.com');
 end $$;

@@ -11,12 +11,13 @@ import { CLASE_ACCION } from "@/components/admin/estilos-acciones";
 
 export const metadata: Metadata = { title: "Detalle del pedido" };
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ arrepentimiento?: string }> };
 
-export default async function PaginaDetallePedido({ params }: Props) {
+export default async function PaginaDetallePedido({ params, searchParams }: Props) {
   const contexto = await exigirPermiso("ORDERS", "VIEW");
   if (!contexto) return <SinPermiso />;
   const { id } = await params;
+  const solicitud = (await searchParams).arrepentimiento;
   if (!esUuid(id)) return <AvisoAdmin tipo="error">No encontramos el pedido. Puede que ya no exista.</AvisoAdmin>;
   const resultado = await cargarPedido(id);
 
@@ -26,9 +27,11 @@ export default async function PaginaDetallePedido({ params }: Props) {
       {resultado.ok ? (
         <DetallePedido
           pedido={resultado.data}
+          solicitudId={solicitud && esUuid(solicitud) ? solicitud : undefined}
           permisos={{
             editar: contexto.permisos.has("ORDERS:EDIT"),
-            cancelar: contexto.permisos.has("ORDERS:DELETE"),
+            cancelar: contexto.permisos.has("ORDERS:DELETE") || contexto.permisos.has("ORDERS:REFUND"),
+            cancelarPagado: contexto.permisos.has("ORDERS:REFUND"),
             verClientes: contexto.permisos.has("CUSTOMERS:VIEW"),
             verFactura: contexto.permisos.has("INVOICES:VIEW"),
           }}

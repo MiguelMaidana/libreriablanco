@@ -8,7 +8,7 @@ test.describe.configure({ mode: "serial" });
 test.setTimeout(120_000);
 
 const PERMISOS_PEDIDOS = [
-  { module: "ORDERS", action: "VIEW" }, { module: "ORDERS", action: "EDIT" }, { module: "ORDERS", action: "DELETE" },
+  { module: "ORDERS", action: "VIEW" }, { module: "ORDERS", action: "EDIT" }, { module: "ORDERS", action: "DELETE" }, { module: "ORDERS", action: "REFUND" },
   { module: "CUSTOMERS", action: "VIEW" }, { module: "CUSTOMERS", action: "EDIT" },
   { module: "SETTINGS", action: "VIEW" }, { module: "SETTINGS", action: "EDIT" },
   { module: "INVOICES", action: "VIEW" },
@@ -66,14 +66,25 @@ async function crearSolicitud(numero: string, email: string, motivo: string): Pr
   return String(row!.id);
 }
 
+async function limpiarDevolucionesPrueba(): Promise<void> {
+  const respuesta = await rest("servicio", "GET", "orders?select=id&contact_email=like.*@e2e.example");
+  const pedidos = Array.isArray(respuesta.json) ? respuesta.json as Fila[] : [];
+  if (!pedidos.length) return;
+  const ids = pedidos.map((pedido) => String(pedido.id)).join(",");
+  const borradas = await rest("servicio", "DELETE", `order_refunds?order_id=in.(${ids})`);
+  expect(borradas.status, "limpiar devoluciones e2e").toBeLessThan(300);
+}
+
 test.beforeAll(async () => {
   exigirSupabaseLocal();
+  await limpiarDevolucionesPrueba();
   await limpiarDatosDePrueba();
   await limpiarAdminsE2e();
   admin = await crearAdminConPermisosE2e("pedidos-ui", PERMISOS_PEDIDOS);
 });
 
 test.afterAll(async () => {
+  await limpiarDevolucionesPrueba();
   await limpiarDatosDePrueba();
   await limpiarAdminsE2e();
   await restaurarSettings();
@@ -112,17 +123,17 @@ test("ORD-UI-02: cancelar exige motivo, guarda la razón y rechaza una versión 
   await abrirDetalle(page, pedido);
   const cancelar = page.getByRole("button", { name: "Cancelar pedido" });
   await expect(cancelar).toBeDisabled();
-  await page.getByLabel("Motivo de cancelación").fill("El comprador pidió cancelar (e2e)");
+  await page.getByLabel("Motivo de cancelación").selectOption("CUSTOMER_WITHDRAWAL");
   await page.once("dialog", (dialog) => dialog.accept());
   await cancelar.click();
   await expect(page.getByText("Cancelado", { exact: true })).toBeVisible();
-  expect((await filas(`orders?select=status,cancellation_reason&id=eq.${pedido.id}`))[0].cancellation_reason).toBe("El comprador pidió cancelar (e2e)");
+  expect((await filas(`orders?select=status,cancellation_reason&id=eq.${pedido.id}`))[0].cancellation_reason).toBe("Arrepentimiento del cliente");
 
   const obsoleto = await hacerPedido(browser, "pedido-version");
   await abrirDetalle(page, obsoleto);
   const bump = await rest("servicio", "PATCH", `orders?id=eq.${obsoleto.id}`, { version: 2 });
   expect(bump.status).toBeLessThan(300);
-  await page.getByLabel("Motivo de cancelación").fill("Versión vieja");
+  await page.getByLabel("Motivo de cancelación").selectOption("CUSTOMER_WITHDRAWAL");
   await page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Cancelar pedido" }).click();
   await expect(page.getByText("La información cambió mientras la editabas. Actualizá la página e intentá nuevamente.")).toBeVisible();
@@ -131,12 +142,35 @@ test("ORD-UI-02: cancelar exige motivo, guarda la razón y rechaza una versión 
   const motivoLargo = await hacerPedido(browser, "pedido-motivo-largo");
   await abrirDetalle(page, motivoLargo);
   const motivoMaximo = "x".repeat(1000);
-  await page.getByLabel("Motivo de cancelación").fill(motivoMaximo);
-  await expect(page.getByLabel("Motivo de cancelación")).toHaveValue(motivoMaximo);
+  await page.getByLabel("Motivo de cancelación").selectOption("OTHER");
+  await page.getByLabel("Detalle").fill(motivoMaximo);
+  await expect(page.getByLabel("Detalle")).toHaveValue(motivoMaximo);
   await page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Cancelar pedido" }).click();
   await expect(page.getByText("Cancelado", { exact: true })).toBeVisible();
   expect((await filas(`orders?select=cancellation_reason&id=eq.${motivoLargo.id}`))[0].cancellation_reason).toBe(motivoMaximo);
+});
+
+test("DEV-UI-01: cancelar pedido pagado crea devolución pendiente y el cierre manual queda auditado", async ({ browser, page }) => {
+  const pedido = await hacerPedido(browser, "devolucion-transferencia");
+  await loginAdminE2e(page, admin);
+  await abrirDetalle(page, pedido);
+  await page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Confirmar pago" }).click();
+  await expect(page.getByText("Confirmado", { exact: true })).toBeVisible();
+  await page.getByLabel("Motivo de cancelación").selectOption("CUSTOMER_WITHDRAWAL");
+  await page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Cancelar pedido" }).click();
+  await expect(page.getByText("Cancelado", { exact: true })).toBeVisible();
+  const devoluciones = await filas(`order_refunds?select=status,amount,payment_method&order_id=eq.${pedido.id}`);
+  expect(devoluciones).toHaveLength(1);
+  expect(devoluciones[0]).toMatchObject({ status: "PENDING", amount: pedido.total, payment_method: "BANK_TRANSFER" });
+  await page.goto("/admin/devoluciones");
+  await expect(page.getByRole("heading", { name: "Devoluciones pendientes" })).toBeVisible();
+  await page.getByLabel("Referencia de devolución").fill("transferencia de prueba");
+  await page.getByRole("button", { name: "Marcar como hecha" }).click();
+  await expect(page.getByText("La devolución quedó registrada como hecha.")).toBeVisible();
+  expect((await filas(`order_refunds?select=status,completion_origin,completion_reference,completed_by&order_id=eq.${pedido.id}`))[0]).toMatchObject({ status: "DONE", completion_origin: "ADMIN", completion_reference: "transferencia de prueba", completed_by: admin.id });
 });
 
 test("ORD-UI-03: ficha de cliente conserva el pedido original y edita contacto con versión", async ({ browser, page }) => {
@@ -171,7 +205,7 @@ test("ORD-UI-04: arrepentimientos coteja email y pedido y permite atender sin as
   await page.goto("/admin/arrepentimientos");
   const coincidente = page.getByRole("listitem").filter({ hasText: pedido.email });
   await expect(coincidente.getByText("Pedido y email coinciden")).toBeVisible();
-  await expect(coincidente.getByRole("link", { name: `Abrir pedido ${pedido.numero}` })).toHaveAttribute("href", `/admin/pedidos/${pedido.id}`);
+  await expect(coincidente.getByRole("link", { name: `Abrir pedido ${pedido.numero}` })).toHaveAttribute("href", `/admin/pedidos/${pedido.id}?arrepentimiento=${coincideId}`);
   await coincidente.getByLabel("Nota interna (opcional)").fill("Respondimos por el canal indicado.");
   await page.once("dialog", (dialog) => dialog.accept());
   await coincidente.getByRole("button", { name: "Marcar como atendida" }).click();

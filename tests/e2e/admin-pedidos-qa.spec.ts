@@ -101,7 +101,7 @@ test("QA-AP-04: confirmar y cancelar simultáneamente desde la misma versión de
   const confirmar = page.getByRole("button", { name: "Confirmar pago" });
   const cancelar = otraPestana.getByRole("button", { name: "Cancelar pedido" });
   await expect(confirmar).toBeEnabled();
-  await otraPestana.getByLabel("Motivo de cancelación").fill("Operación simultánea de prueba");
+  await otraPestana.getByLabel("Motivo de cancelación").selectOption("ORDER_ERROR");
   await expect(cancelar).toBeEnabled();
   page.once("dialog", (dialog) => dialog.accept());
   otraPestana.once("dialog", (dialog) => dialog.accept());

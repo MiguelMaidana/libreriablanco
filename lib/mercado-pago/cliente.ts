@@ -288,7 +288,14 @@ export function crearClienteMercadoPago(configuracion: ConfiguracionCliente = {}
       });
       const pago = await leerRespuesta<RecursoPagoMercadoPago>(response);
       if (!pago.id || typeof pago.status !== "string") throw new ErrorMercadoPago("Pago de Mercado Pago inválido", true);
-      return pago;
+      const montoReintegrado = pago.transaction_amount_refunded;
+      return {
+        ...pago,
+        status_detail: typeof pago.status_detail === "string" ? pago.status_detail : undefined,
+        transaction_amount_refunded: typeof montoReintegrado === "number" && Number.isFinite(montoReintegrado) && montoReintegrado >= 0
+          ? montoReintegrado
+          : undefined,
+      };
     },
 
     async obtenerIncidencia(tipo: "claim" | "chargeback", id: string): Promise<RecursoIncidenciaMercadoPago> {
