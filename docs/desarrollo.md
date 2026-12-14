@@ -2,6 +2,8 @@
 
 Cómo levantar el proyecto en tu máquina. El contexto general del proyecto está en `AGENTS.md`.
 
+Revisión al 14/12/2026 contra `rehacer` (`bd308ad`): 19 migraciones, cancelaciones/devoluciones, conciliación de Mercado Pago, ticket ARCA persistente y experiencia mobile integrados. Estado remoto y preparación de integraciones: [Infraestructura](infraestructura.md).
+
 ## Requisitos
 
 - **Node 22**.
@@ -26,7 +28,7 @@ Cómo levantar el proyecto en tu máquina. El contexto general del proyecto est�
    pnpm exec supabase status
    ```
 
-3. Copiá `.env.ejemplo` a `.env.local` y completá los valores con los de `pnpm exec supabase status` (API URL, clave anon,
+3. El responsable copia `.env.local.example` a `.env.local` y completa los valores con los de `pnpm exec supabase status` (API URL, clave anon,
    clave service role). `SUPABASE_SERVICE_ROLE_KEY` es solo para servidor: la usa `lib/supabase/admin.ts` para crear pedidos,
    guardar solicitudes de arrepentimiento y gestionar usuarios y roles administrativos; **debe estar en `.env.local` para comprar
    y operar el panel** (sin ella las funciones afectadas muestran un mensaje amigable y el detalle queda en el log del servidor).
@@ -61,19 +63,63 @@ Cómo levantar el proyecto en tu máquina. El contexto general del proyecto est�
    pnpm exec playwright install chromium
    pnpm test
    pnpm supabase:test
-   pnpm test:e2e
+   pnpm test:e2e --project=chromium --workers=1
    ```
 
    - `pnpm test`: unitarios (Vitest).
    - `pnpm supabase:test`: pruebas de base de datos (pgTAP, `supabase/tests/database/`); necesitan Supabase local arriba.
-   - `pnpm test:e2e`: Playwright contra la app y Supabase local **con el seed cargado** (`pnpm supabase:reset`). El proyecto
-     `mutaciones` (`cambios-en-base`, `pedidos` y `arrepentimiento`) escribe en la base local con la service role local y
-     limpia lo que crea (los pedidos, clientes y solicitudes de prueba usan emails `@e2e.example`) y restaura lo que
-     modifica; corre al final y en serie. Los e2e abortan si la base no es local.
-   - El proyecto `mobile-chromium` ejecuta solo `tests/e2e/experiencia-mobile.spec.ts` a 360 × 800 px, separado del proyecto de escritorio. Para correrlo de forma aislada, usá `corepack pnpm test:e2e -- --project=mobile-chromium --workers=1`; requiere la misma Supabase local con seed.
-   - `mercado-pago-admin.spec.ts` también escribe intentos e incidencias ficticias; Playwright lo encadena después de
-     `admin-pedidos-qa` y limpia los registros de pago y el pedido de prueba.
-   - En PCs con poca memoria, ejecutá la regresión completa con pocos workers (`pnpm test:e2e --workers=1`); los proyectos de mutaciones ya están encadenados para proteger la base local.
+   - Playwright corre contra la app y Supabase local **con el seed cargado** (`pnpm supabase:reset`). Los e2e abortan si la base no es local. Los proyectos que mutan datos crean recursos ficticios y los limpian o restauran; no corras dos tandas a la vez contra la misma base.
+   - El comando anterior ejecuta solo la primera tanda, `chromium`. Para completar la regresión seguí la cadena de abajo.
+   - `mobile-chromium` ejecuta únicamente `experiencia-mobile.spec.ts` con dispositivo Pixel 7 y viewport de 360 × 800 px. Requiere la misma base local con seed y no depende de `chromium`.
+
+### E2E por tandas y dependencias
+
+`playwright.config.ts` declara `fullyParallel: true` para la suite general y proyectos de mutación con `fullyParallel: false` y dependencias. Esa opción por proyecto no serializa todos los archivos de otros proyectos; usá un worker para estas tandas. Seleccionar un proyecto posterior **sin** `--no-deps` vuelve a ejecutar todos sus antecesores.
+
+Después de `chromium`, ejecutar cada proyecto secuencialmente en PowerShell. La lista reproduce el orden de la configuración actual; mobile es independiente y se ejecuta primero por comodidad:
+
+```powershell
+$proyectosE2e = @(
+  'mobile-chromium'
+  'mutaciones'
+  'mutaciones-pedidos'
+  'mutaciones-arrepentimiento'
+  'mutaciones-forzados'
+  'mutaciones-admin-acceso'
+  'mutaciones-admin-gestion'
+  'mutaciones-admin-seguridad'
+  'mutaciones-admin-pendientes-heredados'
+  'mutaciones-admin-catalogo-lista'
+  'mutaciones-admin-catalogo-producto'
+  'mutaciones-admin-catalogo-fotos'
+  'mutaciones-admin-catalogo-categorias'
+  'mutaciones-admin-catalogo-planilla'
+  'mutaciones-admin-catalogo-tienda'
+  'mutaciones-admin-catalogo-seguridad'
+  'mutaciones-admin-catalogo-qa'
+  'mutaciones-admin-pedidos'
+  'mutaciones-admin-facturas'
+  'mutaciones-admin-pedidos-qa'
+  'mutaciones-mercado-pago-admin'
+  'mutaciones-cancelaciones-devoluciones'
+  'mutaciones-notificaciones-mail'
+  'mutaciones-notificaciones-mail-concurrencia'
+)
+foreach ($proyectoE2e in $proyectosE2e) {
+  corepack pnpm test:e2e "--project=$proyectoE2e" --no-deps --workers=1
+  if ($LASTEXITCODE -ne 0) { throw "Falló la tanda $proyectoE2e. Revisar antes de continuar." }
+}
+```
+
+La cadena efectiva empieza en `chromium → mutaciones` (cambios en base) y sigue el orden listado desde `mutaciones-pedidos` hasta `mutaciones-notificaciones-mail-concurrencia`. Mercado Pago crea intentos/incidencias; cancelaciones/devoluciones corre después; notificaciones cierra la cadena. `--no-deps` sirve para continuar tandas ya preparadas, no para omitir fixtures ni la preparación local.
+
+Detalle del corte actual: `chromium.testIgnore` no excluye `notificaciones-mail.spec.ts` ni `notificaciones-mail-concurrencia.spec.ts`; esos archivos también se seleccionan en chromium y luego en sus proyectos dedicados. Se documenta esta duplicación existente, sin cambiar tests/configuración. Un conteo por tandas puede repetir casos y no equivale a una cifra de pruebas únicas. `--workers=1` evita su ejecución simultánea dentro de la tanda.
+
+Si Docker no puede publicar puertos locales, consultá [Supabase local y WinNAT](infraestructura.md#supabase-local-y-puertos-de-windows). No cambies el destino a staging para resolver problemas locales.
+
+### Migraciones locales
+
+Hay 19 archivos en `supabase/migrations/`, hasta `20261215150000_mp_pago_tras_rechazo.sql`. Con Supabase iniciado, `corepack pnpm exec supabase db push` aplica las pendientes sin resetear toda la base: el README del CLI 3.4 instalado documenta destino local por defecto y `--remote` para el proyecto vinculado. Para una regresión limpia, el reset aplica todo y carga el seed, pero elimina datos y usuarios locales: coordiná antes. Nunca uses `--linked`, `--remote` ni seed remoto para preparar tests. El estado informado de staging ya incluye las 19; no confundir fechas de archivos con fechas de aplicación. La disponibilidad de flags adicionales de otras versiones del CLI queda a confirmar con su ayuda; no se asume compatibilidad con ejemplos de CLI anteriores.
 
 ### Compra como invitado
 
@@ -83,9 +129,11 @@ una Server Action revalida los precios y la disponibilidad contra el catálogo y
 retiro y WhatsApp) y `/arrepentimiento` guarda la solicitud y devuelve un código de constancia. Sin número de WhatsApp en
 `settings` la compra queda deshabilitada con un mensaje amigable.
 
-El checkout también permite elegir Mercado Pago Checkout Pro en modo de prueba. El retorno conserva el token del pedido y consulta su estado en el servidor; solo una notificación verificada confirma el pago. El detalle de `/admin/pedidos/<id>` muestra el medio, el estado, los intentos, el historial y las incidencias. La confirmación manual queda disponible para pedidos por transferencia.
+El checkout también permite elegir Mercado Pago Checkout Pro en modo de prueba. El retorno conserva el token y consulta al servidor; webhook y conciliación activa confirman con evidencia obtenida de la API. Un parámetro del retorno nunca acredita un pago. El detalle de `/admin/pedidos/<id>` muestra medio, estado efectivo, intentos, historial e incidencias. La confirmación manual queda disponible para transferencias. Los intentos abiertos, el pago tras rechazo y los bloqueos por email se describen en [Documentación técnica](DOCUMENTACION_TECNICA.md#57-mercado-pago-checkout-pro-de-prueba).
 
-Para probarlo se necesita un Preview público autorizado, una migración aplicada después de admin-pedidos y las variables de servidor `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_WEBHOOK_URL` y `MP_RETURN_URL_BASE`. Consultá [el paquete de build de Mercado Pago](../build/manifest.md#2026-12-15--mercado-pago). Los valores de las credenciales no se guardan en el repo ni en documentación. La verificación integral de webhook no funciona contra localhost.
+Para probar la integración externa se necesita Preview público autorizado, las migraciones vigentes y las variables de servidor `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_WEBHOOK_URL` y `MP_RETURN_URL_BASE`; los tokens `APP_USR-` además requieren `MP_MODO_PRUEBA=true` y vendedor `test_user` verificado. Consultá [el paquete de build](../build/manifest.md#2026-12-15--mercado-pago) y [cuentas/tarjetas de prueba](infraestructura.md#mercado-pago-cuentas-y-tarjetas-de-prueba). La verificación integral del webhook no funciona contra localhost; las suites locales simulan el proveedor.
+
+La cancelación pagada requiere `ORDERS:REFUND`, crea `order_refunds` y no realiza el reintegro. El cierre manual y el automático con evidencia de MP se prueban con datos ficticios. ARCA usa WSAA/WSFE en homologación y tickets persistidos; hay evidencia histórica de una factura B autorizada el 12/12, sin habilitación productiva. No usar credenciales reales para las suites.
 
 ### Panel de administración
 
@@ -103,7 +151,7 @@ página y acción. `services/admin-datos.ts` usa la service role exclusivamente 
 
 `/admin/productos` y `/admin/categorias` administran el catálogo según los permisos del rol (Productos, Precios y Categorías).
 Cada producto tiene fotos (hasta 5, de hasta 5 MB, JPEG, PNG o WebP), variantes de un solo atributo, precio, oferta, costo
-interno y alícuota de IVA (21 %, 10,5 % o exento; solo se guarda el dato, no se factura). El costo vive únicamente en
+   interno y alícuota de IVA (21 %, 10,5 % o exento; se guarda para el snapshot y la revisión fiscal posterior). El costo vive únicamente en
 `product_costs` (sin acceso público) y el historial de precios en `product_price_history`.
 
 Todas las escrituras pasan por las funciones SQL `admin_catalog_*` (transaccionales, auditadas, solo `service_role`) que llama
@@ -132,7 +180,16 @@ Se hace en una copia limpia, sin `.env.local` ni las variables de Supabase en el
 
 1. Copiá el proyecto a una carpeta nueva sin `.env*`, `node_modules` ni `.next`.
 2. En la copia: `pnpm install --frozen-lockfile` y `pnpm build` (debe terminar; las rutas aparecen dinámicas).
-3. `E2E_SIN_CONFIG=1 E2E_FRESH_SERVER=1 E2E_PORT=3100 pnpm test:e2e` (servidor `next start`).
+3. En una terminal PowerShell exclusiva para esa copia, definir los flags y ejecutar la suite (servidor `next start`):
+
+   ```powershell
+   $env:E2E_SIN_CONFIG = '1'
+   $env:E2E_FRESH_SERVER = '1'
+   $env:E2E_PORT = '3100'
+   corepack pnpm test:e2e --workers=1
+   ```
+
+Cerrar esa terminal al terminar para no conservar los flags en las pruebas habituales.
 
 ## Scripts de pnpm
 
@@ -155,12 +212,15 @@ app/                  -> App Router: layout.tsx y globals.css (aquí viven los t
 app/(store)/          -> portal público: layout común, inicio, tienda, producto/[slug], contacto, faq, carrito, checkout, compra-exitosa y arrepentimiento
 app/not-found.tsx     -> 404 global con la estructura de la tienda
 components/           -> shared (íconos, botones, campos de formulario, selector de cantidad) y store (encabezado, footer, tarjetas, filtros, panel de compra, carrito, checkout...)
-services/             -> acceso a datos (solo servidor): catálogo, configuración, compra, pedidos, arrepentimiento y admin-datos
+services/             -> lógica y acceso a datos de catálogo, compra, administración, métricas, devoluciones, ARCA, Mercado Pago y correo
 types/                -> tipos del catálogo y de la compra (pedidos.ts)
 utils/                -> utilidades puras (búsqueda, parámetros, paginación, WhatsApp, formato, carrito, pedido, plantillas...)
 lib/supabase/         -> env.ts (validación de variables), client.ts (navegador), server.ts (servidor) y admin.ts (service role, solo servidor)
 lib/auth/             -> sesión administrativa verificada y decisiones puras de rutas
-app/admin/            -> login, cambio de contraseña, inicio, usuarios, roles, productos (con planilla) y categorías
+app/admin/            -> acceso, inicio, usuarios, roles, catálogo/planilla, pedidos, clientes, arrepentimientos, devoluciones, configuración y facturas
+app/api/mercado-pago/ -> webhook firmado (runtime Node)
+lib/arca/             -> cálculo fiscal, WSAA/WSFE de homologación, ticket persistente y QR
+lib/mercado-pago/     -> API de pagos de prueba y firma del webhook
 components/admin/     -> panel, navegación, formularios y acciones administrativas
 proxy.ts              -> refresco de sesión y redirección optimista para /admin
 lib/carrito/          -> almacén del carrito en el navegador y su hook
@@ -170,7 +230,7 @@ supabase/             -> config.jsonc, migrations/ (única copia del SQL), seed.
 build/                -> manifest.md y pasos manuales por ambiente
 tests/unit/           -> tests de Vitest
 tests/e2e/            -> tests de Playwright
-.env.ejemplo          -> claves de entorno necesarias, sin valores
+.env.local.example    -> plantilla de nombres de variables; la completa manualmente el responsable
 ```
 
 Los tokens de diseño (colores HSL, radio, sombras, gradiente del hero y tipografías) se definen solo en `app/globals.css`
@@ -181,7 +241,7 @@ Los tokens de diseño (colores HSL, radio, sombras, gradiente del hero y tipogra
 
 La notificación de pedido nuevo usa Resend en el servidor. `RESEND_API_KEY` es un secreto privado y `SITE_URL` es el origen canónico usado para formar el enlace administrativo del aviso. En producción y preview se configura `SITE_URL` con HTTPS; en desarrollo local se permite `http://localhost` o `http://127.0.0.1`.
 
-En local, el responsable toma los nombres de variables de `.env.ejemplo`, completa su `.env.local` ignorado por git y reinicia el servidor de desarrollo después de cambiar esos valores. No compartas ni copies los valores a documentación, chat, código o logs. Los agentes no leen archivos `.env*`.
+En local, el responsable toma los nombres de variables de `.env.local.example`, completa su `.env.local` ignorado por git y reinicia el servidor de desarrollo después de cambiar esos valores. No compartas ni copies los valores a documentación, chat, código o logs. Los agentes no leen archivos `.env*`.
 
 En Vercel, el responsable carga `RESEND_API_KEY` como variable secreta de servidor y define `SITE_URL` con el origen público canónico para Preview y Production según corresponda. Luego crea un deployment nuevo o redeploya para que la aplicación reciba los cambios. No habilites el correo al cliente mientras no haya dominio propio y remitente verificados en Resend.
 
@@ -189,9 +249,15 @@ Después de aplicar `supabase/migrations/20261212120000_notificaciones_mail.sql`
 
 El checkout programa notificaciones únicamente para pedidos recién creados y usa `after()` después de la respuesta. Cada audiencia tiene un plazo de cinco segundos; fallos detectables generan logs con códigos sin datos personales. No hay reenvíos ni notificación de pago confirmado de Mercado Pago. Una terminación abrupta puede perder el aviso y también impedir el log.
 
-### Validación externa informada — 2026-12-08
+## Flujo del kit y validación
 
-El IA Maker reportó typecheck sin errores, Vitest 725/725, pgTAP 602/602 después de un reset limpio, E2E 291/291 y build OK. Para ejecutar las validaciones localmente, usá `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm exec supabase test db` y `pnpm test:e2e`. pgTAP y E2E requieren Supabase local con seed; nunca ejecutes pruebas contra producción.
+El TSOFT AI Dev Kit v5 conserva el alcance aprobado en `docs-features/<feature>/task.md` y el trabajo/estado local en `tsoft-dev/<feature>/`. El Paso 0 usa `relevar-feature`; la sesión principal usa `orquestador` para explorador, planificador, revisión del plan, desarrollador, documentador y QA. El IA Maker aprueba cada paso y firma input/plan. No se escribe código sin plan firmado, no se agrega una dependencia sin aprobación y no se hace commit/push sin pedido explícito. Los subagentes del flujo no hablan directamente con el IA Maker.
+
+Los scripts se ejecutan desde la raíz con ruta relativa y `/`, por ejemplo `node tsoft-kit/scripts/estado.mjs ver <feature>` y `node tsoft-kit/scripts/verificar-kit.mjs`. Las firmas requieren permiso explícito. Un estado de implementación anotado en una task no reemplaza una firma ni autoriza el paso siguiente. El quality gate opcional no está configurado según `AGENTS.md`; si se incorpora, no se omiten sus reglas.
+
+Validación mínima de cambios de aplicación: `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm build`; además pgTAP para reglas de base y E2E/recorrido visual de los flujos afectados. Nunca contra producción. La actualización documental del 14/12 no ejecutó esas suites; sus totales/resultados actuales están **a confirmar**, sin reutilizar cifras de entregas anteriores como evidencia vigente.
+
+Los ajustes de interfaz de `fix/devoluciones-ui` y la feature `factura-a-control-fiscal` no integran el comportamiento documentado en este corte. Las tasks preservan requisitos e historia aprobados; su cabecera agrega el estado de implementación comprobado en git.
 
 ## Infraestructura
 

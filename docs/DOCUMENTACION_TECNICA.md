@@ -1,6 +1,6 @@
 # Documentación técnica — Librería Blanco
 
-Este documento describe el sistema reconstruido de la rama `rehacer`, según el código y las migraciones disponibles al 9 de diciembre de 2026. Consolida las decisiones técnicas de las funcionalidades implementadas para que puedan consultarse desde el repositorio, sin depender de documentación local no versionada.
+Este documento describe el sistema reconstruido de la rama `rehacer`, contrastado al 14 de diciembre de 2026 contra `bd308ad` y sus 19 migraciones. Consolida las decisiones técnicas de las funcionalidades implementadas para que puedan consultarse desde el repositorio, sin depender de documentación local no versionada. Excluye los cambios en curso de `fix/devoluciones-ui` y el alcance pendiente de `factura-a-control-fiscal`.
 
 La presencia de una integración en el código no acredita su habilitación en un ambiente. Mercado Pago está limitado a pruebas; ARCA apunta a homologación; la entrega de correos depende de la configuración y verificación del proveedor. Producción todavía corresponde a la versión anterior, según el estado registrado en [Infraestructura](infraestructura.md).
 
@@ -169,9 +169,10 @@ Las contraseñas pertenecen a Supabase Auth, no a tablas de negocio. Los roles y
 | `arca_invoices` | Una factura lógica por pedido, emisor, punto de venta, tipo/número, estado, payload fiscal persistido, CAE, vencimiento y total. |
 | `arca_invoice_items` | Detalle por ítem del pedido: alícuota original/aplicada, neto, IVA, exento y subtotal. |
 | `arca_invoice_attempts` | Intentos de emisión con numeración reservada, payload, resolución y confirmación previa a un reintento. |
+| `arca_access_tickets` | Ticket WSAA por emisor, servicio y huella del certificado: token, firma, vencimiento, obtención y reserva de renovación con propietario, versión y plazo. RLS y acceso exclusivo de servidor; la clave privada no se persiste. Token y firma no tienen cifrado adicional de aplicación. |
 | `mp_payment_attempts` | Intentos numerados por pedido, preferencia, enlace de sandbox, pago asociado, estado y fechas. Un índice parcial impide más de un intento abierto por pedido. |
 | `mp_webhook_events` | Eventos deduplicados por `event_key`, recurso, estado del proveedor, resultado de procesamiento y relaciones que pueden completarse al conciliar. |
-| `mp_payment_incidents` | Aprobación tardía, devolución, contracargo, reclamo o diferencia de importe/moneda. Conserva referencia al pedido y, cuando corresponde, al intento. |
+| `mp_payment_incidents` | Aprobación tardía, devolución, contracargo, reclamo, diferencias de importe/moneda, pago real, pendiente sobre cancelado, pago adicional o evidencia de reintegro insuficiente/ausente. Conserva referencia al pedido/intento, importe y moneda cuando están disponibles. |
 | `mail_notification_settings` | Fila privada de configuración de correo: casilla interna, remitente, activación del correo al cliente y versión independiente de `settings`. |
 
 No hay una tabla de cola, historial de entrega ni bandeja de reenvío de correo. Los eventos de Mercado Pago y los intentos ARCA sí se persisten porque participan en la conciliación de operaciones externas.
@@ -202,7 +203,10 @@ erDiagram
     roles ||--o{ admin_profiles : asigna
     roles ||--o{ role_permissions : contiene
     permissions ||--o{ role_permissions : integra
-    admin_profiles ||--o{ audit_logs : ejecuta
+    admin_profiles o|--o{ audit_logs : ejecuta
+    orders ||--o| order_refunds : reintegra
+    mp_payment_attempts o|--o{ order_refunds : pago_principal
+    admin_profiles ||--o{ order_refunds : registra
     orders ||--o| arca_invoices : factura
     arca_invoices ||--o{ arca_invoice_items : detalla
     order_items ||--o{ arca_invoice_items : origina
@@ -264,7 +268,7 @@ El registro público de Auth debe estar deshabilitado y la contraseña mínima c
 
 ### 4.3. RBAC
 
-El catálogo vigente contiene seis módulos con `VIEW`, `CREATE`, `EDIT`, `DELETE`, Pedidos agrega `REFUND` y Facturación contiene `VIEW`, `CREATE`: 31 permisos. Las acciones distintas de Ver implican Ver dentro del mismo módulo. La existencia de una celda en el catálogo no significa que haya una pantalla para todas sus acciones.
+El catálogo vigente contiene siete módulos con `VIEW`, `CREATE`, `EDIT`, `DELETE` (28 combinaciones), Pedidos agrega `REFUND` y Facturación contiene `VIEW`, `CREATE`: 31 permisos. Las acciones distintas de Ver implican Ver dentro del mismo módulo. La existencia de una celda en el catálogo no significa que haya una pantalla para todas sus acciones. `ORDERS:REFUND` se etiqueta «Cancelar pedidos pagados y registrar devoluciones» y se asigna inicialmente solo a `SUPER_ADMIN`.
 
 | Módulo | Código | Uso efectivo principal |
 |---|---|---|
@@ -288,7 +292,20 @@ Reglas que requieren especial atención:
 
 ### 4.4. Funciones SQL y auditoría
 
-Las RPC de acceso, catálogo, operación, correo y facturación ARCA usan `SECURITY INVOKER` con `search_path` vacío y ejecución limitada a `service_role`. Las funciones de Mercado Pago y las RPC de acceso a tickets ARCA usan `SECURITY DEFINER`, también con `search_path` vacío y ejecución revocada para `public`, `anon` y `authenticated`; `service_role` es el único rol autorizado. El estado final debe evaluarse después de aplicar todas las migraciones: algunas propiedades se ajustan al final del archivo o en una migración posterior.
+Las RPC de acceso, catálogo, operación, correo y facturación ARCA usan `SECURITY INVOKER` con `search_path` vacío y ejecución limitada a `service_role`. En particular, la migración de correcciones deja `admin_cancel_order`, `admin_refund_complete` y `admin_order_transition` como invoker. Las RPC de ticket ARCA y las funciones principales de registro/estado de Mercado Pago son `SECURITY DEFINER`; `mp_pagos_abiertos_por_email`, `mp_vencer_intento_sin_pago` y `mp_registrar_pago_real` son invoker. También se restringe su ejecución a servidor y se fija `search_path` vacío. El estado final debe evaluarse después de todas las migraciones y por firma: no todas las funciones de una integración comparten modo de seguridad.
+
+RPC relevantes del circuito actual (el SQL y las firmas completas viven únicamente en las migraciones):
+
+| Funciones | Contrato y alcance |
+|---|---|
+| `admin_cancel_order` | Actor, pedido, versión, código/motivo, confirmación, solicitud opcional y snapshot de intentos MP. Bloquea pedido, coordina fiscal/pagos y persiste cancelación, devolución y atención vinculada. |
+| `admin_refund_complete` | Actor, devolución y referencia de 1 a 200 caracteres; cierre manual de `PENDING` a `DONE`, con `ORDERS:REFUND`. |
+| `order_refund_mp_close` | Cierre automático con pedido, intento, pago principal, importe, moneda y referencia verificados; uso interno del procesamiento de MP. |
+| `mp_registrar_pago` | Firma vigente de ocho argumentos: evento, pago, referencia externa, estado, importe, moneda, detalle y monto reintegrado. La firma anterior de seis argumentos fue eliminada. |
+| `mp_registrar_incidencia` | Firma vigente de siete argumentos: evento, tópico, incidencia, pago, estado, importe y moneda; sin sobrecarga anterior de cinco argumentos. |
+| `mp_pagos_abiertos_por_email`, `mp_vencer_intento_sin_pago` | Consulta privada de abiertos por email; liberación con comparación de `updated_at`, sin pago asociado y con antigüedad suficiente o pedido cancelado. |
+| `mp_estado_publico` | Lectura de proyección acotada por token, invocada desde servidor; no concede acceso directo al navegador. |
+| `arca_ticket_reservar`, `arca_ticket_guardar`, `arca_ticket_liberar` | Renovación coordinada por identidad, propietario y versión. La lectura del ticket la hace el servidor sobre la tabla privada. |
 
 Las funciones administrativas reciben el actor obtenido de la sesión verificada y vuelven a comprobar sus atribuciones. Las escrituras auditadas insertan `audit_logs` en la misma transacción: si falla esa auditoría, se revierte el cambio. La auditoría usa datos acotados; no registra contraseñas, secretos ni costo en el JSON general de cambios del producto. El cierre de una devolución confirmado por Mercado Pago permite actor nulo únicamente en la acción específica de sistema. El historial de precios y costos es privado y separado.
 
@@ -351,7 +368,7 @@ Un pedido pagado crea una única fila privada en `order_refunds`, con estado `PE
 
 Para cancelar un pedido de Mercado Pago, el servidor consulta de nuevo todos sus pagos. Si la API falla o deja intentos abiertos, la operación se bloquea. La RPC compara bajo bloqueo la huella de intentos observada con la persistida y determina el pago principal mediante la referencia de la transición que confirmó el pedido. Si la referencia falta o es ambigua, requiere revisión. Un pago adicional no puede cerrar la devolución asociada al principal.
 
-El cierre automático de Mercado Pago exige moneda ARS e importe reintegrado verificado. En la respuesta de pago se toma `transaction_amount_refunded`; `transaction_amount` solo representa el cobro original. El campo `refunds` y el formato del importe del caso de contracargo no están confirmados en la documentación revisada, así que no se usan como evidencia. Un contracargo en `in_process` o `settled`, o cualquier evento sin importe verificado, conserva la devolución pendiente y registra una incidencia. El detalle del pedido y `/admin/devoluciones` muestran el seguimiento. Los pedidos pagados cancelados antes de esta migración no reciben filas retroactivas.
+El cierre automático de Mercado Pago exige pago e intento principal coincidentes, moneda ARS, referencia e importe reintegrado verificado mayor o igual al importe registrado. En la respuesta de pago se toma `transaction_amount_refunded`; `transaction_amount` solo representa el cobro original. Un reintegro parcial genera `refund_shortfall`; la evidencia ausente/incorrecta genera `refund_evidence_missing`. El adaptador actual de reclamos/contracargos envía importe y moneda nulos: aunque SQL contempla `reimbursed` sobre el principal en `charged_back`, ese canal no cierra automáticamente una devolución en la integración actual. Un contracargo en `in_process` o `settled` tampoco la cierra. El detalle del pedido conserva el cierre; `/admin/devoluciones` lista únicamente pendientes, con paginación. Los pedidos pagados cancelados antes de esta migración no reciben filas retroactivas.
 
 El despliegue requiere aplicar en orden `20261215130000_cancelaciones_devoluciones.sql` y `20261215140000_cancelaciones_correcciones.sql`. Ambos pasos y sus verificaciones por ambiente se describen en [infraestructura](infraestructura.md) y en el [manifiesto de build](../build/manifest.md). Las migraciones no se aplican desde la aplicación.
 
@@ -398,9 +415,9 @@ El flujo de emisión es:
 5. Solicitar CAE con `FECAESolicitar`. Persistir autorización, CAE, vencimiento y detalle, o conservar un resultado rechazado/incierto según la respuesta y su consulta.
 6. Ante ambigüedad, consultar `FECompConsultar` y comparar tipo, punto, número, fecha, documento e importes con el payload persistido antes de dar por autorizado el comprobante.
 
-La solicitud `FECAEDetRequest` incluye `CondicionIVAReceptorId`, obtenido de la condición fiscal guardada para el receptor. El mapeo implementado sigue los valores de referencia del manual oficial WSFEv1 v4.8, página 202: responsable inscripto `1`, exento `4`, consumidor final `5` y monotributista `6`. Una condición sin código reconocido se rechaza antes de llamar a WSFE. `consultarCondicionesIvaReceptor(ticket, cuit, fetcher)` consulta `FEParamGetCondicionIvaReceptor` para comprobar el catálogo disponible en homologación; es una operación de diagnóstico y no participa en la emisión.
+La solicitud `FECAEDetRequest` incluye `CondicionIVAReceptorId`, obtenido de la condición fiscal guardada para el receptor. El mapeo implementado en `lib/arca/comprobante.ts` es responsable inscripto `1`, exento `4`, consumidor final `5` y monotributista `6`; un dato nulo/ausente toma consumidor final. Una condición sin código reconocido se rechaza antes de llamar a WSFE. `consultarCondicionesIvaReceptor(ticket, cuit, fetcher)` consulta `FEParamGetCondicionIvaReceptor` para comprobar el catálogo disponible en homologación; es una operación de diagnóstico y no participa en la emisión.
 
-Cuando WSFE rechaza un comprobante, la resolución conserva tanto `Errors` como `Observaciones` con sus códigos y mensajes. El servidor registra `[arca.emitir] ARCA rechazó el comprobante:` con el motivo sanitizado, sin token, firma ni datos personales del receptor. En la prueba real de Preview del 2026-12-12, una factura B para consumidor final recibió `Resultado = R` y la resolución no mostró el motivo porque las observaciones se descartaban. La omisión de `CondicionIVAReceptorId` es una causa probable, pendiente de confirmación con la observación real y la consulta del catálogo en homologación.
+Cuando WSFE rechaza un comprobante, la resolución conserva tanto `Errors` como `Observaciones` con sus códigos y mensajes. El servidor registra `[arca.emitir] ARCA rechazó el comprobante:` con el motivo sanitizado, sin token, firma ni datos personales del receptor. El historial integrado (`86ce89b`, `9f91a68`, merge `42264d7`) registra que el 12/12/2026, después de agregar `CondicionIVAReceptorId`, una factura B obtuvo autorización en homologación y el ticket persistido se reutilizó desde otro despliegue. Es evidencia histórica informada, no una nueva ejecución ni una habilitación productiva.
 
 Los estados persistidos de factura son `reserved`, `uncertain`, `authorized`, `rejected`, `requires_review` y `absent`. Los intentos también distinguen `occupied`. Un timeout no equivale a rechazo ni autoriza otra emisión. Una ausencia solo se registra con evidencia concluyente del mismo intento y numeración; un reintento posterior a ausencia o numeración ocupada exige nueva confirmación. Una resolución tardía no puede liberar una reserva posterior.
 
@@ -445,6 +462,8 @@ Los estados de intento son `creating`, `pending`, `uncertain`, `rejected`, `appr
 
 Si el comprador cambia de medio dentro del mismo checkout, Mercado Pago puede devolver varios IDs para la misma `external_reference`. Tras un rechazo o cancelación del pago, o con el intento en `failed`, otro ID aprobado, pendiente o en proceso puede reemplazar al anterior. Un pendiente del mismo ID rechazado sigue siendo obsoleto. Los estados `pending`, `approved`, `refunded` y `charged_back` protegen al principal frente a otros IDs. La devolución sigue vinculada al pago que confirmó el pedido.
 
+Si el reemplazo pendiente encuentra otro intento abierto sin pago, la RPC cierra ese otro intento como `failed` para respetar el índice de un solo abierto. Si ese otro intento ya tiene pago, conserva el nuevo como `additional_payment`; una aprobación posterior puede procesarse. El resumen público (`mp_estado_publico`) y el administrativo (`intentoEfectivoMercadoPago`) priorizan un intento con pago en `approved`/`refunded`/`charged_back`, luego uno abierto y finalmente el de mayor número: un rechazo posterior no oculta el cobro principal.
+
 Para recuperar pedidos que quedaron en `NEW`, abrir la página pública de estado después de aplicar `20261215150000_mp_pago_tras_rechazo.sql`. La conciliación consulta la API por intento y vuelve a procesar cada pago. Si la misma clave quedó como `additional_payment`, la RPC comprueba pago, estado, intento, importe y moneda bajo bloqueo antes de admitir el reemplazo. Marca la incidencia como `resolved` y, al confirmar, registra `confirmed` en el evento original. Las reentregas posteriores de esa clave no duplican el historial. Un pedido cancelado conserva su estado y genera `late_approval`.
 
 Aprobaciones tardías, pagos adicionales, devoluciones, contracargos, reclamos y diferencias de importe/moneda se registran como incidencias. No reabren ni cancelan automáticamente el pedido. Las incidencias recibidas antes de poder asociar el pago quedan como eventos sin vincular y pueden conciliarse cuando llega su relación.
@@ -466,6 +485,12 @@ Sin `RESEND_API_KEY` no se crea el cliente ni se intenta el envío. Los fallos d
 `settings.purchase_enabled`, inicialmente `true`, controla nuevas compras. La disponibilidad efectiva además requiere WhatsApp válido. La UI conserva el carrito y muestra la pausa; el servicio vuelve a comprobarla y `create_order` bloquea la fila de configuración antes de insertar.
 
 En SQL, la búsqueda de una clave idempotente existente precede al control de pausa, para poder resolver una operación ya persistida sin crear otra. La acción de checkout también tiene comprobaciones previas de pausa y catálogo: esa garantía de la RPC no equivale a un endpoint público de recuperación que omita las validaciones del servicio. La pausa no revierte pedidos ni pagos ya iniciados.
+
+### 5.10. Experiencia mobile
+
+Por debajo de 768 px, `NavegacionInferior` ofrece Inicio, Tienda, Carrito, WhatsApp configurado y Más; oculta pie y botón flotante. Más es un diálogo con gestión de foco y cierre. Los filtros de categoría son deslizables y producto, carrito y checkout tienen acciones inferiores. `app/globals.css` reserva espacio para las barras, áreas seguras y campos/avisos; `visualViewport` ajusta el desplazamiento al teclado. La comprobación del teclado y la instalación en dispositivos reales sigue siendo complementaria a Playwright.
+
+`/manifest.webmanifest` declara inicio `/`, modo `standalone` e iconos de 192/512 px; el layout de tienda enlaza el manifest. No hay service worker ni funcionamiento offline implementado. La posibilidad de agregar a inicio depende del navegador y del dispositivo.
 
 ## 6. Integraciones y configuración
 
@@ -503,12 +528,12 @@ La validación de variables de Supabase ocurre al pedir el cliente. Esto permite
 |---|---|---|
 | Vitest | `tests/unit/`: validación, cálculo, permisos, servicios con dependencias simuladas, firma, plantillas, QR y guardas documentales/SQL. | `pnpm test` |
 | pgTAP | `supabase/tests/database/`: RLS, grants, restricciones, funciones, auditoría, snapshots, concurrencia lógica y estados. | `pnpm supabase:test` |
-| Playwright | `tests/e2e/`: flujos públicos y administrativos, datos locales, privacidad, acciones forzadas y comportamiento en distintas resoluciones. | `pnpm test:e2e --workers=2` |
-| Playwright mobile | `mobile-chromium`: ejecuta únicamente `experiencia-mobile.spec.ts` en viewport de 360 × 800 px. | `corepack pnpm test:e2e -- --project=mobile-chromium --workers=1` |
+| Playwright | `tests/e2e/`: flujos públicos y administrativos, datos locales, privacidad, acciones forzadas y comportamiento en distintas resoluciones. | Tandas con `--workers=1`, según Desarrollo local. |
+| Playwright mobile | `mobile-chromium`: ejecuta únicamente `experiencia-mobile.spec.ts` en viewport de 360 × 800 px. | `corepack pnpm test:e2e --project=mobile-chromium --no-deps --workers=1` |
 | TypeScript | Contratos y tipos estrictos de toda la aplicación. | `pnpm typecheck` |
 | Build | Compilación de producción y resolución de rutas/componentes. | `pnpm build` |
 
-La referencia de validación informada para esta consolidación es **778 pruebas Vitest, 655 pgTAP y 293 E2E**. Estas cifras son el corte solicitado, no resultados obtenidos al redactar este documento. Las fichas locales y `docs/desarrollo.md` conservan cortes anteriores; sus cantidades no deben sumarse. Una nueva ejecución puede variar según la revisión del código y los proyectos seleccionados.
+Los conteos de pruebas de entregas anteriores son históricos y no certifican `bd308ad`. En esta actualización documental no se ejecutaron suites de aplicación ni llamadas a proveedores; el total vigente y el resultado de una regresión completa quedan **a confirmar** con su revisión y selección de proyectos. Las correcciones recientes tienen casos en Vitest, pgTAP y Playwright, incluidos cancelaciones/devoluciones y pagos posteriores a rechazo.
 
 Vitest utiliza entorno Node, alias `@` y un reemplazo de `server-only` exclusivo de pruebas. Los casos de ARCA y Mercado Pago simulan servicios externos; aprobarlos no acredita conectividad, credenciales ni un cobro/emisión real. El QR se comprueba también con decodificación independiente en pruebas.
 
@@ -525,13 +550,15 @@ pnpm supabase:reset
 pnpm typecheck
 pnpm test
 pnpm supabase:test
-pnpm test:e2e --workers=2
+pnpm test:e2e --project=chromium --workers=1
 pnpm build
 ```
 
 Chromium se instala una vez con `pnpm exec playwright install chromium`. Si pnpm no está en PATH se usa `corepack pnpm`. El build necesita red para descargar las fuentes; pgTAP y E2E requieren servicios locales disponibles.
 
 El proyecto `mobile-chromium` valida navegación y flujos públicos en viewport mobile y excluye ese spec de `chromium` para no duplicarlo. El corte funcional responsive es menor de 768 px; la comparación desde ese ancho se cubre en la regresión de escritorio. Para pruebas visuales con poco consumo de memoria, correr mobile por separado y usar `--workers=1`.
+
+El comando de arriba cubre la primera tanda de E2E. Para completar la regresión, ejecutar después mobile y cada proyecto de mutaciones, secuencialmente con `--no-deps --workers=1`, según la cadena completa y los comandos de [Desarrollo local](desarrollo.md). Sin `--no-deps`, seleccionar un proyecto posterior vuelve a ejecutar sus dependencias.
 
 ### 7.3. Aislamiento y cadena de E2E
 
@@ -559,7 +586,7 @@ Las variables de Supabase deben pertenecer al ámbito correcto de Vercel. La con
 
 ### 8.2. Secuencia SQL vigente
 
-El orden válido lo determinan los nombres de las migraciones y sus dependencias, no las fechas de las carpetas de build. Actualmente hay quince archivos:
+El orden válido lo determinan los nombres de las migraciones y sus dependencias, no las fechas de las carpetas de build. Actualmente hay 19 archivos:
 
 | Orden | Migración | Cambio principal |
 |---|---|---|
@@ -578,6 +605,10 @@ El orden válido lo determinan los nombres de las migraciones y sus dependencias
 | 13 | `20261215121000_mercado_pago_modo_prueba.sql` | Restricciones para Mercado Pago en modo de prueba. |
 | 14 | `20261215122000_mercado_pago_ajustes_preview.sql` | Funciones privadas para consultas y vencimiento de intentos en Preview. |
 | 15 | `20261215123000_arca_ticket_acceso.sql` | Persistencia privada de tickets WSAA y coordinación de renovación. |
+| 16 | `20261215124000_mp_intentos_abiertos.sql` | Consulta/conciliación de cancelados e intentos sin pago que pueden liberarse. |
+| 17 | `20261215130000_cancelaciones_devoluciones.sql` | Permiso REFUND, devoluciones, cancelación vinculada y evidencia MP. |
+| 18 | `20261215140000_cancelaciones_correcciones.sql` | Seguridad de RPC, bloqueo por pedido y correcciones de conciliación. |
+| 19 | `20261215150000_mp_pago_tras_rechazo.sql` | Reemplazo de pago rechazado, recuperación y prioridad del intento efectivo. |
 
 El SQL vive únicamente en [supabase/migrations](../supabase/migrations). [build/manifest.md](../build/manifest.md) referencia archivos, orden, verificaciones y pasos manuales de Auth, Storage, configuración e integraciones. No se deben copiar migraciones a `/build` ni modificar una migración ya aplicada como método de actualización de ambientes; los cambios posteriores requieren una migración correctiva revisada.
 
@@ -585,9 +616,9 @@ El responsable revisa el destino y las migraciones pendientes, inspecciona el dr
 
 ### 8.3. Precauciones y discrepancias documentales
 
-El seed es exclusivamente local. No se debe usar `supabase db push --include-seed`, `supabase db reset --linked` ni cargar manualmente el seed en bases remotas. `docs/infraestructura.md` conserva una excepción histórica que permite seed en base vacía y registra una carga en staging; esa mención contradice la regla vigente de `AGENTS.md` y del manifiesto. No debe reutilizarse como instrucción para nuevos despliegues.
+El seed es exclusivamente local. No se debe usar `supabase db push --include-seed`, `supabase db reset --linked` ni cargar manualmente el seed en bases remotas. Una carga histórica de ejemplo en staging no constituye autorización para repetirla.
 
-Las casillas de build y las fichas históricas no prueban por sí solas el estado remoto: algunas indican migraciones pendientes mientras Infraestructura informa una aplicación previa a staging. Antes de operar hay que verificar el registro real de migraciones del ambiente. Los timestamps de archivos SQL identifican su secuencia y no acreditan la fecha de un despliegue.
+La sesión de actualización del IA Maker informa 19 migraciones aplicadas en staging hasta `20261215150000_mp_pago_tras_rechazo`; no se consultó el remoto en esta revisión. Las casillas de build y las fichas históricas no prueban por sí solas el estado remoto y pueden conservar pendientes anteriores. Antes de operar hay que verificar el registro real de migraciones del ambiente. Los timestamps de archivos SQL identifican su secuencia y no acreditan la fecha de un despliegue.
 
 Con datos reales, una reversión no consiste en borrar tablas, pedidos, intentos o auditoría. Se debe conservar la trazabilidad y preparar una corrección compatible. Los ejemplos de rollback destructivo de entregas iniciales solo describen ambientes vacíos sin actividad; no son una estrategia de recuperación productiva.
 
@@ -606,8 +637,8 @@ Con datos reales, una reversión no consiste en borrar tablas, pedidos, intentos
 | CSV con aplicación parcial | Las filas válidas pueden persistir aunque otras fallen. Vista previa/aplicación consultan el catálogo completo con SKU; su costo crece con el volumen. |
 | Historial de precio ligado al producto | Eliminar un producto nunca vendido borra su historial por cascada. La auditoría de eliminación conserva datos acotados, sin costo. |
 | Limpieza de fotos oportunista | Un archivo abandonado puede permanecer hasta otra acción posterior al umbral; no hay tarea programada de limpieza. La vigencia de la firma sigue sujeta a verificación por ambiente. |
-| Mercado Pago limitado a sandbox | No habilita cobros reales. El recorrido manual integral de retorno/webhook sigue diferido hasta disponer de Preview público autorizado. |
-| ARCA en homologación | Los endpoints están fijados a homologación. Faltan acreditación del recorrido real y preparación operativa; cambiar variables no constituye habilitación productiva. |
+| Mercado Pago limitado a pruebas | No habilita cobros reales. Existe Preview desde `rehacer` y conciliación activa; el resultado vigente de la matriz manual completa, incluidos reintegros, está a confirmar por ambiente. |
+| ARCA en homologación | Endpoints fijados a homologación. El historial registra factura B autorizada y ticket reutilizado el 12/12; resta preparar producción y validar los demás casos fiscales por ambiente. |
 | Factura opcional y manual | No se emite al comprar o pagar. No existen notas de crédito ni cancelación de factura autorizada. PDF e intercambio por WhatsApp son manuales. |
 | Resend sin dominio propio verificado | El estado operativo documentado restringe las pruebas a destinatarios permitidos por la cuenta. Mantener apagado el correo al cliente hasta verificar dominio/remitente. |
 | `after()` sin cola durable | Puede perderse el correo y su log. No hay garantía de entrega ni reenvío y no se avisa por pago confirmado. |
@@ -635,7 +666,7 @@ Con datos reales, una reversión no consiste en borrar tablas, pedidos, intentos
 
 ## 11. Fuentes y mantenimiento
 
-La descripción se contrastó con los servicios, tipos, rutas, configuración de pruebas y las quince migraciones vigentes. Se consolidaron las fichas técnicas y decisiones de diseño locales de base, tienda, compra, acceso, catálogo, operación y correo. Para ARCA y Mercado Pago se consultaron directamente sus implementaciones, requisitos versionados y paquetes de build, dado que sus fichas locales no están disponibles en este checkout.
+La descripción se contrastó con servicios, tipos, rutas, configuración de pruebas, las 19 migraciones y el historial integrado en `rehacer` hasta `bd308ad`. El estado remoto de staging proviene del parte operativo de la sesión del IA Maker; no se usaron credenciales ni conexiones remotas. Las tasks conservan sus requisitos aprobados como historia del alcance y agregan un estado de implementación separado.
 
 Referencias versionadas para continuar el mantenimiento:
 

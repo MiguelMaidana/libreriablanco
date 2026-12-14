@@ -2,8 +2,13 @@
 
 Estado: Aprobado por IA Maker  
 Fecha de creación: 2026-12-08  
-Última actualización: 2026-12-08  
+Última actualización: 2026-12-14
+
 Fecha de aprobación: —
+
+Estado de implementación (revisión 2026-12-14): Cerrada e integrada en `rehacer` el 2026-12-08 (`f76df1a` y ajustes posteriores). La aprobación final consta al cierre de esta task; dominio/remitente y activación de correo al cliente por ambiente: a confirmar.
+
+El contenido aprobado se conserva como registro del alcance y del contexto de su relevamiento; las referencias a «hoy», borradores o pasos no iniciados describen ese momento. Esta cabecera no registra nuevas aprobaciones ni firmas del kit.
 
 ## Resumen
 

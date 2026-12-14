@@ -2,8 +2,13 @@
 
 Estado: Aprobado por IA Maker  
 Fecha de creación: 2026-12-09  
-Última actualización: 2026-12-09  
+Última actualización: 2026-12-14
+
 Fecha de aprobación: 2026-12-09
+
+Estado de implementación (revisión 2026-12-14): Cerrada e integrada en `rehacer` el 2026-12-12 (`42264d7`). El historial registra ticket reutilizado entre despliegues en homologación (`9f91a68`).
+
+El contenido aprobado se conserva como registro del alcance y del contexto de su relevamiento; las referencias a «hoy», borradores o pasos no iniciados describen ese momento. Esta cabecera no registra nuevas aprobaciones ni firmas del kit.
 
 ## Resumen
 

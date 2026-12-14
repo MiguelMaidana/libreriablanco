@@ -1,13 +1,15 @@
 # Infraestructura y despliegue — Librería Blanco
 
-Estado al 2026-12-08. Este documento describe **dónde vive cada cosa**, qué ambiente usa qué base y cómo se despliega.
+Estado al 2026-12-14, revisión documental sobre `rehacer` (`bd308ad`). Este documento describe **dónde vive cada cosa**, qué ambiente usa qué base y cómo se despliega.
 **Nunca** se escriben aquí valores de claves, contraseñas ni tokens: solo nombres de variables y dónde se cargan.
+
+El parte operativo de la sesión del IA Maker informa **19 migraciones aplicadas en staging**, hasta `20261215150000_mp_pago_tras_rechazo`, y Preview vigente desde **`rehacer`**. El repositorio contiene esos 19 archivos en el mismo orden. Esta revisión no consultó Vercel ni Supabase remoto; la vigencia de las variables cargadas y las verificaciones manuales no informadas quedan **a confirmar**. Los datos de cuentas/proveedores del historial conservan su fecha de comprobación.
 
 ## Mapa general
 
 | Pieza | Producción | Staging / Preview | Local |
 |---|---|---|---|
-| Código | GitHub `MiguelMaidana/libreriablanco`, rama **`main`** (versión anterior) | rama **`rehacer`** (reconstrucción) | `C:\dev\tsoft\libreriablanco` (rama `rehacer`) |
+| Código | GitHub `MiguelMaidana/libreriablanco`, rama **`main`** (versión anterior) | Preview vigente: **`rehacer`** (reconstrucción) | Checkout de trabajo; esta revisión usa `docs/actualizacion` desde `bd308ad` |
 | Sitio | Vercel `libreriablanco` → https://libreriablanco.vercel.app | Vercel `libreriablanco`, deploys de **Preview** por rama | `corepack pnpm dev` → http://localhost:3000 |
 | Base de datos | Supabase **`libreriablanco`** (`mjnfhedqhftwuakgnvmj`, us-west-2) — esquema de la **versión anterior** | Supabase **`libreriablanco-staging`** (`blnizujzmgsvadreedyi`, Americas) — esquema de `rehacer` | Supabase local (Docker, CLI 3.4 vía `corepack pnpm exec supabase`) |
 | Organización Supabase | `MiguelMaidana's Org` (plan Free, 2 proyectos activos) | idem | — |
@@ -29,39 +31,41 @@ Estado al 2026-12-08. Este documento describe **dónde vive cada cosa**, qué am
 ## Variables de entorno
 
 Las carga el responsable (Vercel → Settings → Environment Variables, o `.env.local` en local). Los secretos van con tipo
-**Sensitive** en Vercel.
+**Sensitive** en Vercel. La tabla indica el destino requerido, no certifica que hoy estén cargadas. Los agentes no leen archivos `.env*`.
 
 | Variable | Uso | Production | Preview | Local |
 |---|---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto Supabase | ✅ prod | ✅ staging | ✅ local |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública (RLS); en staging, publishable key `sb_publishable_…` | ✅ prod | ✅ staging | ✅ local |
-| `SUPABASE_SERVICE_ROLE_KEY` | Clave de servicio, **solo servidor** (`lib/supabase/admin.ts`); en staging, secret key `sb_secret_…` | ✅ prod (pasar a Sensitive) | ✅ staging (Sensitive) | ✅ local |
-| `RESEND_API_KEY` | Envío de mails (Resend) | ✅ | ✅ | ✅ |
-| `SITE_URL` | Origen público para enlaces de los mails | ⏳ | ⏳ URL del preview | `http://localhost:3000` |
-| `ARCA_CUIT`, `ARCA_PUNTO_VENTA`, `ARCA_EMISOR_CONDICION` | Emisor de factura electrónica | ⏳ reales | ⏳ homologación | ficticios (solo previsualizar) |
-| `ARCA_CERTIFICATE_PEM`, `ARCA_PRIVATE_KEY_PEM` | Certificado y clave de ARCA | ⏳ | ⏳ homologación | — |
-| `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Mercado Pago (Checkout Pro, modo prueba) | — | ⏳ credenciales de prueba | — |
-| `MP_MODO_PRUEBA` | Flag de servidor. Usar `true` para el Access Token de prueba con prefijo `APP_USR-` | — | Según el prefijo del token | — |
-| `MP_WEBHOOK_URL`, `MP_RETURN_URL_BASE` | URLs públicas de webhook y retorno | — | ⏳ URL del preview | — |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto Supabase | Base anterior | Staging | Base local |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública, acceso con RLS | Producción | Staging | Local |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave privada, solo servidor en `lib/supabase/admin.ts` | Producción, Sensitive | Staging, Sensitive | Local |
+| `RESEND_API_KEY` | Envío de mails desde servidor | Según versión desplegada | Pruebas permitidas por Resend | Opcional para probar correo |
+| `SITE_URL` | Origen canónico de enlaces del correo; HTTPS salvo loopback | Según versión desplegada | Origen del Preview | Origen local |
+| `ARCA_CUIT`, `ARCA_PUNTO_VENTA`, `ARCA_EMISOR_CONDICION` | Emisor fiscal | Requiere plan productivo | Homologación | Datos ficticios para vista previa |
+| `ARCA_CERTIFICATE_PEM`, `ARCA_PRIVATE_KEY_PEM` | Credenciales WSAA, solo servidor | Requiere plan productivo | Homologación | Solo con prueba autorizada |
+| `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | API y firma de Mercado Pago, secretos de servidor | Sin habilitación de cobro real | Vendedor de prueba y firma webhook | No necesarios para suites simuladas |
+| `MP_MODO_PRUEBA` | Exige `true` para admitir token `APP_USR-`; también se admite `TEST-` | Sin habilitación de cobro real | Según credencial de prueba | Según prueba autorizada |
+| `MP_WEBHOOK_URL`, `MP_RETURN_URL_BASE` | URLs HTTPS públicas de webhook y retorno | Sin habilitación de cobro real | Preview público autorizado | Localhost no recibe el webhook externo |
 
-✅ cargada · ⏳ pendiente · — no aplica. Sin las variables de ARCA la facturación muestra "no configurada"; sin las de
-Mercado Pago la opción aparece deshabilitada; sin `RESEND_API_KEY` no se envían mails (la compra funciona igual).
+Sin las variables necesarias de ARCA la facturación informa falta de configuración; sin las de Mercado Pago la opción queda deshabilitada; sin `RESEND_API_KEY` no se envían mails (la compra funciona igual). Cambiar variables en Vercel requiere un nuevo deployment. Los endpoints de ARCA del código son de homologación: cargar credenciales distintas no habilita producción. Con `APP_USR-`, Mercado Pago verifica que el vendedor tenga etiqueta `test_user`.
 
 ## Operaciones frecuentes
 
-**Cancelaciones y devoluciones — pendiente en staging:** el despliegue aprobado contiene dos migraciones nuevas todavía no aplicadas a Supabase `libreriablanco-staging`. Aplicarlas en este orden mediante el flujo autorizado de migraciones, sin incluir el seed:
+**Migraciones ya aplicadas en staging:** el parte del IA Maker registra 19 hasta `20261215150000_mp_pago_tras_rechazo`. Incluye el ticket ARCA, intentos abiertos, cancelaciones y sus correcciones; no están pendientes de aplicación. El tramo final, después de `20261215122000_mercado_pago_ajustes_preview.sql`, es:
 
-1. `supabase/migrations/20261215130000_cancelaciones_devoluciones.sql`, después de `20261215124000_mp_intentos_abiertos.sql`. Seguir [el paso de aplicación](../build/2026-12-12-cancelaciones-devoluciones/01-aplicar-migracion.md).
-2. `supabase/migrations/20261215140000_cancelaciones_correcciones.sql`, después de la migración anterior. Seguir [el paso de aplicación de correcciones](../build/2026-12-13-cancelaciones-correcciones/01-aplicar-migracion.md).
+1. `20261215123000_arca_ticket_acceso.sql`.
+2. `20261215124000_mp_intentos_abiertos.sql`.
+3. `20261215130000_cancelaciones_devoluciones.sql`.
+4. `20261215140000_cancelaciones_correcciones.sql`.
+5. `20261215150000_mp_pago_tras_rechazo.sql`.
 
-Después, verificar las migraciones registradas y completar las comprobaciones manuales descritas en [validación del circuito](../build/2026-12-12-cancelaciones-devoluciones/02-validar-circuito.md). El responsable de staging registra la ejecución en `build/manifest.md`; las casillas siguen pendientes hasta entonces. No aplicar estas migraciones en Production, cuya base conserva el esquema de la versión anterior.
+El SQL vive únicamente en `supabase/migrations/`; la secuencia completa está en [Documentación técnica](DOCUMENTACION_TECNICA.md#82-secuencia-sql-vigente). Aplicación y validación funcional son pasos diferentes: completar las comprobaciones de [cancelaciones/devoluciones](../build/2026-12-12-cancelaciones-devoluciones/02-validar-circuito.md) y del manifiesto que no tengan evidencia. El responsable debe reconciliar sus casillas con este parte operativo; esta sesión no las modifica. No aplicar estas migraciones en Production, cuya base conserva el esquema anterior.
 
 **Aplicar migraciones a staging** (después de cada feature con migración nueva):
 
 ```powershell
 cd C:\dev\tsoft\libreriablanco
 corepack pnpm exec supabase db push --remote --dry-run   # revisar qué se aplicaría
-corepack pnpm exec supabase db push --remote             # aplicar (agregar --include-seed solo en una base vacía)
+corepack pnpm exec supabase db push --remote             # aplicar sin seed, solo por el responsable autorizado
 corepack pnpm exec supabase migration list --remote      # verificar local = remoto
 ```
 
@@ -71,10 +75,41 @@ contraseña de la base, la tiene el responsable en su gestor).
 **Base local:** `corepack pnpm supabase:reset` borra todo (incluido el superadmin): avisar antes si alguien está probando.
 Recrear el superadmin con `build/2026-12-04-admin-acceso/03-crear-primer-superadministrador.md`.
 
-**Preview en Vercel:** pushear la rama (`git push origin rehacer`). Vercel crea el deploy de Preview con las variables
-de Preview. Para Mercado Pago sandbox, cargar `MP_*` con la URL del preview y repetir el deploy.
+**Preview en Vercel:** el vigente usa `rehacer`. Un push autorizado a esa rama genera Preview con sus variables; commit/push requieren pedido explícito del IA Maker. Para Mercado Pago, configurar las variables de URL con el Preview autorizado y generar un nuevo deployment. El webhook necesita acceso público; una protección de despliegue puede impedir las notificaciones. La conciliación al consultar el pedido cubre avisos demorados, pero no sustituye la prueba del webhook.
 
-**ARCA — ticket persistente:** está pendiente aplicar `supabase/migrations/20261215123000_arca_ticket_acceso.sql` en staging después de `20261215122000_mercado_pago_ajustes_preview.sql` y antes de desplegar la versión compatible. El responsable debe seguir [el paso de aplicación y validación](../build/2026-12-09-arca-ticket-acceso/01-aplicar-y-validar-migracion.md) y después [la prueba de reutilización en Preview](../build/2026-12-09-arca-ticket-acceso/02-validar-homologacion-preview.md). Los checkboxes operativos están en `build/manifest.md`.
+**ARCA — homologación:** el ticket persistente ya tiene migración aplicada según el parte de staging. El historial integrado (`9f91a68`, merge `42264d7`) registra factura B autorizada y reutilización del ticket desde otro despliegue el 12/12/2026, después de incorporar `CondicionIVAReceptorId`. Seguir los pasos de [validación del ticket](../build/2026-12-09-arca-ticket-acceso/02-validar-homologacion-preview.md) para repetir la comprobación autorizada. No borrar tickets vigentes ni registrar su contenido. Restan los demás escenarios fiscales y la preparación de producción.
+
+## Mercado Pago: cuentas y tarjetas de prueba
+
+El responsable encuentra las cuentas de vendedor y comprador en **Mercado Pago Developers → la aplicación → Cuentas de prueba**. Sus usuarios y contraseñas se consultan allí, sin copiarlos a documentación, código ni chat. Probar con el comprador de prueba en una sesión separada del vendedor y con la aplicación configurada para pruebas.
+
+Datos públicos para Checkout Pro, consultados en la [guía oficial de compras de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-preferences/integration-test/test-purchases) el 14/12/2026:
+
+| Tarjeta ficticia | Número de prueba | Código | Vencimiento |
+|---|---|---|---|
+| Mastercard crédito | `5031 7557 3453 0604` | `123` | `11/30` |
+| Visa crédito | `4509 9535 6623 3704` | `123` | `11/30` |
+
+Titular `APRO` simula aprobación y `OTHE` rechazo general; la guía indica DNI ficticio `12345678`. Son datos públicos de simulación, no credenciales ni tarjetas reales. Para reproducir pago tras rechazo, rechazar con `OTHE`, volver a pagar dentro del mismo checkout con `APRO` y verificar pedido confirmado, referencia efectiva e historial único. Revisar también retorno, webhook/conciliación, intentos abiertos y reintegros con los pasos de `/build`; su resultado integral vigente queda a confirmar.
+
+## Supabase local y puertos de Windows
+
+`supabase/config.jsonc` configura API **54321**, PostgreSQL **54322**, Studio **54323**, visor de correo local **54324** y base shadow **54320**. El pooler está deshabilitado (puerto reservado en configuración: 54329). Next usa 3000 por defecto; E2E admite `E2E_PORT`.
+
+Si Docker no puede publicar un puerto aunque no haya un proceso escuchando, comprobar las exclusiones de Windows:
+
+```powershell
+netsh interface ipv4 show excludedportrange protocol=tcp
+Get-Service winnat
+```
+
+WinNAT/Hyper-V puede reservar rangos que incluyen esos puertos. **A confirmar en cada PC:** que el error corresponda a esa reserva. El responsable puede reiniciar `winnat` desde PowerShell elevado, en una ventana coordinada porque afecta redes de contenedores y otras aplicaciones:
+
+```powershell
+Restart-Service winnat
+```
+
+Después verificar nuevamente los rangos e iniciar Supabase. No borrar exclusiones a ciegas; si persiste, revisar Docker/Windows con el responsable. Esta sesión no cambió servicios ni puertos.
 
 ## Historial de cambios de infraestructura
 
@@ -85,18 +120,18 @@ de Preview. Para Mercado Pago sandbox, cargar `MP_*` con la URL del preview y re
 | 2026-12-08 | Supabase producción `libreriablanco` reactivado (estaba pausado por inactividad del plan Free). |
 | 2026-12-08 | Verificado: integración GitHub de Supabase producción con *Deploy to production* apagado. |
 | 2026-12-08 | Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` pasan de Production+Preview+Development a **solo Production**. |
-| 2026-12-08 | Vercel: variables de staging cargadas por el responsable **solo para Preview** (URL, publishable key, secret key como Sensitive). Supabase usa el sistema nuevo de claves; las legacy (`eyJ…`) se retiran a principios de 2027. |
+| 2026-12-08 | Vercel: variables de staging cargadas por el responsable **solo para Preview** (URL, publishable key, secret key como Sensitive), según el registro histórico. Vigencia y tipo actuales: a confirmar. |
 | 2026-12-08 | Primer push de la rama `rehacer` a GitHub (sin tocar `main`); Vercel genera el deploy de Preview. |
 | 2026-12-08 | Creado Supabase `libreriablanco-staging` (el responsable definió la contraseña). Aplicadas las 12 migraciones de `rehacer` y el seed de ejemplo; `migration list` local = remoto. |
+| 2026-12-14 | Parte operativo del IA Maker: staging con 19 migraciones, hasta `20261215150000_mp_pago_tras_rechazo`; Preview vigente desde `rehacer`. Sin nueva consulta remota en esta revisión. |
 
 ## Pendientes
 
-- Aplicar y validar en staging, en el orden indicado, `20261215130000_cancelaciones_devoluciones.sql` y `20261215140000_cancelaciones_correcciones.sql`. Ambas siguen pendientes y sus pasos están enlazados arriba y en `build/manifest.md`.
+- A confirmar: matriz manual completa del Preview actual para cancelaciones, reintegros, pago tras rechazo y recepción del webhook; actualizar las evidencias operativas de build por el responsable.
 - **Rotación recomendada:** la secret key de staging cargada en Preview quedó visible en una captura compartida durante la
   configuración (2026-12-08). El responsable decidió mantenerla por ahora; rotarla en Supabase staging (New secret key →
   actualizar la variable de Preview → borrar la anterior) antes de usar staging con datos reales.
 - Pasar `SUPABASE_SERVICE_ROLE_KEY` de producción a tipo Sensitive (requiere reingresar el valor).
-- Validar el preview y crear el superadmin en staging.
-- Credenciales de prueba de Mercado Pago y certificado de homologación de ARCA.
-- Reconectar el conector MCP de Supabase con la cuenta personal (hoy está vinculado a otra organización).
+- A confirmar: vigencia de variables, remitente/destinatarios Resend y administración inicial de staging. El historial ya registra pruebas de Mercado Pago y factura B de ARCA; no tratarlas como integraciones sin probar.
+- El proyecto no tiene MCP habilitados según `AGENTS.md`; cualquier cambio requiere decisión del responsable.
 - Plan de pase a producción: migración de datos de la base vieja, dominio propio y verificación en Resend.

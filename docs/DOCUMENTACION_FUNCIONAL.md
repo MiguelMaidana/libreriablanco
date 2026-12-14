@@ -2,6 +2,8 @@
 
 Guía de uso para el dueño de la librería y su equipo.
 
+Actualizada al 14/12/2026 contra la versión integrada en `rehacer` (`bd308ad`). Las capturas son orientativas y pueden mostrar una versión anterior de las pantallas. Producción todavía conserva la versión anterior; las pruebas de Mercado Pago y ARCA corresponden a Preview.
+
 - [1. Introducción](#1-introducción)
 - [2. Tienda pública](#2-tienda-pública)
 - [3. Panel administrativo](#3-panel-administrativo)
@@ -27,6 +29,8 @@ La operatoria por transferencia se completa con el envío del comprobante y la c
 ## 2. Tienda pública
 
 Desde 768 px, el encabezado da acceso al catálogo, la búsqueda y el carrito; el pie reúne enlaces de ayuda, contacto y arrepentimiento. En pantallas menores de 768 px, una barra inferior con iconos permite ir a Inicio, Tienda, Carrito, WhatsApp (si está configurado) y Más. El acceso activo se identifica visualmente y cada icono conserva un nombre accesible. El panel Más reúne contacto, horarios, redes sociales disponibles y enlaces a contacto, preguntas frecuentes y arrepentimiento. En mobile, el pie y el botón flotante de WhatsApp se ocultan para dar lugar a esta navegación.
+
+En celulares compatibles se puede agregar la tienda a la pantalla de inicio desde las opciones del navegador. La disponibilidad de esa opción depende del dispositivo; la tienda necesita conexión y no tiene modo sin internet. Las categorías se pueden recorrer horizontalmente y la ficha del producto mantiene a mano la acción de compra.
 
 ![Navegación y carrito de la tienda pública](capturas/tienda-navegacion.png)
 
@@ -61,7 +65,9 @@ El comprador completa nombre, apellido, email y teléfono, y revisa el resumen d
 En mobile, el total y la acción de confirmación permanecen en una barra inferior mientras se completa el formulario. La tienda adapta su altura al teclado virtual para mantener accesibles los campos y los avisos; esta interacción debe verificarse en dispositivo real.
 
 - **Transferencia bancaria.** El pedido queda registrado antes de pagar. Se transfiere con los datos informados por la librería y se envía el comprobante por WhatsApp.
-- **Mercado Pago.** Cuando está configurado para pruebas, la tienda abre Checkout Pro para completar el pago. La orden conserva su importe y el medio elegido. Si existe un pago de Mercado Pago en curso para el email ingresado, el sistema puede bloquear la creación de un pedido por transferencia.
+- **Mercado Pago.** Cuando está configurado para pruebas, la tienda abre Checkout Pro para completar el pago. El pedido conserva su importe y el medio elegido. Si existe un pago de Mercado Pago en curso para el email ingresado, la tienda ofrece retomar ese pedido y evita abrir otra compra con cualquiera de los dos medios.
+
+Un intento sin pago asociado puede liberarse después de 30 minutos, una vez consultado Mercado Pago y comprobado que no tiene pagos. Si el pedido está cancelado, esa consulta puede hacerse de inmediato. Un cobro pendiente o aprobado asociado a un pedido cancelado requiere revisión; el aviso permite consultar al comercio. La espera por sí sola no borra un cobro.
 
 Si el catálogo cambió, la tienda informa qué producto quitó por falta de disponibilidad o qué precio actualizó. El comprador revisa el nuevo resumen y vuelve a confirmar. El retiro se coordina con el local. El envío, cuando se necesita, se consulta por WhatsApp.
 
@@ -72,6 +78,8 @@ Si el catálogo cambió, la tienda informa qué producto quitó por falta de dis
 Con transferencia, la pantalla muestra el número y total del pedido, los datos bancarios disponibles y el acceso **Enviar comprobante por WhatsApp**. Si faltan los datos bancarios, indica que se comparten por WhatsApp. Conviene guardar el número de pedido y usarlo al coordinar el retiro.
 
 Con Mercado Pago, la pantalla muestra el estado conocido por la tienda. **Estamos verificando tu pago** indica que todavía se espera la validación. **Pago aprobado** confirma el resultado. Si el pago falla o se rechaza, la pantalla puede ofrecer **Reintentar pago** sobre el mismo pedido. También puede informar una devolución o un contracargo en revisión.
+
+Volver de Mercado Pago no acredita por sí solo el cobro: la tienda consulta al proveedor. Si un pago se rechaza y después se aprueba otro dentro del mismo proceso de pago, el pedido nuevo puede confirmarse con esa aprobación. Un pedido cancelado permanece cancelado aunque llegue un pago posterior; el equipo debe revisarlo. Cuando hay varios intentos, se prioriza el que tiene el cobro frente a un rechazo posterior.
 
 ![Pedido por transferencia con instrucciones de pago](capturas/tienda-compra-transferencia.png)
 
@@ -167,17 +175,27 @@ La lista permite localizar pedidos por número o datos del comprador y filtrar e
 | Nuevo | El pedido está registrado. En transferencia, verificá que el dinero se haya acreditado antes de pulsar **Confirmar pago**. Con Mercado Pago, esperá la validación automática. |
 | Confirmado | El pago quedó registrado. Coordiná el retiro y, una vez entregado el pedido, usá **Marcar como finalizado**. |
 | Finalizado | La entrega quedó registrada y el pedido queda cerrado. |
-| Cancelado | El equipo cerró un pedido nuevo o confirmado, dejó un motivo y el historial conserva el cambio. |
+| Cancelado | El equipo cerró un pedido nuevo o confirmado, dejó un motivo y el historial conserva el cambio. Si estaba pagado, queda una devolución para seguimiento. |
 
-Para cancelar necesitás el permiso correspondiente y un motivo. La cancelación puede quedar bloqueada por una factura autorizada o una emisión fiscal que todavía requiere resolución. Si otra persona actualizó el pedido mientras estaba abierto, recargá el detalle antes de actuar.
+Para cancelar elegí **Arrepentimiento del cliente**, **Sin stock**, **Error en el pedido**, **Pedido no retirado** u **Otro**. En Otro es obligatorio describir el motivo. Revisá cliente, importe y medio de pago y confirmá la decisión. Cancelar sin pago requiere **Pedidos → Eliminar o anular**; cancelar un pedido pagado requiere el permiso de devoluciones, que aparece como **Cancelar pedidos pagados y registrar devoluciones**. Si otra persona actualizó el pedido mientras estaba abierto, recargá el detalle antes de actuar.
 
-Con Mercado Pago, un intento pendiente, rechazado o abandonado puede dejar el pedido en **Nuevo**. El equipo ve el estado del pago y las incidencias. Una aprobación tardía sobre un pedido cancelado queda para revisión. Las devoluciones y los contracargos se registran como incidencias y se gestionan manualmente.
+La cancelación queda bloqueada si hay una factura autorizada o una emisión reservada, incierta o en revisión. Una factura autorizada necesita una nota de crédito, circuito todavía pendiente. Los pedidos finalizados y cancelados no se reabren ni se cancelan nuevamente.
+
+Con Mercado Pago, un intento pendiente, rechazado o abandonado puede dejar el pedido en **Nuevo**. Antes de cancelar, el sistema consulta los pagos de todos los intentos. Si no puede comprobar su estado, queda alguno abierto o no puede identificar el cobro que confirmó el pedido, bloquea la cancelación. Una aprobación tardía sobre un pedido cancelado queda para revisión, al igual que los pagos adicionales.
 
 ![Lista de pedidos con buscador y estados](capturas/admin-pedidos-lista.png)
 
 ![Detalle de pedido con acciones e historial](capturas/admin-pedido-detalle.png)
 
 ![Detalle administrativo del pago de Mercado Pago](capturas/admin-pedido-mercado-pago.png)
+
+### Devoluciones
+
+**Devoluciones** reúne las devoluciones pendientes de pedidos pagados cancelados. Muestra pedido, cliente, importe, medio de pago y fecha. Consultarlas requiere **Pedidos → Ver**; registrarlas como realizadas requiere el permiso de devoluciones. Al incorporarse este módulo, ese permiso se asigna al Superadministrador; los demás roles deben recibirlo desde Roles.
+
+Cancelar registra el importe total a devolver, pero no mueve dinero. Primero realizá el reintegro por el canal correspondiente; después ingresá una referencia y usá **Marcar como hecha**. El detalle del pedido conserva estado, fecha, referencia y origen del cierre. Una devolución hecha deja de aparecer en la lista de pendientes. Los pedidos cancelados antes de incorporar este circuito no se agregan automáticamente.
+
+Mercado Pago puede cerrar una devolución pendiente si confirma el reintegro del pago que había confirmado el pedido, en pesos y por el importe completo. Un reintegro parcial, un pago adicional o un contracargo sin evidencia suficiente conserva el seguimiento pendiente y deja una incidencia. El sistema no solicita devoluciones de dinero a Mercado Pago ni emite notas de crédito.
 
 ### Clientes
 
@@ -187,7 +205,9 @@ El listado reúne compradores que hicieron pedidos como invitados. Se puede busc
 
 ### Arrepentimientos
 
-Se pueden buscar solicitudes y filtrar **Pendientes**, **Atendidas** o **Todas**. El sistema coteja número y email para vincular el pedido. El equipo revisa la solicitud y puede marcarla como atendida con una nota interna. La atención registra responsable y fecha y cierra la solicitud. Cualquier cancelación del pedido o devolución de dinero se gestiona por separado.
+Se pueden buscar solicitudes y filtrar **Pendientes**, **Atendidas** o **Todas**. El sistema coteja número y email para vincular el pedido. Si coinciden, se puede abrir el pedido para cancelar con **Arrepentimiento del cliente** preseleccionado. Al confirmar, se guardan juntos la cancelación, la devolución pendiente si había pago y la atención de la solicitud. Si la operación falla, la solicitud sigue pendiente. Los permisos y bloqueos fiscales del pedido siguen vigentes.
+
+También se puede marcar la solicitud como atendida con una nota interna, sin cancelar. La atención registra responsable y fecha; atender por sí solo no devuelve dinero.
 
 ![Solicitudes de arrepentimiento y acción de atención](capturas/admin-arrepentimientos.png)
 
@@ -220,7 +240,9 @@ Cada sección se guarda por separado. Usá **Guardar sección** al terminar de e
 4. Ante un resultado incierto, usá **Conciliar con ARCA** para consultar el intento previo. Si el sistema habilita un nuevo intento, revisá el resultado y confirmalo por separado.
 5. Cuando la factura está autorizada y el QR está validado, abrí **Ver comprobante imprimible**. La vista privada muestra el comprobante con CAE y QR y permite imprimir o guardar como PDF desde el navegador. La entrega al cliente se coordina por separado.
 
-El listado requiere **Facturación → Ver**. La vista previa y la emisión requieren **Facturación → Emitir**. La emisión depende de que la integración fiscal del ambiente esté configurada y validada. Una modificación de IVA durante la revisión aplica al comprobante en preparación.
+El listado, la vista previa y la impresión requieren **Facturación → Ver**. Emitir, conciliar y confirmar un nuevo intento requieren **Facturación → Emitir**. La emisión depende de que la integración fiscal del ambiente esté configurada y validada. Una modificación de IVA durante la revisión aplica al comprobante en preparación.
+
+La autorización temporal de ARCA se conserva para reutilizarla aunque el servidor reinicie. Ante un rechazo se guarda el motivo recibido para su revisión; un resultado incierto debe conciliarse antes de volver a emitir. El 12/12/2026 quedó registrada en el historial del proyecto una factura B autorizada en homologación y la reutilización de la autorización desde otro despliegue. Es una prueba fiscal, sin habilitación para emitir en producción.
 
 ![Listado de pedidos pendientes de facturar](capturas/admin-facturas-pendientes.png)
 
@@ -240,18 +262,20 @@ En **Roles**, se crean perfiles de trabajo, se ajustan permisos desde la matriz 
 
 ## 4. Permisos
 
-La matriz agrupa permisos por módulo. Marcar Crear, Editar, Eliminar o Emitir incorpora automáticamente **Ver** en el mismo módulo. Los guiones indican que esa casilla no tiene una operación propia en la interfaz actual.
+La matriz agrupa permisos por módulo. Marcar Crear, Editar, Eliminar, Emitir o gestionar devoluciones incorpora automáticamente **Ver** en el mismo módulo. Los guiones indican que esa casilla no tiene una operación propia en la interfaz actual.
 
 | Módulo | Ver | Crear | Editar | Eliminar o anular |
 | --- | --- | --- | --- | --- |
 | Productos | Listar y abrir fichas. | Dar de alta e importar altas. Guardar el alta requiere también **Precios → Crear**. | Editar fichas y actualizar datos mediante CSV. | Deshabilitar, rehabilitar o eliminar cuando el producto nunca integró pedidos. |
 | Precios | Consultar precio y oferta administrados, costo, margen e historial, con acceso a Productos. Ver costos en pedidos e indicadores requiere también **Pedidos → Ver**. | Cargar los precios y costos iniciales con permiso para crear productos. | Cambiar precio, oferta o costo en los flujos habilitados, junto con los permisos de producto que correspondan. | — |
 | Categorías | Consultar listado, orden y estado. | Crear categorías. | Editar nombre y emoji, y reordenar. | Deshabilitar, rehabilitar o eliminar una categoría vacía. |
-| Pedidos | Listar y ver pedidos, indicadores y solicitudes de arrepentimiento. | — | Confirmar transferencias, finalizar pedidos y atender arrepentimientos. | Cancelar pedidos elegibles con motivo. |
+| Pedidos | Listar y ver pedidos, indicadores, arrepentimientos y devoluciones pendientes. | — | Confirmar transferencias, finalizar pedidos y atender arrepentimientos. | Cancelar pedidos sin pago con motivo. |
 | Clientes | Consultar fichas, resumen e historial. | — | Editar datos habilitados de la ficha. | — |
 | Configuración | Consultar la configuración del comercio, incluido email. | — | Guardar secciones, controlar la pausa y configurar correos. | — |
 | Usuarios y roles | Consultar usuarios, roles y permisos. | Crear usuarios y roles dentro del alcance autorizado. | Editar usuarios y roles, restablecer contraseñas y actualizar permisos dentro del alcance autorizado. | Deshabilitar o rehabilitar usuarios y roles según las reglas del panel. |
-| Facturación | Ver pendientes, detalle fiscal y comprobantes habilitados. | **Emitir** permite generar la vista previa, enviar una emisión, conciliar con ARCA y confirmar un nuevo intento cuando corresponda. | — | — |
+| Facturación | Ver pendientes, detalle fiscal, vista previa y comprobantes habilitados. | **Emitir** permite enviar una emisión, conciliar con ARCA y confirmar un nuevo intento cuando corresponda. | — | — |
+
+El permiso adicional de Pedidos para **gestionar devoluciones** se muestra como **Cancelar pedidos pagados y registrar devoluciones**: permite cancelar pedidos pagados y marcar reintegros realizados. No equivale al permiso para anular pedidos sin pago. El catálogo tiene 31 permisos; algunas opciones reservadas no tienen una operación disponible en pantalla.
 
 ![Matriz de permisos con las opciones Ver y Emitir de Facturación](capturas/admin-matriz-permisos.png)
 
@@ -294,7 +318,7 @@ La confirmación por correo se refiere al registro del pedido. El estado del cob
 
 ## Capturas
 
-Archivos previstos dentro de `docs/capturas/`. Usá pedidos, compradores y comprobantes de ejemplo en las imágenes.
+Archivos existentes dentro de `docs/capturas/`. Son referencias históricas: a confirmar su correspondencia visual con la versión actual, especialmente navegación mobile, cancelaciones y devoluciones. Usá pedidos, compradores y comprobantes de ejemplo al renovarlas.
 
 - `capturas/vista-general-libreria-blanco.png`
 - `capturas/tienda-navegacion.png`
