@@ -3,14 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { atenderArrepentimientoAction } from "@/app/admin/(panel)/arrepentimientos/actions";
+import { EstadoRecibo } from "./ListaQuejas";
+import type { Recibo } from "@/types/legales";
+import { reenviarRetiro, atenderArrepentimientoAction } from "@/app/admin/(panel)/arrepentimientos/actions";
 import { DialogoConfirmacion } from "./DialogoConfirmacion";
 import { AvisoAdmin } from "@/components/admin/AvisoAdmin";
 import { CLASE_ACCION } from "@/components/admin/estilos-acciones";
 import type { SolicitudAdmin } from "@/types/admin-pedidos";
 
 type SolicitudConPedido = SolicitudAdmin;
-type Props = { solicitudes: SolicitudConPedido[]; puedeAtender: boolean; estado: string; consulta: string; pagina: number; total: number; totalPaginas: number };
+type Props = { recibos:Record<string,Recibo>|null; solicitudes: SolicitudConPedido[]; puedeAtender: boolean; estado: string; consulta: string; pagina: number; total: number; totalPaginas: number };
 
 function etiquetaCotejo(solicitud: SolicitudAdmin): string {
   if (solicitud.cotejo === "coincide") return "Pedido y email coinciden";
@@ -66,6 +68,7 @@ export function ListaArrepentimientos(props: Props) {
             <li key={solicitud.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card md:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-heading text-lg font-bold">Constancia {solicitud.codigo}</h2>
+                {props.recibos ? <EstadoRecibo recibo={props.recibos[solicitud.id]} editar={puedeAtender} accion={reenviarRetiro}/> : <p>Estado de correo no disponible.</p>}
                 <span className="rounded-full bg-muted px-2.5 py-1 text-sm font-semibold">{solicitud.estado === "PENDING" ? "Pendiente" : "Atendida"}</span>
               </div>
               <dl className="grid gap-3 sm:grid-cols-2">

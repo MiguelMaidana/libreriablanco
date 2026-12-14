@@ -76,7 +76,7 @@ test("inicio mobile sin configuración conserva arrepentimiento y barra de cuatr
   await expect(nav).toBeVisible();
   await expect(nav.locator("a,button")).toHaveCount(4);
   await expect(nav.getByRole("link", { name: "WhatsApp" })).toHaveCount(0);
-  const legal = page.getByRole("main").getByRole("link", { name: "Botón de arrepentimiento" });
+  const legal = page.getByTestId("revocacion-inicial");
   await expect(legal).toHaveAttribute("href", "/arrepentimiento");
-  await expect(page.getByRole("contentinfo")).toBeHidden();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
 });

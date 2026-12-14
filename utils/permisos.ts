@@ -10,6 +10,7 @@ export const MODULOS: readonly ModuloPermiso[] = [
   "SETTINGS",
   "USERS_ROLES",
   "INVOICES",
+  "COMPLAINTS",
 ];
 
 /** Acciones de la matriz, en el orden en que se muestran. */
@@ -19,9 +20,9 @@ export function codigoPermiso(modulo: ModuloPermiso, accion: AccionPermiso): Cod
   return `${modulo}:${accion}`;
 }
 
-/** Las celdas válidas de la matriz: 24 de módulos generales, 5 de Pedidos y dos de Facturación. */
+/** Las celdas válidas de la matriz: 24 de módulos generales, 5 de Pedidos y dos de Facturación y dos del libro. */
 export const TODOS_LOS_PERMISOS: readonly CodigoPermiso[] = MODULOS.flatMap((modulo) =>
-  (modulo === "INVOICES" ? (["VIEW", "CREATE"] as const) : modulo === "ORDERS" ? ACCIONES : (["VIEW", "CREATE", "EDIT", "DELETE"] as const)).map((accion) => codigoPermiso(modulo, accion)),
+  (modulo === "COMPLAINTS" ? (["VIEW","EDIT"] as const) : modulo === "INVOICES" ? (["VIEW", "CREATE"] as const) : modulo === "ORDERS" ? ACCIONES : (["VIEW", "CREATE", "EDIT", "DELETE"] as const)).map((accion) => codigoPermiso(modulo, accion)),
 );
 
 /** Todos los permisos conocidos, incluidos Ver y Emitir de Facturación. */

@@ -1,4 +1,5 @@
 import "server-only";
+import { documentos } from "./documentos";
 import QRCode from "qrcode";
 import type { ComprobanteArca, TipoComprobanteArca } from "@/types/arca";
 
@@ -53,7 +54,7 @@ export function construirPayloadQr(factura: ComprobanteArca): PayloadQrArca {
   if (tipo !== factura.tipo) throw new Error("El tipo fiscal guardado no coincide con la factura");
   if (nroCmp !== factura.numero || ptoVta !== factura.puntoVenta) throw new Error("La numeración fiscal guardada no coincide con la factura");
   if (typeof importe !== "number" || !Number.isFinite(importe) || importe < 0 || Math.round(importe * 100) !== factura.totalCentavos) throw new Error("El importe fiscal guardado no coincide con la factura");
-  if (docTipo !== 80 && docTipo !== 96 && docTipo !== 99) throw new Error("El tipo de documento fiscal guardado no es válido");
+  if (typeof docTipo !== "number" || !documentos.has(docTipo)) throw new Error("El tipo de documento fiscal guardado no es válido");
   if (typeof docNumero !== "string" || !/^\d{1,11}$/.test(docNumero)) throw new Error("El documento fiscal guardado no es válido");
   const payload: PayloadQrArca = {
     ver: 1,

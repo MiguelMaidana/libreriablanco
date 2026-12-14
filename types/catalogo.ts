@@ -14,6 +14,7 @@ export type Categoria = {
 
 /** Lo que necesita una tarjeta de producto. Nunca incluye SKU, costo ni stock numérico. */
 export type ProductoTarjeta = {
+  national_net_price?: number;
   id: string;
   slug: string;
   name: string;

@@ -67,6 +67,7 @@ export const ETIQUETAS_MODULOS: Record<ModuloPermiso, string> = {
   CUSTOMERS: "Clientes",
   SETTINGS: "Configuración",
   USERS_ROLES: "Usuarios y roles",
+  COMPLAINTS: "Libro de quejas",
   INVOICES: "Facturación",
 };
 
@@ -88,6 +89,7 @@ export function etiquetaAccionPermiso(modulo: ModuloPermiso, accion: AccionPermi
  */
 export const SECCIONES_PANEL = [
   { clave: "pedidos", etiqueta: "Pedidos", href: "/admin/pedidos", descripcion: "Revisá compras, pagos y estados.", modulo: "ORDERS" },
+  { clave: "quejas", etiqueta: "Libro de quejas", href: "/admin/quejas", descripcion: "Consultá presentaciones y registrá respuestas.", modulo: "COMPLAINTS" },
   { clave: "arrepentimientos", etiqueta: "Arrepentimientos", href: "/admin/arrepentimientos", descripcion: "Cotejá y atendé solicitudes recibidas.", modulo: "ORDERS" },
   { clave: "devoluciones", etiqueta: "Devoluciones", href: "/admin/devoluciones", descripcion: "Consultá y registrá devoluciones pendientes.", modulo: "ORDERS" },
   { clave: "clientes", etiqueta: "Clientes", href: "/admin/clientes", descripcion: "Consultá clientes y su historial.", modulo: "CUSTOMERS" },

@@ -1,3 +1,5 @@
+import type { Identidad } from "@/types/legales";
+import { enlacesLegales } from "@/lib/content/legales";
 import Link from "next/link";
 import { NOMBRE_MARCA, TEXTO_FOOTER } from "@/lib/content/marca";
 import type { ConfiguracionTienda } from "@/types/catalogo";
@@ -8,7 +10,7 @@ const ENLACES = [
   { href: "/tienda", texto: "Tienda" },
   { href: "/contacto", texto: "Contacto" },
   { href: "/faq", texto: "Preguntas frecuentes" },
-  { href: "/arrepentimiento", texto: "Botón de arrepentimiento" },
+  { href: "/arrepentimiento", texto: "BOTÓN DE ARREPENTIMIENTO" },
 ] as const;
 
 // inline-block + py-1.5: área de toque cómoda en mobile sin cambiar el aspecto.
@@ -16,9 +18,9 @@ const CLASE_ENLACE = "inline-block py-1.5 text-background/80 hover:text-backgrou
 
 /**
  * Footer común. Cada dato nulo (o sin formato válido) no genera enlace ni fila vacía.
- * Con la configuración no disponible (`config = null`) muestra solo lo fijo de marca.
+ * Con la configuración no disponible (`config = null`) conserva la marca y los enlaces legales.
  */
-export function PieDePagina({ config }: { config: ConfiguracionTienda | null }) {
+export function PieDePagina({ config,legal }: { legal?:Identidad|null; config: ConfiguracionTienda | null }) {
   const anio = new Date().getFullYear();
   const telefono = config?.phone ?? null;
   const hrefTel = hrefTelefono(telefono);
@@ -28,7 +30,7 @@ export function PieDePagina({ config }: { config: ConfiguracionTienda | null }) 
   const hayRedes = Boolean(facebook || instagram);
 
   return (
-    <footer className="mt-16 hidden bg-foreground text-background md:block">
+    <footer className="pie-legal mt-16 bg-foreground text-background">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <p className="font-heading text-lg font-bold">{config?.store_name ?? NOMBRE_MARCA}</p>
@@ -93,6 +95,24 @@ export function PieDePagina({ config }: { config: ConfiguracionTienda | null }) 
         ) : null}
       </div>
 
+      <section aria-label="Información legal" className="mx-auto grid max-w-7xl gap-4 px-5 py-6 text-sm [overflow-wrap:anywhere] md:grid-cols-3">
+        <div>
+          {legal && <p>{legal.business_name} · CUIT {legal.tax_id}<br/>{legal.address}</p>}
+          {config?.email && <p>{config.email}</p>}
+          {legal?.fiscal_url ? <a className="inline-block py-2" href={legal.fiscal_url} rel="noreferrer">
+            <img src="https://www.afip.gob.ar/images/f960/DATAWEB.jpg" width="80" height="110" alt="Data Fiscal 960/D"/>
+          </a> : legal && <p>Data Fiscal (ejemplo)</p>}
+        </div>
+        <div className="grid content-start gap-3 underline">
+          <Link href="/terminos-y-condiciones">Términos y condiciones</Link>
+          <Link href="/privacidad">Política de privacidad</Link>
+          <Link href="/libro-de-quejas">libro de quejas on-line</Link>
+        </div>
+        <div className="grid content-start gap-4 font-semibold underline">
+          <a href={enlacesLegales.federal}>Defensa de las y los Consumidores. Para reclamos Ingrese aquí</a>
+          <a href={enlacesLegales.ciudad}>Dirección General de Defensa y Protección al Consumidor<br/>Para consultas y/o denuncias Ingrese aquí</a>
+        </div>
+      </section>
       <p className="border-t border-background/20 px-4 py-4 text-center text-xs text-background/80">
         {config
           ? `© ${anio} ${config.store_name} — ${config.branch_name}. Todos los derechos reservados.`

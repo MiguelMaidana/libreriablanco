@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BotonWhatsApp } from "@/components/shared/BotonWhatsApp";
 import { DatosNoDisponibles } from "@/components/shared/DatosNoDisponibles";
+import { identidadPublica } from "@/services/legales-datos";
 import { obtenerConfiguracion } from "@/services/configuracion";
 import { hrefTelefono } from "@/utils/enlaces-seguros";
 import { armarUrlWhatsApp, esNumeroWhatsApp, mensajeConsultaGeneral } from "@/utils/whatsapp";
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 const EMAIL_VALIDO = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
 export default async function ContactoPage() {
+  const legal=await identidadPublica();
   const config = await obtenerConfiguracion();
   if (!config.ok) return <DatosNoDisponibles href="/contacto" />;
 
@@ -51,6 +53,7 @@ export default async function ContactoPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <h1 className="font-heading text-3xl font-bold">Contacto</h1>
+      {legal && <p className="my-3 font-semibold">Área responsable de atención al consumidor · {legal.area}</p>}
 
       {filas.length > 0 ? (
         <dl className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-6 shadow-card sm:grid-cols-[auto_1fr]">

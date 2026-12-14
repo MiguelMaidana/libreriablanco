@@ -215,3 +215,16 @@
     animation: none;
   }
 }
+
+@media (max-width: 767px) {
+  body:has(#checkout-form) { --accion-mobile-height: 9rem; }
+  body:has([data-testid="precio-accion-mobile"]) { --accion-mobile-height: 7rem; }
+  .pie-legal { padding-bottom: calc(var(--nav-mobile-height) + 1rem); }
+  .store-main:has(.barra-accion-mobile) + .pie-legal {
+    padding-bottom: calc(var(--nav-mobile-height) + var(--accion-mobile-height) + 2rem);
+  }
+  .pie-legal a { scroll-margin-block: 12rem; }
+}
+@media print {
+  .pie-legal, [data-testid="revocacion-inicial"] { display: none; }
+}

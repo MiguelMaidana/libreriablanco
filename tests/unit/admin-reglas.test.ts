@@ -169,7 +169,7 @@ describe("menú y accesos del inicio (CA-17, CA-18)", () => {
   it("Pedidos y Devoluciones dependen de ORDERS:VIEW, igual que las demás secciones de cada módulo", () => {
     expect(modulosVisibles(A).map((modulo) => modulo.clave)).toEqual(["pedidos", "arrepentimientos", "devoluciones", "productos", "usuarios", "roles"]);
     expect(modulosVisibles(SA).map((modulo) => modulo.clave)).toEqual([
-      "pedidos", "arrepentimientos", "devoluciones", "clientes", "configuracion", "facturas", "productos", "categorias", "usuarios", "roles",
+      "pedidos", "quejas", "arrepentimientos", "devoluciones", "clientes", "configuracion", "facturas", "productos", "categorias", "usuarios", "roles",
     ]);
     expect(modulosVisibles({ ...A, permisos: new Set(["CUSTOMERS:VIEW", "SETTINGS:VIEW", "INVOICES:VIEW"]) }).map((modulo) => modulo.clave)).toEqual([
       "clientes", "configuracion", "facturas",

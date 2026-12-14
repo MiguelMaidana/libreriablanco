@@ -32,7 +32,7 @@ for (const viewport of VIEWPORTS) {
         const hrefBarra = await enlaceBarra.getAttribute("href");
         expect(hrefBarra).toMatch(new RegExp(`^https://wa\\.me/${SETTINGS_EJEMPLO.whatsappNumber}\\?text=`));
 
-        // Encabezado y navegación: en mobile la barra inferior reemplaza menú horizontal, footer y flotante.
+        // Encabezado y navegación: en mobile la barra inferior reemplaza menú horizontal y flotante.
         await expect(page.getByRole("banner")).toBeVisible();
         if (viewport.ancho < 768) {
           const navegacion = page.getByTestId("navegacion-inferior");
@@ -48,7 +48,7 @@ for (const viewport of VIEWPORTS) {
           const flotante = page.getByTestId("whatsapp-flotante");
           await expect(flotante).toBeHidden();
           const pie = page.getByRole("contentinfo");
-          await expect(pie).toBeHidden();
+          await expect(pie).toBeVisible();
 
           const enlaceWhatsApp = navegacion.getByRole("link", { name: "WhatsApp" });
           await expect(enlaceWhatsApp).toBeVisible();
@@ -114,7 +114,7 @@ for (const viewport of VIEWPORTS) {
             expect(url.startsWith("https://")).toBe(true);
             await expect(red).toHaveAttribute("rel", /noopener/);
           }
-          await expect(pie.getByRole("link", { name: "Botón de arrepentimiento" })).toHaveAttribute("href", "/arrepentimiento");
+          await expect(pie.getByRole("link", { name: "BOTÓN DE ARREPENTIMIENTO", exact: true })).toHaveAttribute("href", "/arrepentimiento");
           await expect(pie).toContainText(
             `© ${new Date().getFullYear()} Librería Blanco — Sucursal Murguiondo. Todos los derechos reservados.`,
           );
@@ -132,7 +132,7 @@ for (const viewport of VIEWPORTS) {
         await expect(page.getByRole("main")).toHaveCount(1);
         if (viewport.ancho < 768) {
           await expect(page.getByTestId("navegacion-inferior")).toBeVisible();
-          await expect(page.getByRole("contentinfo")).toHaveCount(0);
+          await expect(page.getByRole("contentinfo")).toHaveCount(1);
         } else {
           await expect(page.getByRole("contentinfo")).toHaveCount(1);
         }

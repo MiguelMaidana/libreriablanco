@@ -35,6 +35,7 @@ export type ActorFacturacionArca = { id: string; permisos: ReadonlySet<string>; 
 export type EmisorArca = { cuit: string; condicion: "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTISTA"; puntoVenta: number };
 
 export type DetalleFiscalArca = {
+  codigo?: string | null;
   orderItemId: string;
   descripcion: string;
   cantidad: number;

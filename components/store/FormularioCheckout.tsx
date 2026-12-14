@@ -339,6 +339,7 @@ export function FormularioCheckout({
           </div>
         ) : null}
 
+        <p className="text-sm">Usamos tus datos para procesar, facturar y coordinar tu pedido. Consultá la <Link className="underline" href="/privacidad">Política de privacidad</Link>.</p>
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-2 font-heading text-lg font-bold">Tus datos</legend>
           <CampoFormulario
@@ -488,18 +489,24 @@ export function FormularioCheckout({
             {contacto.email ? ` Email: ${contacto.email}.` : ""}
           </p>
         )}
+        {compraHabilitada && <div className="hidden md:block"><Aceptacion/></div>}
       </form>
 
-      <div data-mobile-action className="barra-accion-mobile md:hidden">
+      <div data-mobile-action className="barra-accion-mobile flex-wrap md:hidden">
         <p className="min-w-0"><span className="block text-xs text-muted-foreground">Total</span><span data-testid="total-checkout-mobile" className="font-bold">{formatearPrecio(totalCarrito(carrito.lineas))}</span></p>
         {compraHabilitada ? (
           <button form="checkout-form" type="submit" disabled={enviando} className="min-h-11 flex-1 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60">
             {enviando ? (metodoPago === "MERCADO_PAGO" ? "Abriendo Mercado Pago…" : "Confirmando…") : metodoPago === "MERCADO_PAGO" ? "Pagar con Mercado Pago" : "Confirmar pedido"}
           </button>
         ) : <span className="max-w-[55%] text-xs font-semibold text-accent-foreground">{mensajeNoDisponible}</span>}
+        {compraHabilitada && <div className="basis-full"><Aceptacion/></div>}
       </div>
 
       <ResumenPedido lineas={carrito.lineas} />
     </div>
   );
+}
+
+function Aceptacion(){
+  return <p className="text-center text-xs leading-5">Al confirmar aceptás los <Link className="underline" href="/terminos-y-condiciones">Términos y condiciones</Link> y la <Link className="underline" href="/privacidad">Política de privacidad</Link></p>;
 }
