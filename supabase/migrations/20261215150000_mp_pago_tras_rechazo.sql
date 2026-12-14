@@ -23,7 +23,7 @@ begin
   select a.* into v_attempt from public.mp_payment_attempts a where a.id=p_external_reference::uuid for update;
   if not found then update public.mp_webhook_events set outcome='unmatched' where event_key=p_event_key; return; end if;
   -- Decidir bajo los bloqueos del pedido y del intento, incluso ante reentregas.
-  v_replace := v_attempt.payment_id is not null and v_attempt.payment_id<>p_payment_id
+  v_replace := v_attempt.payment_id is distinct from p_payment_id
     and v_attempt.status in ('rejected','failed')
     and p_status in ('approved','pending','in_process');
   if v_replay and (v_replace is not true or p_currency is distinct from 'ARS'
@@ -42,6 +42,26 @@ begin
   end if;
   v_status:=case p_status when 'approved' then 'approved' when 'rejected' then 'rejected' when 'cancelled' then 'rejected' when 'refunded' then 'refunded' when 'charged_back' then 'charged_back' when 'in_process' then 'pending' when 'pending' then 'pending' else null end;
   if v_status is null then update public.mp_webhook_events set outcome='unsupported_status' where event_key=p_event_key; return; end if;
+  -- El pedido ya está bloqueado. Solo un intento sin cobro puede ceder el lugar.
+  if v_replace and v_status='pending' then
+    perform 1 from public.mp_payment_attempts
+      where order_id=v_order.id and id<>v_attempt.id
+        and status in ('creating','pending','uncertain') for update;
+    if found then
+      update public.mp_payment_attempts set status='failed',updated_at=now(),resolved_at=now()
+        where order_id=v_order.id and id<>v_attempt.id and payment_id is null
+          and status in ('creating','pending','uncertain');
+      if not found then
+        -- Ambos pagos quedan visibles. Una aprobación posterior se procesa normalmente.
+        insert into public.mp_payment_incidents(order_id,attempt_id,incident_key,kind,provider_reference,status,incident_amount,incident_currency)
+          values(v_order.id,v_attempt.id,'additional_payment:'||p_payment_id,'additional_payment',p_payment_id,'additional_payment',p_amount,p_currency)
+          on conflict(incident_key) do nothing;
+        perform public.mp_reconciliar_incidencias_pago(p_payment_id,v_order.id,v_attempt.id);
+        update public.mp_webhook_events set outcome='additional_payment' where event_key=p_event_key;
+        return;
+      end if;
+    end if;
+  end if;
   if v_replace then
     update public.mp_payment_incidents set status='resolved'
       where attempt_id=v_attempt.id and incident_key='additional_payment:'||p_payment_id
