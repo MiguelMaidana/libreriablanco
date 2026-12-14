@@ -33,7 +33,7 @@ export default async function DetalleFacturaPage({ params }: { params: Promise<{
     {ficha?.factura.estado === "autorizado" && !qrDisponible ? <AvisoAdmin tipo="error">La factura está autorizada, pero no pudimos validar el QR. No se habilitó la representación imprimible; revisá la información fiscal guardada.</AvisoAdmin> : null}
     <p className="text-sm text-muted-foreground">Total del pedido: {formatearPrecio(pedido.totalCentavos / 100)}</p>
     <ControlFiscalPedido pedido={pedidoId} detalle={control} />
-    {control && control.estado !== "counter" && control.estado !== "unbilled" && <FacturaPedido pedidoId={pedido.id} pedidoNumero={pedido.numero} total={pedido.totalCentavos / 100} estadoPedido={pedido.estadoPedido} pagoConfirmado={pedido.pagoConfirmado} items={items} puedeEmitir={contexto.permisos.has("INVOICES:CREATE")} facturaActual={actual} qrDisponible={qrDisponible} />}
+    {control && control.estado !== "counter" && control.estado !== "unbilled" && <FacturaPedido pedidoId={pedido.id} pedidoNumero={pedido.numero} total={pedido.totalCentavos / 100} estadoPedido={pedido.estadoPedido} pagoConfirmado={pedido.pagoConfirmado} items={items} puedeEmitir={control.estado !== "review" && contexto.permisos.has("INVOICES:CREATE")} facturaActual={actual} qrDisponible={qrDisponible} />}
     {pedido.items.length === 0 ? <p className="text-sm text-muted-foreground">El pedido no tiene ítems fiscales disponibles.</p> : null}
   </div>;
 }

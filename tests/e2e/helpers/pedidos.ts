@@ -229,9 +229,9 @@ function limpiarEventosFiscales(pedidos: Fila[]) {
 }
 
 /** Borra los datos de prueba (email `@e2e.example`) en el orden de las claves foráneas. */
-export async function limpiarDatosDePrueba(): Promise<void> {
+export async function limpiarDatosDePrueba(alcance?: "fiscal"): Promise<void> {
   exigirSupabaseLocal();
-  const patron = `*@${DOMINIO_EMAIL_PRUEBA}`;
+  const patron = alcance === "fiscal" ? "fiscal-e2e-*@" + DOMINIO_EMAIL_PRUEBA : `*@${DOMINIO_EMAIL_PRUEBA}`;
 
   const consulta = await rest("servicio", "GET", `orders?select=id,contact_email&contact_email=like.${patron}`);
   expect(consulta.status, "buscar pedidos de prueba").toBe(200);

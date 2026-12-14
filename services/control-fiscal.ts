@@ -55,6 +55,7 @@ export async function resumenFiscal(f: Filtro) {
   const grupos = [];
   for (const estado of claves) {
     const t = r.totals[estado];
+    if (estado === "review" && t === undefined) continue;
     if (!esObjeto(t) || !entero(t.quantity) || typeof t.amount !== "number" || !Number.isFinite(t.amount)) return null;
     grupos.push({ estado, cantidad: t.quantity, importe: t.amount });
   }
@@ -65,4 +66,21 @@ export async function resumenFiscal(f: Filtro) {
     filas.push({ id: i.id, numero: i.order_number, fecha: i.payment_confirmed_at, total: i.total, estado: i.state });
   }
   return { grupos, filas, pagina: r.page, total: r.total };
+}
+
+/** Alertas de cualquier período, incluso si el pedido fue cancelado después del cobro. */
+export async function revisionesFiscales() {
+  if (!(await exigirPermiso("INVOICES", "VIEW"))) return null;
+  const admin = crearClienteAdmin();
+  const pedidos: { id: string; numero: string }[] = [];
+  for (;;) {
+    const { data, error } = await admin.from("order_fiscal_status")
+      .select("id,order_number").eq("state", "review").order("id").range(pedidos.length, pedidos.length + 499);
+    if (error || !data) return null;
+    if (!data.length) return pedidos;
+    for (const fila of data) {
+      if (!uuid(fila.id) || typeof fila.order_number !== "string") return null;
+      pedidos.push({ id: fila.id, numero: fila.order_number });
+    }
+  }
 }

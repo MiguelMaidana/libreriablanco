@@ -6,7 +6,7 @@ La ejecución corresponde al responsable humano. Consultar docs/infraestructura.
 
 1. Confirmar autorización, historial hasta 20261215161000_mp_aprobacion_reemplazo.sql, respaldo recuperable y coordinación de la ventana. Si el historial difiere, detenerse.
 2. Verificar que ARCA_EMISOR_CONDICION corresponda a Responsable Inscripto y que no haya arca_invoices autorizadas con voucher_type 11. Ante una C, detener el pase y acordar tratamiento antes de activar. Conservar los pedidos históricos con DNI tal como están.
-3. Pausar compras y operaciones fiscales. Drenar solicitudes en vuelo y evitar que formularios de una versión anterior envíen datos fiscales incompatibles. Registrar el estado previo del interruptor de compra.
+3. Pausar compras y operaciones fiscales. Drenar también las emisiones y conciliaciones ARCA en vuelo antes de cambiar de versión. La aplicación actualizada usa la firma de cinco argumentos de arca_actualizar_intento para guardar CAE y revisión juntos. La firma anterior rechaza el conflicto explícitamente y requiere reenviar la autorización con la nueva firma. No mezclar versiones durante el pase. Drenar solicitudes en vuelo y evitar que formularios de una versión anterior envíen datos fiscales incompatibles. Registrar el estado previo del interruptor de compra.
 4. Aplicar mediante el flujo de migraciones del ambiente únicamente supabase/migrations/20261215162000_factura_a_control_fiscal.sql en el orden del manifiesto. No cargar seed fuera de local. Confirmar versión, RLS y privilegios antes del despliegue de la aplicación.
 
 ## Validación
@@ -18,6 +18,8 @@ La ejecución corresponde al responsable humano. Consultar docs/infraestructura.
 - Verificar HTML en español y saludo del cliente con nombre compuesto en HTML y texto. Usar vista de prueba sin envíos a terceros. El cliente de correo decide si ofrece traducción.
 - Verificar A y B, discriminación de IVA, conciliación y QR únicamente en homologación expresamente autorizada. En producción limitar la comprobación a configuración, historial y permisos sin generar operaciones de prueba.
 - Registrar ambiente, versión, fecha, responsable y evidencia sin secretos ni datos personales. Restablecer la operación al estado previo solo al validar el pase.
+
+- En pruebas aisladas, simular ausencia, marca manual y llegada tardía del CAE sin contactar ARCA. Verificar la alerta de doble comprobante en Facturación y en el pedido, que no se pueda emitir ni cambiar la marca y que solo INVOICES:CREATE permita cerrar la revisión con nota. Confirmar CAE e historial intactos después de repetir la respuesta.
 
 ## Recuperación
 

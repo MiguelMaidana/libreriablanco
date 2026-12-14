@@ -7,6 +7,7 @@ export const estados = {
   B: "Factura B emitida",
   counter: "Comprobante en caja",
   unbilled: "No se factura",
+  review: "Requiere revisión: doble comprobante",
 };
 export type EstadoFiscal = keyof typeof estados;
 export const claves = Object.keys(estados) as EstadoFiscal[];
@@ -37,8 +38,9 @@ export function cambioFiscal(input: unknown) {
   if (!esObjeto(input)) return null;
   const { pedido, version, destino, nota } = input;
   if (typeof pedido !== "string" || !esUuid(pedido) || typeof version !== "number" || !Number.isSafeInteger(version) || version < 0
-    || (destino !== "pending" && destino !== "counter" && destino !== "unbilled")
+    || (destino !== "pending" && destino !== "counter" && destino !== "unbilled" && destino !== "resolve")
     || typeof nota !== "string" || /\p{Cc}/u.test(nota)
-    || nota.trim().length > (destino === "counter" ? 64 : destino === "unbilled" ? 250 : 0)) return null;
+    || (destino === "resolve" && !nota.trim())
+    || nota.trim().length > (destino === "counter" ? 64 : destino === "pending" ? 0 : 250)) return null;
   return { pedido, version, destino, nota: nota.trim() || null };
 }

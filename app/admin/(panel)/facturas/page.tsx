@@ -1,5 +1,6 @@
 import { ResumenFiscal, urlFiscal } from "@/components/admin/ResumenFiscal";
-import { filtroFiscal, type Parametros } from "@/lib/validations/control-fiscal";
+import { revisionesFiscales } from "@/services/control-fiscal";
+import { estados, filtroFiscal, type Parametros } from "@/lib/validations/control-fiscal";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AvisoAdmin } from "@/components/admin/AvisoAdmin";
@@ -22,6 +23,7 @@ export default async function FacturasPage({ searchParams }: Props) {
   if (!contexto) return <SinPermiso />;
   const parametros = await searchParams;
   const filtro = filtroFiscal(parametros);
+  const revisiones = await revisionesFiscales();
   let facturas: Awaited<ReturnType<typeof listarFacturas>> = null;
   let pendientes: Awaited<ReturnType<typeof listarPedidosPendientesFacturacion>> = null;
   try {
@@ -35,6 +37,13 @@ export default async function FacturasPage({ searchParams }: Props) {
   }
   if (facturas === null || pendientes === null) return <AvisoAdmin tipo="error">No pudimos leer la información fiscal en este momento.</AvisoAdmin>;
   return <div className="flex flex-col gap-8"><div><h1 className="font-heading text-2xl font-bold">Facturación</h1><p className="mt-1 text-muted-foreground">Consulta privada de comprobantes y estado fiscal.</p></div>
+    {!revisiones ? <AvisoAdmin tipo="error">No pudimos consultar las revisiones pendientes.</AvisoAdmin> :
+      revisiones.length > 0 && <section aria-labelledby="doble-comprobante" className="rounded-lg border-2 border-destructive p-4">
+        <h2 id="doble-comprobante" className="font-bold">{estados.review}</h2>
+        <p>ARCA autorizó estos pedidos después del registro manual. Incluye todos los períodos.</p>
+        <ul>{revisiones.map(p => <li key={p.id}><Link className="inline-flex min-h-11 items-center underline"
+          href={"/admin/facturas/" + p.id}>Revisar pedido {p.numero}</Link></li>)}</ul>
+      </section>}
     <ResumenFiscal filtro={filtro} pendientes={pendientes.pagina} />
     <section aria-labelledby="pendientes-de-facturar">
       <div className="mb-3"><h2 id="pendientes-de-facturar" className="font-heading text-xl font-bold">Pendientes de facturar</h2>

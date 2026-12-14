@@ -7,9 +7,9 @@ import { PRODUCTOS } from "./datos-ejemplo";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(120_000);
-test.beforeEach(async () => { await limpiarDatosDePrueba(); });
+test.beforeEach(async () => { await limpiarDatosDePrueba("fiscal"); });
 test.afterEach(async () => {
-  await limpiarDatosDePrueba();
+  await limpiarDatosDePrueba("fiscal");
   await limpiarAdminsE2e();
 });
 

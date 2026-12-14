@@ -58,6 +58,8 @@ select throws_ok($$select public.fiscal_change(pg_temp.actor(),pg_temp.p(2),0,'c
  'P0001','fiscal_conflict','CA-03 reservado');
 select public.arca_actualizar_intento(pg_temp.actor(),a.id,'uncertain','{}')
  from public.arca_invoice_attempts a join public.arca_invoices i on i.id=a.invoice_id where i.order_id=pg_temp.p(2);
+select throws_ok($$select public.fiscal_change(pg_temp.actor(),pg_temp.p(2),0,'unbilled',null)$$,
+ 'P0001','fiscal_conflict','H-01 no se permite marca con intento incierto');
 select is(public.fiscal_detail(pg_temp.actor(),pg_temp.p(2))->>'state','pending','CA-03 incierto no emitido');
 select public.arca_actualizar_intento(pg_temp.actor(),a.id,'authorized','{"cae":"12345678901234","cae_expires_on":"2031-03-10"}')
  from public.arca_invoice_attempts a join public.arca_invoices i on i.id=a.invoice_id where i.order_id in (pg_temp.p(2),pg_temp.p(3));
@@ -153,5 +155,56 @@ select throws_ok($$select public.arca_reservar_factura(pg_temp.actor(),pg_temp.p
  'P0001','arca_requiere_confirmacion','CA-07 exige confirmación tras ausencia');
 select lives_ok($$select public.fiscal_change(pg_temp.actor(),pg_temp.p(8),0,'counter',null)$$,'CA-04 caja sin número');
 select is((public.fiscal_detail(pg_temp.actor(),pg_temp.p(8))#>>'{events,0,note}'),null::text,'CA-04 nota opcional nula');
+-- H-01. El pedido 8 tiene ausencia conciliada y luego caja. El 5 tiene No se factura.
+insert into public.arca_invoices(order_id,issuer_cuit,point_of_sale,voucher_type,voucher_number,status,payload,total,created_by)
+ values(pg_temp.p(5),'20123456786',99998,1,5,'absent','{}',500,pg_temp.actor());
+insert into public.arca_invoice_attempts(invoice_id,status,reserved_number,payload,created_by)
+ select id,'absent',5,payload,created_by from public.arca_invoices where order_id=pg_temp.p(5);
+create function pg_temp.tardio(n integer) returns void language sql as $$
+ select public.arca_actualizar_intento(pg_temp.actor(),a.id,'authorized',
+   jsonb_build_object('cae',lpad(n::text,14,'1'),'cae_expires_on','2031-03-10'),true)
+ from public.arca_invoice_attempts a join public.arca_invoices i on i.id=a.invoice_id
+ where i.order_id=pg_temp.p(n)
+$$;
+create function pg_temp.version_fiscal(n integer) returns bigint language sql as $$
+ select version from public.order_fiscal_status where id=pg_temp.p(n)
+$$;
+select ok(not has_function_privilege(r,'public.arca_actualizar_intento(uuid,uuid,text,jsonb,boolean)','EXECUTE'),
+ 'H-01 autorización privada para '||r) from unnest(array['anon','authenticated']) r;
+set local role service_role;
+select lives_ok($$select pg_temp.tardio(8)$$,'H-01 acepta CAE tardío sobre caja');
+select lives_ok($$select pg_temp.tardio(5)$$,'H-01 acepta CAE tardío sobre No se factura');
+select ok((select i.status='authorized' and a.status='authorized' and i.cae=lpad(n::text,14,'1')
+  and a.resolution->>'cae'=i.cae and i.cae_expires_on='2031-03-10'::date
+  from public.arca_invoices i join public.arca_invoice_attempts a on a.invoice_id=i.id where i.order_id=pg_temp.p(n)),
+  'H-01 preserva CAE e intento '||n) from unnest(array[5,8]) n;
+select ok((select state='review' and blocked from public.order_fiscal_status where id=pg_temp.p(n))
+  and public.fiscal_detail(pg_temp.actor(),pg_temp.p(n))#>>'{events,1,state}'=marca,
+  'H-01 revisión sin revertir '||marca) from (values(5,'unbilled'),(8,'counter')) t(n,marca);
+select is((public.fiscal_summary(pg_temp.actor(),'2031-03-01','2031-03-31','review',1)#>>'{totals,review,amount}')::numeric,
+  800::numeric,'H-01 revisión en resumen por cobro');
+select throws_ok($$select public.fiscal_change(pg_temp.actor(),pg_temp.p(8),pg_temp.version_fiscal(8),'pending',null)$$,
+ 'P0001','fiscal_conflict','H-01 revisión impide deshacer');
+select throws_ok($$select public.fiscal_change(pg_temp.actor(),pg_temp.p(8),pg_temp.version_fiscal(8),'unbilled',null)$$,
+ 'P0001','fiscal_conflict','H-01 revisión impide nueva marca');
+select throws_ok($$select public.arca_reservar_factura(pg_temp.actor(),pg_temp.p(8),'20123456786',99998,6::smallint,8,'{}',false)$$,
+ 'P0001','fiscal_conflict','H-01 revisión impide nueva reserva');
+select throws_ok($$select public.fiscal_change(pg_temp.actor(),pg_temp.p(8),pg_temp.version_fiscal(8),'resolve','  ')$$,
+ 'P0001','invalid_fiscal_change','H-01 nota obligatoria');
+select throws_ok($$select public.fiscal_change('aaaaaaaa-0000-0000-0000-0000000000f2',pg_temp.p(8),pg_temp.version_fiscal(8),'resolve','Revisado')$$,
+ 'P0001','admin_sin_permiso','H-01 resolución requiere CREATE');
+select throws_ok($$select public.fiscal_change(pg_temp.actor(),pg_temp.p(8),0,'resolve','Revisado')$$,
+ 'P0001','fiscal_conflict','H-01 revisión obsoleta');
+select lives_ok($$select public.fiscal_change(pg_temp.actor(),pg_temp.p(8),pg_temp.version_fiscal(8),'resolve','Revisado')$$,
+ 'H-01 resolución documentada');
+select lives_ok($$select pg_temp.tardio(8)$$,'H-01 reentrega de autorización idempotente');
+select ok((select state='B' and blocked from public.order_fiscal_status where id=pg_temp.p(8))
+ and (select count(*)=3 from public.order_fiscal_events where order_id=pg_temp.p(8))
+ and public.fiscal_detail(pg_temp.actor(),pg_temp.p(8))#>>'{events,0,note}'='Revisado',
+ 'H-01 vuelve a B sin duplicar historial ni perder nota');
+select throws_ok($$select public.arca_actualizar_intento(pg_temp.actor(),
+ (select a.id from public.arca_invoice_attempts a join public.arca_invoices i on i.id=a.invoice_id where i.order_id=pg_temp.p(8)),
+ 'uncertain',null)$$,'P0001','arca_ya_autorizada','H-01 otra respuesta no sobrescribe el CAE');
+reset role;
 select * from finish();
 rollback;

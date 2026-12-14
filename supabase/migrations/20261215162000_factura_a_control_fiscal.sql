@@ -33,9 +33,10 @@ create table public.order_fiscal_events (
   receipt_number text,
   reason text,
   check ((previous_state='pending' and next_state in ('counter','unbilled'))
-      or (previous_state in ('counter','unbilled') and next_state='pending')),
+      or (previous_state in ('counter','unbilled') and next_state in ('pending','review'))
+      or (previous_state='review' and next_state in ('A','B') and reason is not null)),
   check (receipt_number is null or (next_state='counter' and length(receipt_number) between 1 and 64 and receipt_number !~ '[[:cntrl:]]')),
-  check (reason is null or (next_state='unbilled' and length(reason) between 1 and 250 and reason !~ '[[:cntrl:]]'))
+  check (reason is null or (next_state in ('unbilled','A','B') and length(reason) between 1 and 250 and reason !~ '[[:cntrl:]]'))
 );
 create index order_fiscal_events_latest on public.order_fiscal_events(order_id,id desc);
 alter table public.order_fiscal_events enable row level security;
@@ -44,11 +45,12 @@ grant select,insert on public.order_fiscal_events to service_role;
 revoke all on sequence public.order_fiscal_events_id_seq from public,anon,authenticated,service_role;
 grant usage on sequence public.order_fiscal_events_id_seq to service_role;
 
--- Una fila por pedido. La autorización siempre tiene prioridad sobre la resolución manual.
+-- Una fila por pedido. Una revisión abierta tiene prioridad hasta documentar su resolución.
 create view public.order_fiscal_status with (security_invoker=true) as
 select o.id, o.order_number, o.total, o.payment_confirmed_at, o.status, o.billing_tax_condition,
   coalesce(e.id,0) as version,
-  case when i.status='authorized' then case i.voucher_type when 1 then 'A' when 6 then 'B' else 'C' end
+  case when e.next_state='review' then 'review'
+       when i.status='authorized' then case i.voucher_type when 1 then 'A' when 6 then 'B' else 'C' end
        else coalesce(e.next_state,'pending') end as state,
   o.payment_confirmed_at is not null and o.status in ('CONFIRMED','COMPLETED') as paid,
   coalesce(i.status in ('authorized','reserved','uncertain','requires_review'),false)
@@ -66,7 +68,7 @@ returns jsonb language plpgsql security invoker set search_path='' as $$
 begin
   perform public.admin_require_actor(p_actor,'INVOICES','VIEW');
   return (select jsonb_build_object('state',s.state,'version',s.version,
-    'editable',not s.blocked and (s.paid or s.state in ('counter','unbilled')),
+    'editable',s.state='review' or (not s.blocked and (s.paid or s.state in ('counter','unbilled'))),
     'events',coalesce((select jsonb_agg(jsonb_build_object('actor',p.full_name,'actorId',e.actor_id,
       'date',e.created_at,'state',e.next_state,'previous',e.previous_state,
       'note',coalesce(e.receipt_number,e.reason)) order by e.id desc)
@@ -83,7 +85,8 @@ declare
   event_id bigint;
 begin
   perform public.admin_require_actor(p_actor,'INVOICES','CREATE');
-  if p_state is null or p_state not in ('counter','unbilled','pending') or p_note ~ '[[:cntrl:]]'
+  if p_state is null or p_state not in ('counter','unbilled','pending','resolve') or p_note ~ '[[:cntrl:]]'
+     or (p_state='resolve' and (note is null or note !~ '[^[:space:]]'))
      or (p_state='pending' and note is not null)
      or length(note)>(case when p_state='counter' then 64 else 250 end)
   then raise exception 'invalid_fiscal_change'; end if;
@@ -93,7 +96,18 @@ begin
   if not found then raise exception 'fiscal_conflict'; end if;
   perform 1 from public.arca_invoices where order_id=p_order for update;
   select * into strict s from public.order_fiscal_status where id=p_order;
-  if s.version is distinct from p_version or s.blocked or
+  if s.version is distinct from p_version then raise exception 'fiscal_conflict'; end if;
+  if p_state='resolve' then
+    if s.state<>'review' then raise exception 'fiscal_conflict'; end if;
+    -- El operador documenta la revisión. El tipo proviene exclusivamente del CAE guardado.
+    insert into public.order_fiscal_events(order_id,actor_id,previous_state,next_state,reason)
+      select p_order,p_actor,'review',case voucher_type when 1 then 'A' else 'B' end,note
+      from public.arca_invoices where order_id=p_order and status='authorized' and voucher_type in (1,6)
+      returning id into event_id;
+    if not found then raise exception 'fiscal_conflict'; end if;
+    return event_id;
+  end if;
+  if s.blocked or
     not ((s.state='pending' and s.paid and p_state in ('counter','unbilled'))
       or (s.state in ('counter','unbilled') and p_state='pending'))
   then raise exception 'fiscal_conflict'; end if;
@@ -124,7 +138,7 @@ declare result jsonb;
 begin
   perform public.admin_require_actor(p_actor,'INVOICES','VIEW');
   if p_from is null or p_to is null or p_from>p_to or not isfinite(p_from) or not isfinite(p_to)
-     or p_state not in ('pending','A','B','counter','unbilled') or p_page is null or p_page<1
+     or p_state not in ('pending','A','B','counter','unbilled','review') or p_page is null or p_page<1
   then raise exception 'invalid_period'; end if;
   with base as materialized (
     select id,order_number,total,payment_confirmed_at,state from public.order_fiscal_status
@@ -132,8 +146,9 @@ begin
       and payment_confirmed_at < ((p_to+1)::timestamp at time zone 'America/Argentina/Buenos_Aires')
   ), totals as (
     select t.state,count(b.id) as quantity,coalesce(sum(b.total),0) as amount
-    from unnest(array['pending','A','B','counter','unbilled']) t(state)
+    from unnest(array['pending','A','B','counter','unbilled','review']) t(state)
     left join base b using(state) group by t.state
+    having t.state <> 'review' or count(b.id)>0
   ), filtered as (select * from base where p_state is null or state=p_state),
   bounds as (select count(*) as n, least(p_page,greatest(1,(count(*)+24)/25)) as current_page from filtered),
   page as (select * from filtered order by payment_confirmed_at desc,id desc limit 25
@@ -283,7 +298,7 @@ begin
   select * into v_order from public.orders where id=p_order for update;
   if not found or v_order.payment_confirmed_at is null or v_order.status not in ('CONFIRMED','COMPLETED') then raise exception 'arca_pedido_no_facturable'; end if;
   if (select next_state from public.order_fiscal_events where order_id=p_order order by id desc limit 1)
-      in ('counter','unbilled') then raise exception 'fiscal_conflict'; end if;
+      in ('counter','unbilled','review') then raise exception 'fiscal_conflict'; end if;
   if p_payload is null or jsonb_typeof(p_payload->'items')<>'array' then raise exception 'arca_payload_invalido'; end if;
   if exists(select 1 from public.order_items oi where oi.order_id=p_order and oi.vat_rate_snapshot is null) then raise exception 'arca_snapshot_faltante'; end if;
   select count(*) into v_items from public.order_items where order_id=p_order;
@@ -313,6 +328,71 @@ begin
     values(v_invoice.id,'reserved',v_number,p_payload,p_actor,p_new_confirmation and v_previous in ('absent','occupied')) returning * into v_attempt;
   return jsonb_build_object('invoice_id',v_invoice.id,'attempt_id',v_attempt.id,'number',v_number);
 end; $$;
+
+create or replace function public.arca_actualizar_intento(p_actor uuid,p_attempt uuid,p_status text,p_result jsonb,p_registrar_revision boolean)
+returns void language plpgsql security invoker set search_path = '' as $$
+declare v_manual text; v_attempt public.arca_invoice_attempts; v_invoice public.arca_invoices; v_order_id uuid; v_order public.orders; v_latest public.arca_invoice_attempts;
+begin
+  perform public.admin_require_actor(p_actor,'INVOICES','CREATE');
+  if p_status not in ('uncertain','authorized','rejected','absent','occupied','requires_review') then raise exception 'arca_estado_invalido'; end if;
+  select i.order_id into v_order_id from public.arca_invoice_attempts a join public.arca_invoices i on i.id=a.invoice_id where a.id=p_attempt;
+  if v_order_id is null then raise exception 'admin_no_encontrado'; end if;
+  select * into v_order from public.orders where id=v_order_id for update;
+  select i.* into v_invoice from public.arca_invoices i where i.order_id=v_order_id for update;
+  select * into v_latest from public.arca_invoice_attempts where invoice_id=v_invoice.id order by created_at desc,id desc limit 1 for update;
+  if v_latest.id<>p_attempt then raise exception 'arca_intento_obsoleto'; end if;
+  v_attempt:=v_latest;
+  -- Una entrega repetida nunca rebaja una autorización ni reabre una revisión resuelta.
+  if v_invoice.status='authorized' then
+    if p_status='authorized' and v_invoice.cae=p_result->>'cae'
+       and v_invoice.cae_expires_on=(p_result->>'cae_expires_on')::date then return; end if;
+    raise exception 'arca_ya_autorizada';
+  end if;
+  select next_state into v_manual from public.order_fiscal_events
+    where order_id=v_order_id order by id desc limit 1;
+  if v_order.status='CANCELLED' and p_status<>'authorized' then raise exception 'arca_pedido_cancelado'; end if;
+  if v_attempt.reserved_number<>v_invoice.voucher_number or v_attempt.payload is distinct from v_invoice.payload then raise exception 'arca_intento_obsoleto'; end if;
+  if v_manual in ('counter','unbilled') then
+    if p_status<>'authorized' then raise exception 'arca_intento_obsoleto'; end if;
+    if p_registrar_revision is not true then
+      raise exception 'arca_requiere_revision_doble_comprobante'
+        using hint='Reenviar la autorización con p_registrar_revision=true para conservar el CAE y abrir revisión.';
+    end if;
+  end if;
+  if p_status='absent' then
+    if coalesce((p_result->>'consulted')::boolean,false) is not true
+       or (p_result->>'issuer_cuit') is distinct from v_invoice.issuer_cuit
+       or (p_result->>'point_of_sale')::integer is distinct from v_invoice.point_of_sale
+       or (p_result->>'voucher_type')::smallint is distinct from v_invoice.voucher_type
+       or (p_result->>'voucher_number')::bigint is distinct from v_attempt.reserved_number
+       or v_attempt.status not in ('reserved','uncertain','requires_review') then raise exception 'arca_evidencia_ausencia_invalida'; end if;
+    update public.arca_invoice_attempts set status='absent',resolution=p_result,resolved_at=now() where id=p_attempt;
+    update public.arca_invoices set status='absent',cae=null,cae_expires_on=null,updated_at=now() where id=v_invoice.id;
+    return;
+  end if;
+  update public.arca_invoice_attempts set status=p_status,resolution=p_result,resolved_at=now() where id=p_attempt;
+  if p_status in ('uncertain','requires_review','occupied') then
+    update public.arca_invoices set status=case when p_status='occupied' then 'requires_review' else p_status end,updated_at=now() where id=v_invoice.id;
+  elsif p_status='authorized' then
+    if coalesce(p_result->>'cae','') !~ '^[0-9]{14}$' or nullif(p_result->>'cae_expires_on','') is null then raise exception 'arca_resultado_invalido'; end if;
+    update public.arca_invoices set status='authorized',cae=p_result->>'cae',cae_expires_on=(p_result->>'cae_expires_on')::date,updated_at=now() where id=v_invoice.id;
+    if v_manual in ('counter','unbilled') then
+      insert into public.order_fiscal_events(order_id,actor_id,previous_state,next_state)
+        values(v_order_id,p_actor,v_manual,'review');
+    end if;
+  elsif p_status='rejected' then
+    update public.arca_invoices set status='rejected',cae=null,cae_expires_on=null,updated_at=now() where id=v_invoice.id;
+  end if;
+end; $$;
+
+revoke all on function public.arca_actualizar_intento(uuid,uuid,text,jsonb,boolean) from public,anon,authenticated;
+grant execute on function public.arca_actualizar_intento(uuid,uuid,text,jsonb,boolean) to service_role;
+
+-- Clientes anteriores no pueden aceptar un conflicto sin informar al operador.
+create or replace function public.arca_actualizar_intento(p_actor uuid,p_attempt uuid,p_status text,p_result jsonb default null)
+returns void language sql security invoker set search_path='' as $$
+  select public.arca_actualizar_intento(p_actor,p_attempt,p_status,p_result,false)
+$$;
 
 revoke all on function public.validate_checkout_billing(jsonb) from public,anon,authenticated;
 grant execute on function public.validate_checkout_billing(jsonb) to service_role;

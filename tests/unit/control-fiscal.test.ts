@@ -67,3 +67,36 @@ it("CA-05/07 no presenta datos parciales ni filtra mensajes técnicos", async ()
   expect(await resumenFiscal(filtro)).toContain("A/B");
   expect(await detalleFiscal(pedido)).toBeNull();
 });
+
+it("H-01 conserva el CAE habilitando la revisión en la RPC de autorización", async () => {
+  const { actualizarIntentoEnBase } = await import("@/services/arca-datos");
+  mocks.rpc.mockResolvedValue({ error: null });
+  const resultado = { cae: "12345678901234", cae_expires_on: "2031-03-10" };
+  await actualizarIntentoEnBase("actor", "intento", "authorized", resultado);
+  expect(mocks.rpc).toHaveBeenCalledWith("arca_actualizar_intento", {
+    p_actor: "actor", p_attempt: "intento", p_status: "authorized", p_result: resultado, p_registrar_revision: true,
+  });
+});
+
+it("H-01 exige nota y permiso para resolver, sin aceptar el tipo de factura desde el cliente", async () => {
+  const resolver = { ...cambio, destino: "resolve", nota: " Revisado en caja " };
+  for (const nota of ["", "  ", "x".repeat(251)]) expect(cambioFiscal({ ...resolver, nota })).toBeNull();
+  expect(cambioFiscal({ ...resolver, destino: "review" })).toBeNull();
+  mocks.sesion.mockResolvedValueOnce({ tipo: "contexto", contexto: { permisos: new Set(["INVOICES:VIEW"]) } });
+  expect(await cambiarFiscalAction(resolver)).toContain("permiso");
+  expect(mocks.rpc).not.toHaveBeenCalled();
+  mocks.rpc.mockResolvedValueOnce({ data: 2 });
+  await cambiarFiscalAction(resolver);
+  expect(mocks.rpc).toHaveBeenCalledWith("fiscal_change", {
+    p_actor: "actor", p_order: pedido, p_version: 0, p_state: "resolve", p_note: "Revisado en caja",
+  });
+});
+
+it("H-01 expone el conflicto y el historial al lector sin habilitarle cambios", async () => {
+  mocks.permiso.mockResolvedValueOnce({ ...contexto, permisos: new Set(["INVOICES:VIEW"]) });
+  mocks.rpc.mockResolvedValueOnce({ data: { state: "review", editable: true, version: 2, events: [
+    { previous: "unbilled", state: "review", actorId: pedido, actor: "Prueba", date: "2031-03-01", note: null },
+  ] } });
+  expect(await detalleFiscal(pedido)).toMatchObject({ estado: "review", editable: false, eventos: [{ anterior: "unbilled" }] });
+  expect(filtroFiscal({ estadoFiscal: "review" })?.estadoFiscal).toBe("review");
+});

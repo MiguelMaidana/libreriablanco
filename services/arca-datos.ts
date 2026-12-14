@@ -26,7 +26,7 @@ export async function leerPedidoParaFactura(orderId: string): Promise<PedidoFact
   if (errorItems) throw new Error(`No se pudieron leer los ítems (${errorItems.code ?? "sin código"})`);
   return {
     id: pedido.id,
-    resueltoManualmente: evento.data !== null && evento.data.next_state !== "pending",
+    resueltoManualmente: evento.data !== null && ["counter", "unbilled", "review"].includes(evento.data.next_state),
     numero: pedido.order_number,
     totalCentavos: Math.round(Number(pedido.total) * 100),
     pagoConfirmado: pedido.payment_confirmed_at !== null,
@@ -80,6 +80,7 @@ export async function actualizarIntentoEnBase(actorId: string, attemptId: string
   const admin = crearClienteAdmin();
   const { error } = await admin.rpc("arca_actualizar_intento", {
     p_actor: actorId, p_attempt: attemptId, p_status: status, p_result: resultado ?? null,
+    ...(status === "authorized" ? { p_registrar_revision: true } : {}),
   });
   if (error) throw new Error(`No se pudo guardar el resultado de ARCA (${error.code ?? "sin código"})`);
 }
