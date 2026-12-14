@@ -5,6 +5,12 @@ export type Identidad = {
   area: string;
   fiscal_url: string | null;
 };
+export type EmisorComercial = {
+  business_name: string;
+  commercial_address: string;
+  gross_income_registration: string;
+  activity_start: string | null;
+};
 export type Dia = { day: string; reason: string; source: string };
 export type Calendario = {
   version: number;

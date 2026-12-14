@@ -1,3 +1,4 @@
+import { fechaArgentina } from "@/utils/dias-habiles";
 import { validarEmail } from "./campos";
 
 export function esId(valor: unknown): valor is string {
@@ -36,11 +37,38 @@ export function validarQueja(f: FormData) {
     return null;
   return { full_name, document, phone, message, email: email.valor };
 }
+function inicioActividades(valor: string) {
+  if (valor === "(ejemplo)") return valor;
+  const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(valor);
+  if (!partes) return null;
+  const iso = partes[3] + "-" + partes[2] + "-" + partes[1];
+  const fecha = new Date(iso + "T00:00:00Z");
+  if (
+    !Number.isFinite(fecha.getTime()) ||
+    fecha.toISOString().slice(0, 10) !== iso ||
+    partes[3] === "0000" ||
+    iso > fechaArgentina(new Date().toISOString())
+  )
+    return null;
+  return iso;
+}
+
 export function cambioLegal(f: FormData) {
   const op = campo(f, "op"),
     source = campo(f, "source"),
     day = campo(f, "day");
   if (op === "identity") {
+    const commercial_address = campo(f, "commercial_address");
+    const gross_income_registration = campo(f, "gross_income_registration");
+    const activity_start = inicioActividades(campo(f, "activity_start"));
+    if (
+      !commercial_address ||
+      commercial_address.length > 200 ||
+      !gross_income_registration ||
+      gross_income_registration.length > 80 ||
+      !activity_start
+    )
+      return null;
     const business_name = campo(f, "business_name"),
       tax_id = campo(f, "tax_id").replace(/-/g, "");
     const address = campo(f, "address"),
@@ -57,7 +85,17 @@ export function cambioLegal(f: FormData) {
       (fiscal_url && !fiscalValido(fiscal_url))
     )
       return null;
-    return { op, business_name, tax_id, address, area, fiscal_url };
+    return {
+      op,
+      business_name,
+      tax_id,
+      address,
+      area,
+      fiscal_url,
+      commercial_address,
+      gross_income_registration,
+      activity_start,
+    };
   }
   if (op === "remove" && diaValido(day)) return { op, day };
   if (!source || source.length > 300) return null;

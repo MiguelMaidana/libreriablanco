@@ -10,7 +10,7 @@ import { leerPedidoParaFactura } from "./arca-datos";
 const PAGE_SIZE = 20;
 
 export type FacturaIndice = { orderId: string; orderNumber: string; status: ComprobanteArca["estado"]; tipo: ComprobanteArca["tipo"]; puntoVenta: number; numero: number | null; total: number; cae: string | null; caeVencimiento: string | null };
-export type FacturaPrivada = { factura: ComprobanteArca; orderNumber: string; receptor: { nombre: string | null; tipoDocumento: number; numeroDocumento: string } };
+export type FacturaPrivada = { numeroOcupado: boolean; factura: ComprobanteArca; orderNumber: string; receptor: { nombre: string | null; tipoDocumento: number; numeroDocumento: string; condicion: string | null } };
 export type PedidoPendienteFactura = { orderId: string; orderNumber: string; paymentConfirmedAt: string; total: number; tipoComprobante: "A" | "B" | null };
 export type PaginaPedidosPendientesFactura = { items: PedidoPendienteFactura[]; total: number; pagina: number; totalPaginas: number };
 
@@ -117,8 +117,9 @@ export async function obtenerFacturaPrivada(orderId: string): Promise<FacturaPri
     payload,
     attemptId: typeof raw.attempt?.id === "string" ? raw.attempt.id : undefined,
   };
-  return { factura, orderNumber: String(orderResult.data?.order_number ?? ""), receptor: {
+  return { factura, numeroOcupado: raw.attempt?.status === "occupied", orderNumber: String(orderResult.data?.order_number ?? ""), receptor: {
     nombre: typeof payload?.businessName === "string" ? payload.businessName : null,
+    condicion: typeof payload?.condition === "string" ? payload.condition : null,
     tipoDocumento: typeof payload?.documentType === "number" ? payload.documentType : 99,
     numeroDocumento: typeof payload?.documentNumber === "string" ? payload.documentNumber : "0",
   } };

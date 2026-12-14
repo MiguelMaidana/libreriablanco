@@ -21,6 +21,12 @@ describe("QR fiscal ARCA v1", () => {
       importe: 100.5, moneda: "PES", ctz: 1, tipoDocRec: 80, nroDocRec: 30712345678, tipoCodAut: "E", codAut: 12345678901234 });
   });
 
+  it("conserva el código y número del documento adicional y rechaza tipos desconocidos", () => {
+    expect(construirPayloadQr(comprobante("B", 94, "12345678"))).toMatchObject({ tipoDocRec: 94, nroDocRec: 12345678 });
+    expect(() => construirPayloadQr(comprobante("B", 777, "12345678"))).toThrow();
+    expect(() => construirPayloadQr(comprobante("B", 94, "ABC123"))).toThrow();
+  });
+
   it("omite receptor consumidor final y construye una URL Base64 exacta de ARCA", () => {
     const invoice = comprobante("C", 99, "0");
     const payload = construirPayloadQr(invoice);

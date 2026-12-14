@@ -49,88 +49,204 @@ test("R8 · solicitud sin pedido conocido conserva el código y deja visible el 
   }
 });
 
-test("R11 · impresión privada de B con datos fiscales ficticios sin emisión", async ({ page }) => {
-  const admin = await crearAdminConPermisosE2e("impresion", [
-    { module: "INVOICES", action: "VIEW" },
-  ]);
-  let pedidoId = "";
-  try {
-    await sembrarCarrito(page, [await lineaDe(PRODUCTOS.rivadavia.slug, { variante: "Rayado" })]);
-    await page.goto("/checkout");
-    await completarDatos(page, compradorPrueba("fiscal-e2e-legal"));
-    await page.getByRole("button", { name: "Confirmar pedido" }).click();
-    await page.waitForURL(/\/compra-exitosa\?token=/);
-    const pedido = await pedidoPorToken(tokenDeUrl(page.url()));
-    if (!pedido) throw new Error("Falta el pedido de prueba");
-    pedidoId = String(pedido.id);
-    const [item] = await itemsDe(pedidoId);
-    const total = Number(pedido.total),
-      tasa = Number(item.vat_rate_snapshot);
-    const neto = tasa ? Number((total / (1 + tasa / 100)).toFixed(2)) : 0;
-    const iva = tasa ? Number((total - neto).toFixed(2)) : 0;
-    const actualizacion = await rest("servicio", "PATCH", "orders?id=eq." + pedidoId, {
-      status: "CONFIRMED",
-      payment_confirmed_at: new Date().toISOString(),
-    });
-    expect(actualizacion.status).toBeLessThan(300);
-    const payload = {
-      issuerCuit: "20123456789",
-      issuerCondition: "RESPONSABLE_INSCRIPTO",
-      pointOfSale: 1,
-      voucherType: "B",
-      voucherNumber: 9912,
-      documentType: 99,
-      documentNumber: "0",
-      condition: "CONSUMIDOR_FINAL",
-      businessName: null,
-      date: "20261214",
-      total,
-    };
-    const alta = await rest("servicio", "POST", "arca_invoices?select=id", {
-      order_id: pedidoId,
-      issuer_cuit: payload.issuerCuit,
-      point_of_sale: 1,
-      voucher_type: 6,
-      voucher_number: payload.voucherNumber,
-      status: "authorized",
-      payload,
-      cae: "12345678901234",
-      cae_expires_on: "2026-12-31",
-      total,
-      created_by: admin.id,
-    });
-    expect(alta.status).toBeLessThan(300);
-    const [factura] = alta.json as { id: string }[];
-    const detalle = await rest("servicio", "POST", "arca_invoice_items", {
-      invoice_id: factura.id,
-      order_item_id: item.id,
-      description: item.product_name_snapshot,
-      quantity: item.quantity,
-      original_vat_rate: tasa,
-      applied_vat_rate: tasa,
-      subtotal: total,
-      taxable_base: neto,
-      vat_amount: iva,
-      exempt_amount: tasa ? 0 : total,
-    });
-    expect(detalle.status).toBeLessThan(300);
-    await loginAdminE2e(page, admin);
-    await page.goto("/admin/facturas/" + pedidoId + "/imprimir");
-    await page.emulateMedia({ media: "print" });
-    await expect(
-      page.getByText("Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)"),
-    ).toBeVisible();
-    await expect(page.getByText(/IVA Contenido/)).toContainText(
-      iva.toLocaleString("es-AR", { minimumFractionDigits: 2 }),
-    );
-    await expect(page.getByText(/Otros Impuestos Nacionales Indirectos/)).toBeVisible();
-    await expect(page.getByRole("img", { name: /Código QR/ })).toBeVisible();
-  } finally {
-    if (pedidoId) await rest("servicio", "DELETE", "arca_invoices?order_id=eq." + pedidoId);
-    await limpiarDatosDePrueba("fiscal");
-    await limpiarAdminsE2e();
-  }
-});
+for (const tipo of ["A", "B"] as const) {
+  test(
+    "R11 · impresión privada de " + tipo + " con datos fiscales ficticios sin emisión",
+    async ({ page }) => {
+      const admin = await crearAdminConPermisosE2e("impresion", [
+        { module: "INVOICES", action: "VIEW" },
+        ...(tipo === "A"
+          ? [
+              { module: "INVOICES", action: "CREATE" },
+              { module: "SETTINGS", action: "VIEW" },
+              { module: "SETTINGS", action: "EDIT" },
+            ]
+          : []),
+      ]);
+      const original = await rest(
+        "servicio",
+        "GET",
+        "legal_settings?id=eq.1&select=business_name,commercial_address,gross_income_registration,activity_start",
+      );
+      const [previo] = original.json as Record<string, string | null>[];
+      let pedidoId = "";
+      try {
+        await sembrarCarrito(page, [
+          await lineaDe(PRODUCTOS.rivadavia.slug, { variante: "Rayado" }),
+        ]);
+        await page.goto("/checkout");
+        await completarDatos(page, compradorPrueba("fiscal-e2e-legal"));
+        await page.getByRole("button", { name: "Confirmar pedido" }).click();
+        await page.waitForURL(/\/compra-exitosa\?token=/);
+        const pedido = await pedidoPorToken(tokenDeUrl(page.url()));
+        if (!pedido) throw new Error("Falta el pedido de prueba");
+        pedidoId = String(pedido.id);
+        const [item] = await itemsDe(pedidoId);
+        const total = Number(pedido.total),
+          tasa = Number(item.vat_rate_snapshot);
+        const neto = tasa ? Number((total / (1 + tasa / 100)).toFixed(2)) : 0;
+        const iva = tasa ? Number((total - neto).toFixed(2)) : 0;
+        const actualizacion = await rest("servicio", "PATCH", "orders?id=eq." + pedidoId, {
+          status: "CONFIRMED",
+          payment_confirmed_at: new Date().toISOString(),
+        });
+        expect(actualizacion.status).toBeLessThan(300);
+        const payload = {
+          issuerCuit: "20123456789",
+          issuerCondition: "RESPONSABLE_INSCRIPTO",
+          pointOfSale: 1,
+          voucherType: tipo,
+          voucherNumber: 9912,
+          documentType: tipo === "A" ? 80 : 96,
+          documentNumber: tipo === "A" ? "30712345678" : "12345678",
+          condition: tipo === "A" ? "MONOTRIBUTISTA" : "CONSUMIDOR_FINAL",
+          businessName: tipo === "A" ? "Receptor de prueba" : null,
+          date: "20261214",
+          total,
+        };
+        const alta = await rest("servicio", "POST", "arca_invoices?select=id", {
+          order_id: pedidoId,
+          issuer_cuit: payload.issuerCuit,
+          point_of_sale: 1,
+          voucher_type: tipo === "A" ? 1 : 6,
+          voucher_number: payload.voucherNumber,
+          status: "authorized",
+          payload,
+          cae: "12345678901234",
+          cae_expires_on: "2026-12-31",
+          total,
+          created_by: admin.id,
+        });
+        expect(alta.status).toBeLessThan(300);
+        const [factura] = alta.json as { id: string }[];
+        const detalle = await rest("servicio", "POST", "arca_invoice_items", {
+          invoice_id: factura.id,
+          order_item_id: item.id,
+          description: item.product_name_snapshot,
+          quantity: item.quantity,
+          original_vat_rate: tasa,
+          applied_vat_rate: tasa,
+          subtotal: total,
+          taxable_base: neto,
+          vat_amount: iva,
+          exempt_amount: tasa ? 0 : total,
+        });
+        expect(detalle.status).toBeLessThan(300);
+        await loginAdminE2e(page, admin);
+        if (tipo === "A") {
+          await page.goto("/admin/configuracion");
+          const form = page.locator("form").filter({ hasText: "Guardar identificación" });
+          await form.getByLabel("Razón social").fill("Emisor E2E legal");
+          await form.getByLabel("Domicilio comercial").fill("Calle de prueba 123");
+          await form.getByLabel("Ingresos brutos").fill("IIBB-123");
+          await form.getByLabel(/Inicio de actividades/).fill("01/04/1995");
+          await form.getByText("Guardar identificación").click();
+          await expect(form.getByLabel("Razón social")).toHaveValue("Emisor E2E legal");
+          await expect
+            .poll(
+              async () =>
+                (await rest("servicio", "GET", "legal_settings?id=eq.1&select=activity_start"))
+                  .json,
+            )
+            .toEqual([{ activity_start: "1995-04-01" }]);
+          await page.reload();
+          await expect(form.getByLabel(/Inicio de actividades/)).toHaveValue("01/04/1995");
+        }
+        for (const ruta of ["", "/imprimir"]) {
+          await page.goto("/admin/facturas/" + pedidoId + ruta);
+          if (ruta) await page.emulateMedia({ media: "print" });
+          else
+            await expect(
+              page.getByRole("link", { name: "Ver comprobante imprimible" }),
+            ).toBeVisible();
+          await expect(
+            page.getByText(tipo === "A" ? "CUIT: 30-71234567-8" : "DNI: 12345678", { exact: true }),
+          ).toBeVisible();
+          await expect(
+            page.getByText(
+              "Condición frente al IVA: " + (tipo === "A" ? "Monotributista" : "Consumidor final"),
+              { exact: true },
+            ),
+          ).toBeVisible();
+          await expect(page.getByText(/Documento: (80|96)/)).toHaveCount(0);
+          await expect(
+            page
+              .getByText(tipo === "A" ? "Emisor E2E legal" : String(previo.business_name))
+              .first(),
+          ).toBeVisible();
+          await expect(
+            page.getByText(
+              "Domicilio comercial: " +
+                (tipo === "A" ? "Calle de prueba 123" : previo.commercial_address),
+            ),
+          ).toBeVisible();
+          await expect(
+            page.getByText(
+              "Ingresos brutos: " + (tipo === "A" ? "IIBB-123" : previo.gross_income_registration),
+            ),
+          ).toBeVisible();
+          await expect(
+            page.getByText(
+              "Inicio de actividades: " +
+                (tipo === "A"
+                  ? "01/04/1995"
+                  : (previo.activity_start?.split("-").reverse().join("/") ?? "(ejemplo)")),
+            ),
+          ).toBeVisible();
+          await expect(
+            page.getByText(/Vista previa|Previsualizar factura|Confirmar y emitir/),
+          ).toHaveCount(0);
+          await expect(page.getByRole("checkbox")).toHaveCount(0);
+        }
+        await expect(page.getByRole("img", { name: /Código QR/ })).toBeVisible();
+        if (tipo === "A") {
+          await expect(page.getByText(/IVA Contenido/)).toHaveCount(0);
+          await page.emulateMedia({ media: "screen" });
+          for (const [previous_state, next_state] of [
+            ["pending", "counter"],
+            ["counter", "review"],
+          ]) {
+            const evento = await rest("servicio", "POST", "order_fiscal_events", {
+              order_id: pedidoId,
+              actor_id: admin.id,
+              previous_state,
+              next_state,
+            });
+            expect(evento.status).toBeLessThan(300);
+          }
+          await page.goto("/admin/facturas/" + pedidoId);
+          await expect(page.getByRole("button", { name: "Resolver revisión" })).toBeVisible();
+          await expect(
+            page.getByRole("link", { name: "Ver comprobante imprimible" }),
+          ).toBeVisible();
+          await expect(
+            page.getByText(/Vista previa|Previsualizar factura|Confirmar y emitir/),
+          ).toHaveCount(0);
+          await expect(page.getByRole("checkbox")).toHaveCount(0);
+          return;
+        }
+        await expect(
+          page.getByText("Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)"),
+        ).toBeVisible();
+        await expect(page.getByText(/IVA Contenido/)).toContainText(
+          iva.toLocaleString("es-AR", { minimumFractionDigits: 2 }),
+        );
+        await expect(page.getByText(/Otros Impuestos Nacionales Indirectos/)).toBeVisible();
+      } finally {
+        if (tipo === "A")
+          await rest(
+            "servicio",
+            "PATCH",
+            "legal_settings?id=eq.1&business_name=eq.Emisor%20E2E%20legal",
+            previo,
+          );
+        if (pedidoId) await rest("servicio", "DELETE", "arca_invoices?order_id=eq." + pedidoId);
+        await limpiarDatosDePrueba("fiscal");
+        await limpiarAdminsE2e();
+      }
+    },
+  );
+}
 for (const width of [320, 390, 1280]) {
   test("R1, R2, R4–R9 · tienda de " + width + " px", async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });

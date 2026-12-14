@@ -286,12 +286,13 @@ Coordinar una pausa de emisión durante el reemplazo del índice. No borrar rech
 
 ## 2026-12-14 · cumplimiento-legal
 
-Fecha de preparación. La secuencia técnica sigue a Factura A (20261215162000). Revisión jurídica y contable pendientes.
+Fecha de preparación. La secuencia técnica sigue a la corrección de numeración ARCA (20261215162500). Revisión jurídica y contable pendientes.
 
 | Orden | Artefacto | Dependencia | Propósito y control |
 |---|---|---|---|
-| 1 | [Migración única](../supabase/migrations/20261215163000_cumplimiento_legal.sql) | Historial hasta 20261215162000 | Identificación, calendario, libro y constancias. Comprobar cuatro tablas con RLS, permisos, auditoría y netos de catálogo. |
-| 2 | [Guía de validación](2026-12-14-cumplimiento-legal/01-validacion-manual.md) | Migración y aplicación compatibles | Verificar calendario oficial, correos, accesos, textos, 960/D e impresión. Preservar registros ante reversión. |
+| 1 | [Cumplimiento legal](../supabase/migrations/20261215163000_cumplimiento_legal.sql) | Historial hasta 20261215162500 | Identificación, calendario, libro y constancias. Comprobar cuatro tablas con RLS, permisos, auditoría y netos de catálogo. |
+| 2 | [Datos del emisor](../supabase/migrations/20261215164000_datos_emisor.sql) | 20261215163000 | Verificar las tres columnas de legal_settings y la edición versionada con SETTINGS:EDIT. Reemplazar ejemplos antes de emitir. |
+| 3 | [Guía de validación](2026-12-14-cumplimiento-legal/01-validacion-manual.md) | Migración y aplicación compatibles | Verificar calendario oficial, correos, accesos, textos, 960/D e impresión. Preservar registros ante reversión. |
 
 - [ ] Local descartable — fecha ____ · responsable ____
 - [ ] Preview con staging — fecha ____ · responsable ____

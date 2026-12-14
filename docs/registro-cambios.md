@@ -7,6 +7,13 @@ desarrollo → documentación → QA). Surgen de la revisión del responsable y 
 **Criterio:** un ajuste chico y acotado (sin cambio de alcance ni de datos) se registra acá. Un cambio de alcance o de
 modelo de datos vuelve al flujo del kit como feature o ronda nueva.
 
+## 2026-12-14 · Cumplimiento legal, segunda vuelta de Facturación
+
+| Cambio | Verificación |
+|---|---|
+| Detalle e impresión A y B con documento legible, CUIT con guiones e IVA del receptor. Razón social y datos comerciales vigentes del emisor en Configuración. La migración 20261215164000 sigue a 20261215163000. | Revisar edición con SETTINGS:EDIT, reimpresión, QR y transparencia B. El domicilio del receptor queda pendiente de consulta contable. |
+| La autorización, una resolución manual o una revisión pendiente descartan la vista previa y bloquean la confirmación. | Conservar CAE e impresión y permitir reintento de numeración ocupada solo tras conciliación. |
+
 ## 2026-12-14 · Numeración tras rechazo de ARCA
 
 El índice único incluía comprobantes rechazados e impedía reservar el último autorizado más uno para otro pedido.

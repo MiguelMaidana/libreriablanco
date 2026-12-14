@@ -43,7 +43,7 @@ export async function administrar(tipo: "config" | "respuesta" | "queja" | "reti
     if (tipo === "config") {
       const cambio = cambioLegal(f);
       if (!cambio || !Number.isSafeInteger(version)) return invalido;
-      const { error } = await db.rpc("legal_update", {
+      const { error } = await db.rpc(cambio.op === "identity" ? "legal_update_issuer" : "legal_update", {
         p_actor: actor,
         p_version: version,
         p_data: cambio,

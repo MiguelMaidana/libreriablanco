@@ -49,6 +49,8 @@ test("CA-01/02/04/05 caja, historial y reversión entre ambos paneles", async ({
   await expect(page.getByRole("region",{ name: "Pendientes de facturar" }).getByText(pedido.numero)).toHaveCount(0);
   await page.getByRole("link",{ name: pedido.numero, exact: true }).click();
   await expect(page.getByRole("button",{ name: "Previsualizar factura" })).toHaveCount(0);
+  await expect(page.getByText(/Vista previa|Confirmar y emitir/)).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByText("Historial fiscal").click();
   await expect(page.getByText(/T-123/)).toBeVisible();
   await page.getByText("Deshacer y volver a Pendiente").click();
@@ -56,6 +58,8 @@ test("CA-01/02/04/05 caja, historial y reversión entre ambos paneles", async ({
   await page.getByLabel("Motivo").fill("Caso sintético");
   await page.getByRole("button",{ name: "Registrar estado fiscal" }).click();
   await expect(page.getByText("Deshacer y volver a Pendiente")).toBeVisible();
+  await expect(page.getByText(/Previsualizar factura|Vista previa|Confirmar y emitir/)).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.goto("/admin/pedidos/"+pedido.id);
   await page.getByText("Historial fiscal").click();
   await expect(page.getByRole("region",{ name: "Estado fiscal" }).getByRole("listitem")).toHaveCount(3);

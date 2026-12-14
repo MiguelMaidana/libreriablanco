@@ -1,5 +1,6 @@
 .documento {
   display: block;
+  overflow-wrap: anywhere;
   color: #171717;
 }
 

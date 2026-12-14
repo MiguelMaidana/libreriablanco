@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { fiscalValido } from "@/lib/validations/legales";
-import type { Identidad, Calendario, Queja, Recibo } from "@/types/legales";
+import type { ContextoAdmin } from "@/types/admin";
+import type { EmisorComercial, Identidad, Calendario, Queja, Recibo } from "@/types/legales";
 
 export const identidadPublica = cache(async (): Promise<Identidad | null> => {
   try {
@@ -20,6 +21,21 @@ export const identidadPublica = cache(async (): Promise<Identidad | null> => {
     return null;
   }
 });
+
+// Sólo las pantallas privadas reciben los datos adicionales del emisor.
+export async function leerEmisor(ctx: ContextoAdmin): Promise<EmisorComercial | null> {
+  if (!ctx.permisos.has("INVOICES:VIEW") && !ctx.permisos.has("SETTINGS:VIEW")) return null;
+  try {
+    const { data, error } = await crearClienteAdmin()
+      .from("legal_settings")
+      .select("business_name,commercial_address,gross_income_registration,activity_start")
+      .eq("id", 1)
+      .single();
+    return error ? null : data;
+  } catch {
+    return null;
+  }
+}
 
 export async function calendario(): Promise<Calendario> {
   const db = crearClienteAdmin();

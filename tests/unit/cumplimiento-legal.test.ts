@@ -222,12 +222,12 @@ it("R11: solo B incluye IVA del comprobante mixto, sin suponer otros impuestos",
   function imprimir(tipo: "A" | "B") {
     return renderToStaticMarkup(
       createElement(ComprobanteImprimible, {
-        empresa: "Prueba",
+        emisor: { business_name: "Prueba", commercial_address: "(ejemplo)", gross_income_registration: "(ejemplo)", activity_start: null },
         orderNumber: "1",
         cuitEmisor: "",
         condicionEmisor: "",
         fechaEmision: "20261214",
-        receptor: { nombre: null, tipoDocumento: 99, numeroDocumento: "0" },
+        receptor: { nombre: null, tipoDocumento: 99, condicion: null, numeroDocumento: "0" },
         factura: {
           tipo,
           puntoVenta: 1,

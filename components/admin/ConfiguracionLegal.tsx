@@ -1,7 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { guardarLegal } from "@/app/admin/(panel)/configuracion/actions";
-import type { Calendario, Identidad } from "@/types/legales";
+import type { Calendario, Identidad, EmisorComercial } from "@/types/legales";
 import { fechaArgentina } from "@/utils/dias-habiles";
 
 export function ConfiguracionLegal({
@@ -9,7 +9,7 @@ export function ConfiguracionLegal({
   cal,
   editar,
 }: {
-  datos: Identidad;
+  datos: Identidad & EmisorComercial;
   cal: Calendario;
   editar: boolean;
 }) {
@@ -20,6 +20,9 @@ export function ConfiguracionLegal({
     business_name: "Razón social",
     tax_id: "CUIT",
     address: "Domicilio legal",
+    commercial_address: "Domicilio comercial",
+    gross_income_registration: "Ingresos brutos",
+    activity_start: "Inicio de actividades (DD/MM/AAAA)",
     area: "Área responsable",
     fiscal_url: "Enlace Data Fiscal 960/D (opcional)",
   };
@@ -28,7 +31,8 @@ export function ConfiguracionLegal({
       <h2 className="text-xl font-bold">Identificación y cumplimiento legal</h2>
       <p>
         Términos y privacidad son borradores para revisión jurídica. Reemplazá los ejemplos antes de
-        publicar. El contacto y los horarios se toman de la configuración comercial.
+        publicar. La razón social y los datos comerciales del emisor se usan también al reimprimir
+        comprobantes. El contacto y los horarios se toman de la configuración comercial.
       </p>
       <fieldset disabled={!editar || pending} className="min-w-0 space-y-4">
         <form action={action} className="grid gap-3 md:grid-cols-2">
@@ -39,7 +43,25 @@ export function ConfiguracionLegal({
               <input
                 required={name !== "fiscal_url"}
                 name={name}
-                defaultValue={datos[name as keyof Identidad] ?? ""}
+                maxLength={
+                  name === "commercial_address"
+                    ? 200
+                    : name === "gross_income_registration"
+                      ? 80
+                      : name === "activity_start"
+                        ? 10
+                        : undefined
+                }
+                pattern={
+                  name === "activity_start"
+                    ? String.raw`(?:\(ejemplo\)|[0-9]{2}/[0-9]{2}/[0-9]{4})`
+                    : undefined
+                }
+                defaultValue={
+                  name === "activity_start"
+                    ? (datos.activity_start?.split("-").reverse().join("/") ?? "(ejemplo)")
+                    : (datos[name as keyof typeof datos] ?? "")
+                }
               />
             </label>
           ))}
