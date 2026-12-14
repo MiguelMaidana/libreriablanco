@@ -1,5 +1,5 @@
 begin;
-select plan(24);
+select plan(26);
 insert into public.customers(id, first_name, last_name, email, phone)
 values (md5('mp-retry-customer')::uuid, 'Cliente', 'QA', 'mp-retry@example.com', '1111111111');
 insert into public.orders(id, order_number, public_token, client_request_id, customer_id, status, payment_method,
@@ -101,6 +101,12 @@ values (md5('mp-retry-order-8')::uuid,md5('mp-retry-attempt-8')::uuid,'additiona
 select pg_temp.pago(8,'9082','pending');
 select is((select outcome from public.mp_webhook_events where event_key='retry:9082:pending'),'pending','Replay recupera el pendiente');
 select is((select status from public.mp_payment_incidents where incident_key='additional_payment:9082'),'resolved','Replay resuelve incidencia');
+
+select is((select payment_status from public.mp_estado_publico(md5('mp-retry-token-8')::uuid)),
+  'pending','El pendiente recuperado prevalece sobre el reintento fallido');
+select pg_temp.pago(8,'9082','approved');
+select is((select payment_status from public.mp_estado_publico(md5('mp-retry-token-8')::uuid)),
+  'approved','La página recibe el aprobado aunque el reintento posterior haya fallado');
 
 select * from finish();
 rollback;

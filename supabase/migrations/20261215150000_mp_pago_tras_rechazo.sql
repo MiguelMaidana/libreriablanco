@@ -113,4 +113,28 @@ begin
   end if;
 end; $$;
 
+-- Misma prioridad que intentoEfectivoMercadoPago en el resumen administrativo.
+create or replace function public.mp_estado_publico(p_public_token uuid)
+returns table (
+  order_number text, total numeric, payment_method text, order_status text,
+  payment_status text, can_retry boolean
+)
+language sql security definer set search_path = '' as $$
+  select o.order_number, o.total, o.payment_method, o.status, a.status,
+    o.payment_method = 'MERCADO_PAGO' and o.status = 'NEW'
+      and (a.status is null or a.status in ('creating', 'rejected', 'failed', 'uncertain', 'pending'))
+  from public.orders o
+  left join lateral (
+    select p.status from public.mp_payment_attempts p
+    where p.order_id = o.id
+    order by case
+      when p.payment_id is not null and p.status in ('approved','refunded','charged_back') then 2
+      when p.status in ('pending','uncertain','creating') then 1
+      else 0
+    end desc, p.attempt_number desc
+    limit 1
+  ) a on true
+  where o.public_token = p_public_token
+$$;
+
 commit;
