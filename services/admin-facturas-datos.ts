@@ -1,3 +1,4 @@
+import { motivoRechazo } from "@/lib/arca/rechazo";
 import "server-only";
 import { exigirPermiso } from "@/lib/auth/sesion";
 import { esUuid } from "@/utils/texto";
@@ -107,6 +108,7 @@ export async function obtenerFacturaPrivada(orderId: string): Promise<FacturaPri
     cae: typeof invoice.cae === "string" ? invoice.cae : null,
     caeVencimiento: typeof invoice.cae_expires_on === "string" ? invoice.cae_expires_on : null,
     estado: estadoInterno(status),
+    motivoRechazo: status === "rejected" ? motivoRechazo(raw.attempt?.resolution) : undefined,
     totalCentavos: Math.round(Number(invoice.total) * 100),
     detalles: (raw.items ?? []).map((item) => ({ orderItemId: String(item.order_item_id), descripcion: String(item.description), cantidad: Number(item.quantity),
       alicuotaOriginal: Number(item.original_vat_rate) as 21 | 10.5 | 0, alicuotaAplicada: Number(item.applied_vat_rate) as 21 | 10.5 | 0,

@@ -199,6 +199,13 @@ test("FAC-UI-02: ruta sin autorización completa muestra error y no monta repres
   await expect(page.getByRole("img", { name: "Código QR para verificar esta factura en ARCA" })).toHaveCount(0);
 });
 
+test("IVA bloqueado hasta confirmar el pago", async ({ browser, page }) => {
+  const pedido = await hacerPedido(browser, "factura-iva-sin-pago", false);
+  await loginAdminE2e(page, puedeEmitir);
+  await page.goto(`/admin/facturas/${pedido.id}`);
+  await expect(page.getByLabel(`Alícuota IVA de ${pedido.nombreItem}`)).toBeDisabled();
+});
+
 test("FAC-UI-03: la vista de IVA muestra snapshots por ítem y separa revisar de emitir", async ({ browser, page }) => {
   const pedido = await hacerPedido(browser, "factura-revision-iva", true);
   await loginAdminE2e(page, puedeEmitir);

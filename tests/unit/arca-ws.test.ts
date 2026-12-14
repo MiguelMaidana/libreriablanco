@@ -186,6 +186,9 @@ describe("clientes de homologación ARCA con respuestas simuladas", () => {
       { status: 200 },
     ));
     expect(await solicitarCae(ticketVigente, "30123456789", solicitud, fetcher)).toMatchObject({ resultado: "A", cae: "12345678901234" });
+    await expect(solicitarCae(ticketVigente, "30123456789", solicitud,
+      async () => new Response("<FECAESolicitarResult><Resultado>P</Resultado></FECAESolicitarResult>")))
+      .rejects.toThrow("arca_resultado_inconcluso");
     fetcher.mockResolvedValue(new Response(
       "<soap:Envelope xmlns:soap='urn:soap'><soap:Body><FECAESolicitarResponse><FECAESolicitarResult><FeDetResp><FECAEDetResponse><Resultado>R</Resultado><Observaciones><Obs><Code>1001</Code><Msg>Condición fiscal ficticia no habilitada</Msg></Obs></Observaciones></FECAEDetResponse></FeDetResp></FECAESolicitarResult></FECAESolicitarResponse></soap:Body></soap:Envelope>",
       { status: 200 },

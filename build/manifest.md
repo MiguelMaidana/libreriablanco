@@ -273,3 +273,13 @@ Recuperación. Mantener compras y operación fiscal pausadas ante fallos. Conser
 - [ ] Local de pruebas — fecha ____ · responsable ____
 - [ ] Preview con staging — fecha ____ · responsable ____
 - [ ] Producción con autorización independiente — fecha ____ · responsable ____
+
+## 2026-12-14 · Numeración de ARCA tras rechazo
+
+Después de 20261215162000 y antes de cumplimiento legal, aplicar una vez la
+[migración 20261215162500](../supabase/migrations/20261215162500_arca_numeracion_rechazo.sql).
+Coordinar una pausa de emisión durante el reemplazo del índice. No borrar rechazos ni renumerar comprobantes.
+
+- [ ] Local · verificar pgTAP de rechazo, reintento y unicidad.
+- [ ] Preview · comprobar que el rechazo existente conserva su intento y que el índice excluye solo rejected.
+- [ ] Producción · con autorización independiente, verificar versión e índice antes de reanudar.

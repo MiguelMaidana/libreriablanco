@@ -72,7 +72,14 @@ export async function reservarFacturaEnBase(
     p_payload: payload,
     p_new_confirmation: nuevaConfirmacion,
   });
-  if (error || !data) throw new Error(`No se pudo reservar la numeración (${error?.code ?? "respuesta vacía"})`);
+  if (error || !data) {
+    const motivos = ["arca_serie_ocupada", "arca_reconciliacion_pendiente", "arca_ya_autorizada",
+      "arca_pedido_no_facturable", "arca_requiere_confirmacion", "fiscal_conflict", "arca_payload_invalido",
+      "arca_snapshot_faltante", "arca_items_incoherentes", "arca_total_incoherente"];
+    if (error && motivos.includes(error.message)) throw new Error(error.message);
+    if (error?.code === "23505") throw new Error("arca_reserva_conflicto_unico");
+    throw new Error(error ? "arca_reserva_error_rpc" : "arca_reserva_sin_datos");
+  }
   return data as ReservaFactura;
 }
 

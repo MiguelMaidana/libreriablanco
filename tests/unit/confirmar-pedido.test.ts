@@ -47,6 +47,23 @@ function crearDeps(cambios: Partial<DependenciasPedidos> = {}) {
 }
 
 describe("confirmarPedido", () => {
+  it("rechaza el CUIT del emisor en Factura A incluso con separadores", async () => {
+    const { deps, crearPedido } = crearDeps();
+    vi.stubEnv("ARCA_CUIT", "20123456786");
+    try {
+      const entrada = entradaValida({ facturaAbierta: true, tipoDocumento: "CUIT", numeroDocumento: "20-12345678-6",
+        condicionFiscal: "RESPONSABLE_INSCRIPTO", razonSocial: "Cliente de prueba" });
+      for (const medio of ["BANK_TRANSFER", "MERCADO_PAGO"] as const) {
+        expect(await confirmarPedido(entrada, deps, medio)).toEqual({
+          tipo: "campos", errores: { numeroDocumento: "El CUIT del comprador no puede ser el de la librería." },
+        });
+      }
+      expect(crearPedido).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("éxito: crea el pedido con los datos limpios y devuelve el token", async () => {
     const { deps, crearPedido } = crearDeps();
     const resultado = await confirmarPedido(entradaValida(), deps);
