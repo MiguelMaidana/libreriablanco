@@ -72,6 +72,7 @@ export default defineConfig({
             "**/admin-catalogo-*.spec.ts",
             "**/admin-pedidos.spec.ts",
             "**/admin-facturas.spec.ts",
+            "**/control-fiscal.spec.ts",
             "**/admin-pedidos-qa.spec.ts",
             "**/mercado-pago-admin.spec.ts",
             "**/cancelaciones-devoluciones.spec.ts",
@@ -152,6 +153,7 @@ export default defineConfig({
           // Estos specs limpian pedidos de prueba; van encadenados para evitar carreras entre limpiezas.
           "admin-pedidos",
           "admin-facturas",
+          "control-fiscal",
           "admin-pedidos-qa",
           "mercado-pago-admin",
           "cancelaciones-devoluciones",

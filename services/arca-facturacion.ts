@@ -54,6 +54,7 @@ function calcularDatosFactura(pedido: PedidoFacturacionArca, entrada: EntradaVis
   condicionIvaReceptorId(pedido.condicionFiscal);
   let condicion: ReturnType<typeof normalizarReceptor>["condicion"];
   try {
+    if (pedido.resueltoManualmente) throw new DatosPedidoFacturacionInvalidos();
     validarPedidoFacturable(pedido);
     if (pedido.estadoPedido !== "CONFIRMED" && pedido.estadoPedido !== "COMPLETED") throw new Error("Pedido no facturable");
     condicion = normalizarReceptor(pedido).condicion;

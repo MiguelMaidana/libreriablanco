@@ -91,6 +91,37 @@ describe("orquestación de emisión fiscal", () => {
     expect(dependencias.leerFacturaEnBase).toHaveBeenCalledWith(actor.id, pedido.id);
   });
 
+  it("CA-03 bloquea caja antes de WSAA y WSFE incluso por acción directa", async () => {
+    dependencias.leerPedidoParaFactura.mockResolvedValue({ ...pedido, resueltoManualmente: true });
+    const entrada = { orderId: pedido.id, alicuotas: [] };
+    expect(await prepararFacturaConActor(entrada, actorVista)).toEqual({ ok: false, codigo: "invalido" });
+    expect(await emitirFacturaConActor(entrada, actor)).toEqual({ ok: false, codigo: "invalido" });
+    expect(dependencias.obtenerTicketAcceso).not.toHaveBeenCalled();
+    expect(dependencias.solicitarCae).not.toHaveBeenCalled();
+  });
+
+  it.each(["MONOTRIBUTISTA","RESPONSABLE_INSCRIPTO"])("CA-03 calcula A para %s y conserva el total", async condicionFiscal => {
+    dependencias.leerPedidoParaFactura.mockResolvedValue({ ...pedido, condicionFiscal, tipoDocumento: "CUIT", numeroDocumento: "20123456786" });
+    expect(await prepararFacturaConActor({ orderId: pedido.id, alicuotas: [] }, actorVista))
+      .toMatchObject({ ok: true, data: { tipo: "A", totalCentavos: 10000, ivaCentavos: 1736 } });
+  });
+
+  it("CA-03 conserva la discriminación de IVA en el payload de A", async () => {
+    const items = [21, 10.5, 0].map((alicuotaSnapshot, i) => ({
+      ...pedido.items[0], id: "item-" + i, alicuotaSnapshot, subtotalCentavos: [12100,11050,500][i],
+    }));
+    dependencias.leerPedidoParaFactura.mockResolvedValue({
+      ...pedido, items, totalCentavos: 23650, tipoDocumento: "CUIT", numeroDocumento: "20123456786",
+      condicionFiscal: "RESPONSABLE_INSCRIPTO", razonSocial: "Prueba",
+    });
+    dependencias.leerFacturaEnBase.mockResolvedValue({ ...factura, tipo: "A", totalCentavos: 23650 });
+    expect(await emitirFacturaConActor({ orderId: pedido.id, alicuotas: [] }, actor)).toMatchObject({ ok: true });
+    expect(dependencias.reservarFacturaEnBase.mock.calls[0][6]).toMatchObject({
+      documentType: 80, voucherType: "A", condition: "RESPONSABLE_INSCRIPTO",
+      totalCentavos: 23650, netoCentavos: 20000, ivaCentavos: 3150, exentoCentavos: 500,
+    });
+  });
+
   it("rechaza estados no facturables sin ticket, reserva ni llamada WSFE", async () => {
     dependencias.leerPedidoParaFactura.mockResolvedValue({ ...pedido, estadoPedido: "CANCELLED" });
     const resultado = await emitirFacturaConActor({ orderId: pedido.id, alicuotas: [] }, actor);

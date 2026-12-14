@@ -1,5 +1,5 @@
-import { CONDICIONES_FISCALES, MENSAJES_VALIDACION, TIPOS_DOCUMENTO } from "@/lib/content/compra";
-import type { CondicionFiscal, DatosCheckout, DatosFactura, TipoDocumento } from "@/types/pedidos";
+import { MENSAJES_VALIDACION } from "@/lib/content/compra";
+import type { DatosCheckout, DatosFactura } from "@/types/pedidos";
 import {
   esCampoTrampaLleno,
   esObjeto,
@@ -8,7 +8,6 @@ import {
   validarEmail,
   validarTelefono,
   validarTexto,
-  validarTextoOpcional,
   validarUuid,
 } from "./campos";
 
@@ -16,22 +15,13 @@ export type ResultadoValidacionCheckout =
   | { ok: true; datos: DatosCheckout }
   | { ok: false; esBot: boolean; errores: Record<string, string> };
 
-function esTipoDocumento(valor: unknown): valor is TipoDocumento {
-  return typeof valor === "string" && (TIPOS_DOCUMENTO as string[]).includes(valor);
+function cuitValido(numero: string): boolean {
+  if (/^(\d)\1{10}$/.test(numero)) return false;
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2, 1];
+  return pesos.reduce((suma, peso, i) => suma + peso * Number(numero[i]), 0) % 11 === 0;
 }
 
-function esCondicionFiscal(valor: unknown): valor is CondicionFiscal {
-  return typeof valor === "string" && (CONDICIONES_FISCALES as string[]).includes(valor);
-}
-
-/**
- * Valida los datos del checkout. Mismo esquema en el navegador (UX) y en el servidor (seguridad).
- * - `claveSolicitud` (uuid válido) es obligatoria: es la clave de idempotencia del pedido.
- * - Con `facturaAbierta = true`, tipo y número de documento son obligatorios; condición fiscal y razón social son
- *   opcionales. Con `facturaAbierta = false` los datos fiscales se ignoran.
- * - No hay dirección: la única modalidad es retiro en el local.
- * Nunca lanza.
- */
+/** La compra sin A ignora datos residuales. La misma validación corre en navegador y servidor. */
 export function validarCheckout(entrada: unknown): ResultadoValidacionCheckout {
   if (!esObjeto(entrada)) {
     return { ok: false, esBot: false, errores: { general: MENSAJES_VALIDACION.formularioInvalido } };
@@ -53,25 +43,17 @@ export function validarCheckout(entrada: unknown): ResultadoValidacionCheckout {
 
   let factura: DatosFactura | null = null;
   if (entrada.facturaAbierta === true) {
-    const tipo = entrada.tipoDocumento;
-    if (!esTipoDocumento(tipo)) {
-      errores.tipoDocumento = MENSAJES_VALIDACION.tipoDocumento;
-    } else {
-      const numero = validarDocumento(tipo, entrada.numeroDocumento);
-      if (!numero.ok) errores.numeroDocumento = numero.mensaje;
-
-      let condicionFiscal: CondicionFiscal | null = null;
-      const crudaCondicion = entrada.condicionFiscal;
-      if (crudaCondicion !== undefined && crudaCondicion !== null && crudaCondicion !== "") {
-        if (esCondicionFiscal(crudaCondicion)) condicionFiscal = crudaCondicion;
-        else errores.condicionFiscal = MENSAJES_VALIDACION.condicionFiscal;
-      }
-      const razon = validarTextoOpcional(entrada.razonSocial, LARGOS_MAXIMOS.razonSocial);
-      if (!razon.ok) errores.razonSocial = razon.mensaje;
-
-      if (numero.ok && razon.ok && !errores.condicionFiscal) {
-        factura = { tipoDocumento: tipo, numeroDocumento: numero.valor, condicionFiscal, razonSocial: razon.valor };
-      }
+    const numero = validarDocumento("CUIT", entrada.numeroDocumento);
+    if (entrada.tipoDocumento !== "CUIT" || !numero.ok || !cuitValido(numero.valor)) {
+      errores.numeroDocumento = "Ingresá un CUIT válido de 11 dígitos.";
+    }
+    const condicionFiscal = entrada.condicionFiscal;
+    const razon = validarTexto(entrada.razonSocial, { etiqueta: "la razón social", maximo: LARGOS_MAXIMOS.razonSocial });
+    if (!razon.ok) errores.razonSocial = razon.mensaje;
+    if (condicionFiscal !== "RESPONSABLE_INSCRIPTO" && condicionFiscal !== "MONOTRIBUTISTA") {
+      errores.condicionFiscal = "Elegí Responsable inscripto o Monotributista.";
+    } else if (numero.ok && !errores.numeroDocumento && razon.ok) {
+      factura = { tipoDocumento: "CUIT", numeroDocumento: numero.valor, condicionFiscal, razonSocial: razon.valor };
     }
   }
 

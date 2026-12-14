@@ -232,8 +232,7 @@ test.describe("CA-05 factura opcional", () => {
     await page.goto("/checkout");
     await completarDatos(page, comprador);
     await abrirFactura(page);
-    await page.getByLabel("Tipo de documento").selectOption("CUIT");
-    await page.getByLabel("Número de documento").fill("20-12345678-9");
+    await page.getByLabel("CUIT").fill("20-12345678-6");
     await page.getByLabel("Condición fiscal").selectOption("MONOTRIBUTISTA");
     await page.getByLabel("Razón social").fill("Prueba E2E SRL");
     await confirmar(page);
@@ -241,12 +240,12 @@ test.describe("CA-05 factura opcional", () => {
 
     const pedido = await pedidoDe(tokenDeUrl(page.url()));
     expect(pedido.billing_document_type).toBe("CUIT");
-    expect(pedido.billing_document_number).toBe("20123456789");
+    expect(pedido.billing_document_number).toBe("20123456786");
     expect(pedido.billing_tax_condition).toBe("MONOTRIBUTISTA");
     expect(pedido.billing_business_name).toBe("Prueba E2E SRL");
     const cliente = (await clientesDe(comprador.email))[0];
     expect(cliente.document_type).toBe("CUIT");
-    expect(cliente.document_number).toBe("20123456789");
+    expect(cliente.document_number).toBe("20123456786");
     expect(cliente.tax_condition).toBe("MONOTRIBUTISTA");
     expect(cliente.business_name).toBe("Prueba E2E SRL");
   });

@@ -138,7 +138,7 @@ test.describe("CA-04 /checkout (sin enviar)", () => {
     await expect(retiro.getByRole("link", { name: "Consultanos por WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\//);
     await expect(page.getByRole("button", { name: "Confirmar pedido" })).toBeEnabled();
     // La factura viene plegada.
-    await expect(page.locator("details").filter({ hasText: "¿Necesitás factura?" })).not.toHaveAttribute("open", "");
+    await expect(page.locator("details").filter({ hasText: "¿Necesitás factura A?" })).not.toHaveAttribute("open", "");
   });
 
   test("datos inválidos: errores por campo en español, foco en el primero y sin llamar al servidor", async ({ page }) => {
@@ -174,7 +174,7 @@ test.describe("CA-04 /checkout (sin enviar)", () => {
     });
     await page.goto("/checkout");
     await completarDatos(page, compradorPrueba("factura"));
-    await page.locator("summary", { hasText: "¿Necesitás factura?" }).click();
+    await page.locator("summary", { hasText: "¿Necesitás factura A?" }).click();
     await page.getByRole("button", { name: "Confirmar pedido" }).click();
     await expect(page.locator("#numeroDocumento-error")).toBeVisible();
     await expect(page.locator("#numeroDocumento")).toBeFocused();
@@ -203,8 +203,8 @@ for (const viewport of VIEWPORTS) {
     test("el checkout: todo campo visible tiene label y el campo trampa queda fuera de la accesibilidad", async ({ page }) => {
       await sembrarCarrito(page, [await lineaDe(PRODUCTOS.ledesmaEspiral.slug, { cantidad: 1 })]);
       await page.goto("/checkout");
-      await page.locator("summary", { hasText: "¿Necesitás factura?" }).click();
-      await expect(page.getByLabel("Número de documento")).toBeVisible();
+      await page.locator("summary", { hasText: "¿Necesitás factura A?" }).click();
+      await expect(page.getByLabel("CUIT")).toBeVisible();
 
       const sinLabel = await page.evaluate((trampa) => {
         const campos = Array.from(document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("form input, form select, form textarea"));

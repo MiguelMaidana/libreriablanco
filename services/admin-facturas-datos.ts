@@ -1,7 +1,8 @@
 import "server-only";
 import { exigirPermiso } from "@/lib/auth/sesion";
+import { esUuid } from "@/utils/texto";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import { esPedidoPendienteDeFacturar, tipoComprobanteEstimado, type EstadoFacturaPersistido, type EstadoIntentoPersistido, type EstadoPedidoParaFactura } from "@/lib/arca/pedidos-pendientes";
+import { tipoComprobanteEstimado } from "@/lib/arca/pedidos-pendientes";
 import type { ComprobanteArca, PedidoFacturacionArca } from "@/types/arca";
 import { leerPedidoParaFactura } from "./arca-datos";
 
@@ -11,16 +12,6 @@ export type FacturaIndice = { orderId: string; orderNumber: string; status: Comp
 export type FacturaPrivada = { factura: ComprobanteArca; orderNumber: string; receptor: { nombre: string | null; tipoDocumento: number; numeroDocumento: string } };
 export type PedidoPendienteFactura = { orderId: string; orderNumber: string; paymentConfirmedAt: string; total: number; tipoComprobante: "A" | "B" | null };
 export type PaginaPedidosPendientesFactura = { items: PedidoPendienteFactura[]; total: number; pagina: number; totalPaginas: number };
-
-function estadoFacturaSeguro(value: string): EstadoFacturaPersistido {
-  return value === "reserved" || value === "uncertain" || value === "authorized" || value === "rejected" || value === "absent" || value === "requires_review"
-    ? value : "requires_review";
-}
-
-function estadoIntentoSeguro(value: string): EstadoIntentoPersistido {
-  return value === "reserved" || value === "uncertain" || value === "authorized" || value === "rejected" || value === "absent" || value === "occupied" || value === "requires_review"
-    ? value : "requires_review";
-}
 
 function estadoInterno(value: unknown): ComprobanteArca["estado"] {
   if (value === "reserved") return "reservado";
@@ -72,72 +63,24 @@ export async function listarFacturas(): Promise<FacturaIndice[] | null> {
 export async function listarPedidosPendientesFacturacion(paginaSolicitada = 1): Promise<PaginaPedidosPendientesFactura | null> {
   const contexto = await exigirPermiso("INVOICES", "VIEW");
   if (!contexto) return null;
-  const pagina = Number.isSafeInteger(paginaSolicitada) && paginaSolicitada > 0 ? paginaSolicitada : 1;
+  const pagina = Number.isSafeInteger(paginaSolicitada) && paginaSolicitada > 0 && paginaSolicitada <= 2147483647 ? paginaSolicitada : 1;
   const admin = crearClienteAdmin();
-  const crearConsulta = () => admin.from("orders")
-    .select("id,order_number,status,payment_confirmed_at,total,billing_tax_condition")
-    .in("status", ["CONFIRMED", "COMPLETED"])
-    .not("payment_confirmed_at", "is", null)
-    .order("payment_confirmed_at", { ascending: false })
-    .order("id", { ascending: false });
-
-  const elegibles: PedidoPendienteFactura[] = [];
-  let offset = 0;
-  const lote = 500;
-  while (true) {
-    const { data, error } = await crearConsulta().range(offset, offset + lote - 1);
-    if (error) throw new Error(`No se pudieron leer los pedidos pendientes (${error.code})`);
-    const pedidos = (data ?? []) as {
-      id: string; order_number: string; status: string; payment_confirmed_at: string | null; total: string | number; billing_tax_condition: string | null;
-    }[];
-    const idsPedidos = pedidos.map((pedido) => pedido.id);
-    const resultadoFacturas = idsPedidos.length
-      ? await admin.from("arca_invoices").select("id,order_id,status").in("order_id", idsPedidos)
-      : { data: [], error: null };
-    if (resultadoFacturas.error) throw new Error(`No se pudieron comprobar los estados fiscales (${resultadoFacturas.error.code})`);
-    const facturas = (resultadoFacturas.data ?? []) as { id: string; order_id: string; status: string }[];
-    const ordenPorFactura = new Map(facturas.map((factura) => [factura.id, factura.order_id]));
-    const facturasPorPedido = new Map<string, EstadoFacturaPersistido[]>();
-    for (const factura of facturas) {
-      facturasPorPedido.set(factura.order_id, [...(facturasPorPedido.get(factura.order_id) ?? []), estadoFacturaSeguro(factura.status)]);
-    }
-    const idsFacturas = facturas.map((factura) => factura.id);
-    const resultadoIntentos = idsFacturas.length
-      ? await admin.from("arca_invoice_attempts").select("invoice_id,status").in("invoice_id", idsFacturas)
-      : { data: [], error: null };
-    if (resultadoIntentos.error) throw new Error(`No se pudieron comprobar los intentos fiscales (${resultadoIntentos.error.code})`);
-    const intentosPorPedido = new Map<string, EstadoIntentoPersistido[]>();
-    for (const intento of (resultadoIntentos.data ?? []) as { invoice_id: string; status: string }[]) {
-      const orderId = ordenPorFactura.get(intento.invoice_id);
-      if (!orderId) continue;
-      intentosPorPedido.set(orderId, [...(intentosPorPedido.get(orderId) ?? []), estadoIntentoSeguro(intento.status)]);
-    }
-    for (const pedido of pedidos) {
-      if (pedido.payment_confirmed_at === null || (pedido.status !== "CONFIRMED" && pedido.status !== "COMPLETED")) continue;
-      const estadoPedido = pedido.status as EstadoPedidoParaFactura;
-      const estadosFactura = facturasPorPedido.get(pedido.id) ?? [];
-      const estadosIntento = intentosPorPedido.get(pedido.id) ?? [];
-      if (!esPedidoPendienteDeFacturar({ estadoPedido, pagoConfirmadoEn: pedido.payment_confirmed_at, estadosFactura, estadosIntento })) continue;
-      elegibles.push({
-        orderId: pedido.id,
-        orderNumber: pedido.order_number,
-        paymentConfirmedAt: pedido.payment_confirmed_at,
-        total: Number(pedido.total),
-        tipoComprobante: tipoComprobanteEstimado(pedido.billing_tax_condition),
-      });
-    }
-    if (pedidos.length < lote) break;
-    offset += lote;
+  const { data, error } = await admin.rpc("fiscal_pending", { p_actor: contexto.perfil.id, p_page: pagina });
+  if (error || !data || !Array.isArray(data.items) || !Number.isSafeInteger(data.total) || data.total < 0) return null;
+  const items: PedidoPendienteFactura[] = [];
+  for (const fila of data.items as Record<string, unknown>[]) {
+    if (!fila || !esUuid(fila.id) || typeof fila.order_number !== "string" ||
+        typeof fila.payment_confirmed_at !== "string" || !Number.isFinite(Date.parse(fila.payment_confirmed_at)) ||
+        typeof fila.total !== "number" || !Number.isFinite(fila.total) ||
+        (fila.billing_tax_condition !== null && typeof fila.billing_tax_condition !== "string")) return null;
+    items.push({
+      orderId: fila.id, orderNumber: fila.order_number, paymentConfirmedAt: fila.payment_confirmed_at,
+      total: fila.total, tipoComprobante: tipoComprobanteEstimado(fila.billing_tax_condition),
+    });
   }
-  return {
-    items: elegibles.slice((pagina - 1) * PAGE_SIZE, pagina * PAGE_SIZE),
-    total: elegibles.length,
-    pagina,
-    totalPaginas: Math.ceil(elegibles.length / PAGE_SIZE),
-  };
+  return { items, total: data.total, pagina, totalPaginas: Math.ceil(data.total / PAGE_SIZE) };
 }
 
-/** Proyección privada mínima para la vista fiscal independiente. No retorna contacto ni payload/intentos crudos. */
 export async function obtenerFacturaPrivada(orderId: string): Promise<FacturaPrivada | null> {
   const contexto = await exigirPermiso("INVOICES", "VIEW");
   if (!contexto) return null;

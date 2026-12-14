@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, type Page } from "@playwright/test";
 import { DOMINIO_EMAIL_PRUEBA, SETTINGS_EJEMPLO, TEXTOS_COMPRA, TRANSFERENCIA_EJEMPLO } from "../datos-ejemplo";
 import { exigirSupabaseLocal, rest } from "./supabase-local";
@@ -105,8 +106,8 @@ export async function completarDatos(page: Page, datos: DatosComprador): Promise
 }
 
 export async function abrirFactura(page: Page): Promise<void> {
-  await page.locator("summary", { hasText: "¿Necesitás factura?" }).click();
-  await expect(page.getByLabel("Número de documento")).toBeVisible();
+  await page.locator("summary", { hasText: "¿Necesitás factura A?" }).click();
+  await expect(page.getByLabel("CUIT")).toBeVisible();
 }
 
 /** Completa el campo trampa como lo haría un script (el comprador real nunca lo ve ni puede enfocarlo). */
@@ -185,17 +186,60 @@ export async function restaurarSettings(): Promise<void> {
   expect(mail.status, "restaurar configuración privada de notificaciones").toBeLessThan(300);
 }
 
-/** Borra los datos de prueba (email `@e2e.example`) en el orden de las claves foráneas. */
-export async function limpiarDatosDePrueba(): Promise<void> {
-  exigirSupabaseLocal();
-  const patron = `*@${DOMINIO_EMAIL_PRUEBA}`;
+export function validarDockerLocal(endpoint: string) {
+  if (!/^(?:unix:\/\/\/[^:\s]+|npipe:\/\/\/\/\.\/pipe\/[\w.-]+)$/.test(endpoint)) {
+    throw new Error("La limpieza fiscal requiere un socket local de Docker.");
+  }
+  return endpoint;
+}
 
-  // También hay solicitudes de prueba sin pedido asociado.
-  const solicitudesPrevias = await rest("servicio", "DELETE", `withdrawal_requests?email=like.${patron}`);
-  expect(solicitudesPrevias.status, "limpiar withdrawal_requests").toBeLessThan(300);
-  const consulta = await rest("servicio", "GET", `orders?select=id&contact_email=like.${patron}`);
+// Solo se ejecuta para pedidos sintéticos de esta suite. El rol del servicio no puede borrar auditoría.
+function limpiarEventosFiscales(pedidos: Fila[]) {
+  exigirSupabaseLocal();
+  const propios = pedidos.filter(p => typeof p.contact_email === "string" && p.contact_email.startsWith("fiscal-e2e-"));
+  if (!propios.length) return;
+  for (const p of propios) {
+    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(String(p.id)) ||
+        !/^fiscal-e2e-[a-z0-9-]+@e2e\.example$/.test(String(p.contact_email))) throw new Error("Pedido fiscal de prueba inválido.");
+  }
+  try {
+    const endpoint = validarDockerLocal(process.env.DOCKER_HOST || execFileSync("docker", [
+      "context", "inspect", "--format", "{{.Endpoints.docker.Host}}",
+    ], { encoding: "utf8" }).trim());
+    const env = { ...process.env };
+    delete env.DOCKER_CONTEXT;
+    delete env.DOCKER_HOST;
+    for (let i=0; i<propios.length; i+=40) {
+      const lote = propios.slice(i,i+40);
+      execFileSync("docker", ["--host", endpoint, "exec", "-i", "supabase_db_libreria-blanco",
+        "psql", "-X", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-v", "lote="+JSON.stringify(lote)],
+        { env, stdio: ["pipe","pipe","pipe"], input: [
+          "begin;",
+          "create temp table candidatos on commit drop as select * from jsonb_to_recordset(:'lote'::jsonb) as p(id uuid,contact_email text);",
+          "select o.id from public.orders o join candidatos c using(id) for update of o;",
+          "select 1 / (count(*) = (select count(*) from candidatos))::int from public.orders o join candidatos c using(id,contact_email)",
+          "where o.contact_email ~ '^fiscal-e2e-[a-z0-9-]+@e2e[.]example$';",
+          "delete from public.order_fiscal_events e using candidatos c where e.order_id=c.id;",
+          "commit;",
+        ].join("\n") });
+    }
+  } catch {
+    throw new Error("Falló la limpieza fiscal local. Se conservaron pedidos y perfiles.");
+  }
+}
+
+/** Borra los datos de prueba (email `@e2e.example`) en el orden de las claves foráneas. */
+export async function limpiarDatosDePrueba(alcance?: "fiscal"): Promise<void> {
+  exigirSupabaseLocal();
+  const patron = alcance === "fiscal" ? "fiscal-e2e-*@" + DOMINIO_EMAIL_PRUEBA : `*@${DOMINIO_EMAIL_PRUEBA}`;
+
+  const consulta = await rest("servicio", "GET", `orders?select=id,contact_email&contact_email=like.${patron}`);
   expect(consulta.status, "buscar pedidos de prueba").toBe(200);
   const pedidos = filas(consulta.json);
+  limpiarEventosFiscales(pedidos);
+  // También hay solicitudes de prueba sin pedido asociado.
+  const solicitudesPrevias = await rest("servicio", "DELETE", "withdrawal_requests?email=like." + patron);
+  expect(solicitudesPrevias.status, "limpiar withdrawal_requests").toBeLessThan(300);
   if (pedidos.length > 0) {
     const ids = pedidos.map((pedido) => String(pedido.id)).join(",");
     // Un webhook puede estar asociado solo al intento, sin order_id.

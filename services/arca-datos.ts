@@ -17,12 +17,16 @@ export async function leerPedidoParaFactura(orderId: string): Promise<PedidoFact
   if (error) throw new Error(`No se pudo leer el pedido (${error.code ?? "sin código"})`);
   if (!data) return null;
   const pedido = data as FilaPedido;
+  const evento = await admin.from("order_fiscal_events").select("next_state")
+    .eq("order_id", orderId).order("id", { ascending: false }).limit(1).maybeSingle();
+  if (evento.error) return null;
   const { data: filas, error: errorItems } = await admin.from("order_items")
     .select("id,product_id,product_name_snapshot,quantity,subtotal,vat_rate_snapshot")
     .eq("order_id", orderId).order("id");
   if (errorItems) throw new Error(`No se pudieron leer los ítems (${errorItems.code ?? "sin código"})`);
   return {
     id: pedido.id,
+    resueltoManualmente: evento.data !== null && ["counter", "unbilled", "review"].includes(evento.data.next_state),
     numero: pedido.order_number,
     totalCentavos: Math.round(Number(pedido.total) * 100),
     pagoConfirmado: pedido.payment_confirmed_at !== null,
@@ -76,6 +80,7 @@ export async function actualizarIntentoEnBase(actorId: string, attemptId: string
   const admin = crearClienteAdmin();
   const { error } = await admin.rpc("arca_actualizar_intento", {
     p_actor: actorId, p_attempt: attemptId, p_status: status, p_result: resultado ?? null,
+    ...(status === "authorized" ? { p_registrar_revision: true } : {}),
   });
   if (error) throw new Error(`No se pudo guardar el resultado de ARCA (${error.code ?? "sin código"})`);
 }

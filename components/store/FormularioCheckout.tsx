@@ -53,7 +53,7 @@ const VALORES_INICIALES: Valores = {
   apellido: "",
   email: "",
   telefono: "",
-  tipoDocumento: "DNI",
+  tipoDocumento: "CUIT",
   numeroDocumento: "",
   condicionFiscal: "",
   razonSocial: "",
@@ -65,7 +65,6 @@ const ORDEN_CAMPOS = [
   "apellido",
   "email",
   "telefono",
-  "tipoDocumento",
   "numeroDocumento",
   "condicionFiscal",
   "razonSocial",
@@ -383,7 +382,17 @@ export function FormularioCheckout({
 
         <SeccionFactura
           abierta={facturaAbierta}
-          onAlternar={setFacturaAbierta}
+          onAlternar={(abierta) => {
+            setFacturaAbierta(abierta);
+            if (!abierta) {
+              cambiar({ numeroDocumento: "", condicionFiscal: "", razonSocial: "" });
+              setErrores((previos) => {
+                const copia = { ...previos };
+                for (const campo of ["numeroDocumento", "condicionFiscal", "razonSocial"]) delete copia[campo];
+                return copia;
+              });
+            }
+          }}
           valores={valores}
           onCambiar={(cambios) => cambiar(cambios)}
           errores={errores}

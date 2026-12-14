@@ -257,3 +257,19 @@ Responsable humano por ambiente. En staging se requiere autorización expresa de
 - [ ] Verificar Preview con el código corregido y datos de prueba. Confirmar nueva compra tras cancelación y devolución manual, incidencia única, devolución en su listado y bloqueo si hay otro intento activo. Comprobar aprobación de A con B sin pago, una confirmación y B cerrado.
 - [ ] Verificar con proveedor de prueba firma vigente, rechazo de firma vencida y reentrega después de cinco minutos con firma renovada sin duplicar efectos. Detener el pase si se reutiliza la firma vencida, difiere el historial o falla una migración. No continuar con la siguiente ni editar las aplicadas. Evaluar migración correctiva.
 - [ ] Registrar ambiente, responsable, fecha y evidencia saneada de QA cruzado. Producción fuera del alcance.
+
+## 2026-12-15 · Factura A y control fiscal
+
+Propósito. Validar A en compras nuevas, proteger la resolución fiscal por pedido y conciliar el resumen por fecha de cobro. Plan en tsoft-dev/factura-a-control-fiscal/design.md.
+
+| Orden | Artefacto | Depende de | Resultado esperado y verificación |
+|---|---|---|---|
+| 1 | [Guía, preparación](2026-12-15-factura-a-control-fiscal/01-validacion.md) | Historial hasta 20261215161000 y autorización del ambiente | Confirmar emisor RI, cero C autorizadas y ventana de actualización coordinada. |
+| 2 | [Migración única](../supabase/migrations/20261215162000_factura_a_control_fiscal.sql) | Paso 1 y pausa operativa | Confirmar versión aplicada una sola vez, RLS en eventos, dos firmas de create_order y acceso a las RPC solo desde servidor. |
+| 3 | [Guía, validación](2026-12-15-factura-a-control-fiscal/01-validacion.md) | Migración y aplicación actualizada | Verificar compras, permisos, historial, totales del período y correo en pruebas antes de habilitar. |
+
+Recuperación. Mantener compras y operación fiscal pausadas ante fallos. Conservar eventos y bloqueo de reserva. Aplicar una corrección revisada según la guía.
+
+- [ ] Local de pruebas — fecha ____ · responsable ____
+- [ ] Preview con staging — fecha ____ · responsable ____
+- [ ] Producción con autorización independiente — fecha ____ · responsable ____

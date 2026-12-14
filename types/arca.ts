@@ -12,6 +12,7 @@ export type ItemPedidoArca = {
 };
 
 export type PedidoFacturacionArca = {
+  resueltoManualmente?: boolean;
   id: string;
   numero: string;
   totalCentavos: number;
