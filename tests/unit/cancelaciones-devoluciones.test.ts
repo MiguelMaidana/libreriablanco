@@ -68,7 +68,8 @@ describe("evidencia de devoluciones Mercado Pago", () => {
   });
 
   it("un contracargo sin esquema de importe confirmado envía null a la RPC de incidencias", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => Response.json(String(input).endsWith("/users/me")
+      ? { id: 991, tags: ["test_user"] } : {
       id: 51, status: "reimbursed", payment_id: 234, amount: 12000, currency_id: "ARS",
     })));
     await procesarWebhookMercadoPago("topic_chargebacks_wh", "51");

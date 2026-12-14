@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { POST } from "@/app/api/mercado-pago/webhook/route";
+import { crearClienteMercadoPago } from "@/lib/mercado-pago/cliente";
 import { afterEach, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => vi.fn());
@@ -12,6 +13,12 @@ afterEach(() => {
 });
 
 const caso = "217000061307271001";
+function proveedor(recurso: object) {
+  return vi.fn<typeof fetch>(async (input) => Response.json(
+    String(input).endsWith("/users/me") ? { id: 991, tags: ["test_user"] } : recurso,
+  ));
+}
+
 function notificar(tema = "topic_chargebacks_wh") {
   const materialHmac = randomUUID();
   vi.stubEnv("MP_WEBHOOK_SECRET", materialHmac);
@@ -24,8 +31,34 @@ function notificar(tema = "topic_chargebacks_wh") {
   }));
 }
 
+it("reutiliza el vendedor verificado y lo envía solo para contracargos", async () => {
+  const fetcher = proveedor({ id: caso, payments: [123], payment_id: 123 });
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubEnv("MP_TEST_ACCESS_TOKEN", "TEST-ficticio");
+  rpc.mockResolvedValue({ error: null });
+  expect(await crearClienteMercadoPago().esCuentaDePrueba()).toBe(true);
+  expect((await notificar()).status).toBe(200);
+  expect((await notificar("topic_claims_integration_wh")).status).toBe(200);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(new Headers(fetcher.mock.calls[1][1]?.headers).get("X-Caller-Id")).toBe("991");
+  expect(new Headers(fetcher.mock.calls[2][1]?.headers).has("X-Caller-Id")).toBe(false);
+});
+
+it.each([undefined, "inválido", 0, Number.MAX_SAFE_INTEGER + 1])("reintenta sin escrituras si el vendedor es %s", async (id) => {
+  const fetcher = proveedor({ id: caso, payments: [123] })
+    .mockResolvedValueOnce(Response.json({ id, tags: ["test_user"] }));
+  vi.stubGlobal("fetch", fetcher);
+  rpc.mockResolvedValue({ error: null });
+  expect((await notificar()).status).toBe(503);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(rpc).not.toHaveBeenCalled();
+  expect((await notificar()).status).toBe(200);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(rpc).toHaveBeenCalledTimes(1);
+});
+
 it("registra cada pago una sola vez por entrega y conserva las claves tras fallo parcial", async () => {
-  const fetcher = vi.fn(async () => Response.json({ id: Number(caso), payments: [123, "123", "456"], amount: 100, currency: "ARS" }));
+  const fetcher = proveedor({ id: Number(caso), payments: [123, "123", "456"], amount: 100, currency: "ARS" });
   vi.stubGlobal("fetch", fetcher);
   rpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: new Error("fallo") }).mockResolvedValue({ error: null });
   expect((await notificar()).status).toBe(503);
@@ -39,14 +72,14 @@ it("registra cada pago una sola vez por entrega y conserva las claves tras fallo
 });
 
 it("valida todos los identificadores antes de escribir", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ id: caso, payments: [123, "x"] })));
+  vi.stubGlobal("fetch", proveedor({ id: caso, payments: [123, "x"] }));
   expect((await notificar()).status).toBe(503);
   expect(rpc).not.toHaveBeenCalled();
 });
 
 it.each(["topic_chargebacks_wh", "topic_claims_integration_wh"])("resuelve un único pago para %s", async (tema) => {
   const recurso = tema === "topic_chargebacks_wh" ? { payments: ["321"] } : { resource: "payment", resource_id: 321 };
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ id: caso, ...recurso })));
+  vi.stubGlobal("fetch", proveedor({ id: caso, ...recurso }));
   rpc.mockResolvedValue({ error: null });
   expect((await notificar(tema)).status).toBe(200);
   expect(rpc).toHaveBeenCalledExactlyOnceWith("mp_registrar_incidencia", expect.objectContaining({ p_payment_id: "321" }));
