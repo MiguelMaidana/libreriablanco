@@ -56,7 +56,7 @@ it.each([
   }, { status: falla ? 503 : 200 }));
   vi.stubGlobal("fetch", fetcher);
   const resultado = await buscarPagoPendienteMercadoPago("qa@example.com");
-  expect(resultado).toEqual(libera ? null : { tipo: "pago-pendiente", numeroPedido: "LB-99001", token });
+  expect(resultado).toEqual(libera ? null : { tipo: "pago-pendiente" });
   expect(mocks.rpc.mock.calls.some(([nombre]) => nombre === "mp_vencer_intento_sin_pago")).toBe(libera);
   expect(fetcher).toHaveBeenCalledTimes(cancelado || antiguo ? 1 : 0);
 });

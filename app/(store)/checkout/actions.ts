@@ -53,12 +53,12 @@ async function confirmarConControlPago(
   try {
     if (email.ok) {
       const pendiente = await buscarPagoPendienteMercadoPago(email.valor);
-      if (pendiente) return pendiente;
+      if (pendiente) return { tipo: "pago-pendiente" };
     }
     const pedido = await confirmarPedido(entrada, depsConAvisoPorMail, medio);
     // El bloqueo transaccional puede encontrar un intento abierto después de la consulta inicial.
     if (pedido.tipo === "error" && email.ok) {
-      return await buscarPagoPendienteMercadoPago(email.valor) ?? pedido;
+      if (await buscarPagoPendienteMercadoPago(email.valor)) return { tipo: "pago-pendiente" };
     }
     return pedido;
   } catch (error) {

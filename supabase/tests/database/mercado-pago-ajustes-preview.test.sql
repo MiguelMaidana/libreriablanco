@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(19);
 
 insert into public.customers(id, first_name, last_name, email, phone)
 values (md5('mp-preview-customer')::uuid, 'Cliente', 'Prueba', 'mp-preview@example.com', '1111111111');
@@ -59,9 +59,17 @@ end $$;
 select is((select count(*) from public.mp_pagos_abiertos_por_email('mp-preview-5@example.com')), 0::bigint,
   'Cancelado sin pago se libera antes de los 30 minutos');
 select is((select status from public.mp_pagos_abiertos_por_email('mp-preview-6@example.com')), 'approved',
-  'Cancelado con aprobación sigue bloqueando');
+  'La consulta privada conserva la aprobación para conciliar');
 select is((select status from public.mp_pagos_abiertos_por_email('mp-preview-7@example.com')), 'pending',
-  'Cancelado con pago en proceso sigue bloqueando');
+  'La consulta privada conserva el pago en proceso para conciliar');
+select ok(not public.mp_cliente_tiene_pago_abierto('mp-preview-6@example.com'), 'Cancelado aprobado no bloquea');
+select lives_ok($$
+  insert into public.orders(id, order_number, public_token, client_request_id, customer_id, status, payment_method,
+    subtotal, total, contact_first_name, contact_last_name, contact_email, contact_phone)
+  select gen_random_uuid(), 'LB-99610', gen_random_uuid(), gen_random_uuid(), customer_id, 'NEW', 'MERCADO_PAGO',
+    subtotal, total, contact_first_name, contact_last_name, contact_email, contact_phone
+  from public.orders where order_number='LB-99607'
+$$, 'Cancelado en proceso no bloquea otra compra');
 select is((select count(*) from public.mp_payment_incidents
   where incident_key in ('late_approval:99606', 'cancelled_pending:99607')), 2::bigint,
   'Ambos pagos generan incidencias sin duplicarlas');

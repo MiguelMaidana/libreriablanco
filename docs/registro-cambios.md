@@ -109,3 +109,9 @@ La causa fue que la solicitud no incluía `CondicionIVAReceptorId`, obligatorio 
 | Commit | Área | Problema detectado | Causa | Corrección | Verificación |
 |---|---|---|---|---|---|
 | Pendiente | Pedidos, arrepentimientos y devoluciones | Costaba identificar la cancelación, entender cómo registrar el cierre y consultar devoluciones hechas. | Acciones poco diferenciadas, confirmaciones del navegador, referencia sin ayuda y listado limitado a pendientes. | Cancelación destacada, diálogo accesible, ayuda de referencia e historial paginado por cierre. | Typecheck aprobado. Vitest, Playwright y build bloqueados por spawn EPERM. |
+
+## 2026-12-14 · Correcciones de revisión
+
+| Commit | Área | Problema detectado | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| Pendiente | Compra, Mercado Pago y administración | Instrucciones de doble pago, exposición del pedido por email, bloqueos indebidos, eventos mal procesados, alta sin permiso previo y listados incompletos. | Controles de medio, estado, permiso, firma y paginación insuficientes. | C-01/02/03/05/06/07/09/10/12/13/14/15. Aviso genérico, conciliación y contracargos por pago, permiso antes de Auth y lecturas por lotes. | Typecheck local. Pendientes suites, build, staging y QA cruzado con otra cuenta. |

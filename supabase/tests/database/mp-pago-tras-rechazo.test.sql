@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(31);
 insert into public.customers(id, first_name, last_name, email, phone)
 values (md5('mp-retry-customer')::uuid, 'Cliente', 'QA', 'mp-retry@example.com', '1111111111');
 insert into public.orders(id, order_number, public_token, client_request_id, customer_id, status, payment_method,
@@ -20,7 +20,13 @@ $$;
 
 set local role service_role;
 select pg_temp.pago(1,'9011','rejected');
+select * from public.mp_reservar_intento(md5('mp-retry-token-1')::uuid);
+select pg_temp.pago(1,'9010','approved',99);
+select ok(public.mp_cliente_tiene_pago_abierto('mp-retry-1@example.com'),'Importe inválido mantiene B abierto');
 select pg_temp.pago(1,'9012','approved');
+select is((select status from public.mp_payment_attempts where order_id=md5('mp-retry-order-1')::uuid
+  and attempt_number=2 and payment_id is null and resolved_at is not null),'failed','A aprobado directamente cierra B sin pago');
+select ok(not public.mp_cliente_tiene_pago_abierto('mp-retry-1@example.com'),'A aprobado libera el email');
 select pg_temp.pago(1,'9012','approved');
 select is((select status::text from public.orders where order_number='LB-99701'),'CONFIRMED','Confirma tras rechazo');
 select is((select count(*) from public.order_status_history where order_id=md5('mp-retry-order-1')::uuid
@@ -29,6 +35,10 @@ select pg_temp.pago(1,'9013','rejected');
 select pg_temp.pago(1,'9014','approved');
 select is((select payment_id from public.mp_payment_attempts where id=md5('mp-retry-attempt-1')::uuid),'9012','Ni rechazo ni segundo cobro desplazan al aprobado');
 select is((select status from public.mp_payment_incidents where incident_key='additional_payment:9014'),'additional_payment','Segundo aprobado adicional');
+
+select public.mp_registrar_pago('retry:9015:approved','9015',id::text,'approved',100,'ARS',null,0)
+  from public.mp_payment_attempts where order_id=md5('mp-retry-order-1')::uuid and attempt_number=2;
+select is((select kind from public.mp_payment_incidents where incident_key='late_approval:9015'),'late_approval','B aprobado tarde genera incidencia');
 
 select pg_temp.pago(2,'9021','rejected');
 select pg_temp.pago(2,'9022','pending');
@@ -50,6 +60,9 @@ select is((select kind from public.mp_payment_incidents where incident_key='late
 
 -- Estado persistido por la versión anterior de la RPC.
 select pg_temp.pago(5,'9051','rejected');
+select * from public.mp_reservar_intento(md5('mp-retry-token-5')::uuid);
+select public.mp_registrar_pago('retry:9053:pending','9053',id::text,'pending',100,'ARS',null,0)
+  from public.mp_payment_attempts where order_id=md5('mp-retry-order-5')::uuid and attempt_number=2;
 insert into public.mp_webhook_events(event_key,topic,resource_id,payment_reference,provider_status,order_id,attempt_id,outcome)
 values ('retry:9052:approved','payment','9052','9052','approved',md5('mp-retry-order-5')::uuid,md5('mp-retry-attempt-5')::uuid,'additional_payment');
 insert into public.mp_payment_incidents(order_id,attempt_id,incident_key,kind,provider_reference,status)
@@ -108,5 +121,6 @@ select pg_temp.pago(8,'9082','approved');
 select is((select payment_status from public.mp_estado_publico(md5('mp-retry-token-8')::uuid)),
   'approved','La página recibe el aprobado aunque el reintento posterior haya fallado');
 
+select is((select status from public.mp_payment_attempts where payment_id='9053'),'pending','A aprobado conserva B con pago asociado');
 select * from finish();
 rollback;

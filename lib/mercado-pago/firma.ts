@@ -24,7 +24,9 @@ function extraerPartesFirma(signature: string): { timestamp: string; digest: str
 export function verificarFirmaWebhookMercadoPago(entrada: EntradaFirmaWebhook): boolean {
   if (!entrada.claveHmac || !entrada.dataId || !entrada.requestId || !entrada.signature) return false;
   const partes = extraerPartesFirma(entrada.signature);
-  if (!partes) return false;
+  if (!partes || !/^(?:\d{10}|\d{13})$/.test(partes.timestamp)) return false;
+  const instante = Number(partes.timestamp) * (partes.timestamp.length === 10 ? 1000 : 1);
+  if (Math.abs(Date.now() - instante) > 300_000) return false;
 
   const manifiesto = "id:" + entrada.dataId.toLowerCase() + ";request-id:" + entrada.requestId + ";ts:" + partes.timestamp + ";";
   const esperado = createHmac("sha256", entrada.claveHmac).update(manifiesto).digest();

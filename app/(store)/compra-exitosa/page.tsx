@@ -44,9 +44,8 @@ export default async function CompraExitosaPage({ searchParams }: { searchParams
   const crudos = await searchParams;
   const token = primerValor(crudos.token).trim();
 
-  const [config, transferencia, pedido, estadoPago] = await Promise.all([
+  const [config, pedido, estadoPago] = await Promise.all([
     obtenerConfiguracionCompra(),
-    obtenerDatosTransferencia(),
     obtenerPedidoPorToken(token),
     obtenerEstadoPagoMercadoPago(token),
   ]);
@@ -57,7 +56,6 @@ export default async function CompraExitosaPage({ searchParams }: { searchParams
 
   const { numeroPedido, total } = pedido.data;
   const { numeroWhatsApp, proofTemplate, shippingTemplate, address, openingHours, pickupText } = config.data;
-  const urlComprobante = armarUrlWhatsApp(numeroWhatsApp, mensajeComprobante(proofTemplate, numeroPedido, total));
   const urlConsultaEnvio = armarUrlWhatsApp(numeroWhatsApp, mensajeConsultaEnvio(shippingTemplate, numeroPedido));
 
   if (estadoPago?.paymentMethod === "MERCADO_PAGO") {
@@ -85,6 +83,22 @@ export default async function CompraExitosaPage({ searchParams }: { searchParams
     );
   }
 
+  if (estadoPago.paymentMethod !== "BANK_TRANSFER") return <DatosNoDisponibles href="/tienda" />;
+  if (estadoPago.orderStatus !== "NEW") {
+    const cancelado = estadoPago.orderStatus === "CANCELLED";
+    if (!cancelado && estadoPago.orderStatus !== "CONFIRMED" && estadoPago.orderStatus !== "COMPLETED") {
+      return <DatosNoDisponibles href="/tienda" />;
+    }
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-8">
+        <h1 className="font-heading text-3xl font-bold">{cancelado ? "Pedido cancelado" : "Pago confirmado"}</h1>
+        <p className="mt-2">Número de pedido: <strong data-testid="numero-pedido">{numeroPedido}</strong></p>
+      </div>
+    );
+  }
+
+  const urlComprobante = armarUrlWhatsApp(numeroWhatsApp, mensajeComprobante(proofTemplate, numeroPedido, total));
+  const transferencia = await obtenerDatosTransferencia();
   if (!transferencia.ok) return <DatosNoDisponibles href="/tienda" />;
 
   return (

@@ -116,9 +116,33 @@ export function crearServicioMercadoPago(deps: DependenciasServicio) {
         return;
       }
       const incidencia = await deps.obtenerIncidencia(tema === "topic_claims_integration_wh" ? "claim" : "chargeback", recursoId);
+      if (tema === "topic_chargebacks_wh") {
+        const pagos = pagosDelContracargo(incidencia);
+        for (const payment_id of pagos) {
+          await deps.registrarIncidencia(tema, { ...incidencia, payment_id });
+        }
+        return;
+      }
       await deps.registrarIncidencia(tema, incidencia);
     },
   };
+}
+
+function pagosDelContracargo(incidencia: RecursoIncidenciaMercadoPago): (string | number)[] {
+  const ids = incidencia.payments === undefined
+    ? [incidencia.payment_id ?? (incidencia.resource === "payment" ? incidencia.resource_id : undefined)]
+    : incidencia.payments;
+  if (!Array.isArray(ids) || !ids.length) throw new Error("Contracargo sin pagos");
+  const pagos = new Map<string, string | number>();
+  for (const id of ids) {
+    const numeroValido = typeof id === "number" && Number.isSafeInteger(id) && id > 0;
+    const textoValido = typeof id === "string" && /^[1-9]\d*$/.test(id);
+    if (!numeroValido && !textoValido) {
+      throw new Error("Identificador de pago inválido");
+    }
+    pagos.set(String(id), id);
+  }
+  return [...pagos.values()];
 }
 
 function leerReserva(valor: unknown): ReservaDb | null {
@@ -232,13 +256,16 @@ function crearDependenciasReales(): DependenciasServicio {
       const pagoRelacionado = incidencia.payment_id ??
         (incidencia.resource === "payment" ? incidencia.resource_id : undefined);
       if (pagoRelacionado === undefined) throw new Error("La incidencia de Mercado Pago no identifica el pago asociado");
+      const estado = typeof incidencia.status === "string" && incidencia.status.trim()
+        ? incidencia.status.trim().toLowerCase() : "unknown";
+      const evento = tema + ":" + String(incidencia.id);
       const { error } = await admin.rpc("mp_registrar_incidencia", {
-        p_event_key: tema + ":" + String(incidencia.id),
+        p_event_key: tema === "topic_chargebacks_wh" ? evento + ":" + pagoRelacionado + ":" + estado : evento,
         p_topic: tema,
         p_incident_id: String(incidencia.id),
         p_payment_id: String(pagoRelacionado),
-        p_status: incidencia.status ?? "unknown",
-        // La forma oficial consultada no confirma un importe de contracargo. Se envía null hasta verificarla.
+        p_status: tema === "topic_chargebacks_wh" ? estado : incidencia.status ?? "unknown",
+        // El total del caso no acredita un reintegro individual.
         p_incident_amount: null,
         p_currency: null,
       });
@@ -261,14 +288,11 @@ export async function conciliarPedidoParaCancelacion(orderId: string): Promise<{
   const { data: order, error: orderError } = await admin.from("orders").select("id,payment_method").eq("id", orderId).maybeSingle();
   if (orderError) throw orderError;
   if (!order || order.payment_method !== "MERCADO_PAGO") return [];
-  const cliente = crearClienteMercadoPago();
-  const { data: rows, error } = await admin.from("mp_payment_attempts").select("id,status,payment_id").eq("order_id", orderId).order("id");
+  const { data: rows, error } = await admin.from("mp_payment_attempts")
+    .select("id,status,payment_id,created_at,updated_at").eq("order_id", orderId).order("id");
   if (error) throw error;
-  for (const row of rows ?? []) {
-    const ids = new Set(await cliente.buscarPagosPorReferencia(row.id));
-    if (row.payment_id) ids.add(row.payment_id);
-    for (const id of ids) await crearServicioMercadoPago(crearDependenciasReales()).procesarWebhook("payment", id);
-  }
+  const conciliar = crearConciliador(admin, true);
+  for (const row of rows ?? []) await conciliar(row);
   const { data: current, error: currentError } = await admin.from("mp_payment_attempts").select("id,status,payment_id").eq("order_id", orderId).order("id");
   if (currentError) throw currentError;
   if ((current ?? []).some((row) => ["creating", "pending", "uncertain"].includes(row.status))) throw new Error("mp_conciliacion_pendiente");
@@ -312,7 +336,7 @@ type IntentoConciliable = {
   payment_id: string | null;
 };
 
-type IntentoAbierto = IntentoConciliable & { order_number: string; public_token: string };
+type IntentoAbierto = IntentoConciliable & { cancelled: boolean };
 
 function puedeVencer(intento: IntentoConciliable): boolean {
   return (intento.status === "creating" || intento.status === "pending" || intento.status === "uncertain") &&
@@ -335,11 +359,15 @@ export async function conciliarIntentoMercadoPago(
   }
 }
 
-function crearConciliador(admin: ReturnType<typeof crearClienteAdmin>) {
+function crearConciliador(admin: ReturnType<typeof crearClienteAdmin>, incluirPagoGuardado = false) {
   const cliente = crearClienteMercadoPago();
   const servicio = crearServicioMercadoPago(crearDependenciasReales());
   return (intento: IntentoConciliable) => conciliarIntentoMercadoPago(intento, {
-    buscarPagos: cliente.buscarPagosPorReferencia,
+    async buscarPagos(referencia) {
+      const ids = new Set(await cliente.buscarPagosPorReferencia(referencia));
+      if (incluirPagoGuardado && intento.payment_id) ids.add(intento.payment_id);
+      return [...ids];
+    },
     procesarPago: (id) => servicio.procesarWebhook("payment", id),
     async vencer(id, actualizado) {
       const { error } = await admin.rpc("mp_vencer_intento_sin_pago", {
@@ -410,15 +438,7 @@ export async function buscarPagoPendienteMercadoPago(email: string): Promise<Pag
     }
     abiertos = await leerAbiertos();
   }
-  const abierto = abiertos[0];
-  if (!abierto) return null;
-  const resultado: PagoPendienteMercadoPago = {
-    tipo: "pago-pendiente", numeroPedido: abierto.order_number, token: abierto.public_token,
-  };
-  if (abierto.cancelled && abierto.payment_id && (abierto.status === "pending" || abierto.status === "approved")) {
-    resultado.pedidoCancelado = true;
-  }
-  return resultado;
+  return abiertos.some((intento) => !intento.cancelled) ? { tipo: "pago-pendiente" } : null;
 }
 
 export async function procesarWebhookMercadoPago(

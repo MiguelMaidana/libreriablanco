@@ -51,6 +51,7 @@ export type RecursoIncidenciaMercadoPago = {
   id: string | number;
   status?: string;
   payment_id?: string | number;
+  payments?: (string | number)[];
   resource?: string;
   resource_id?: string | number;
   /** El esquema de importe del recurso no está confirmado, por eso no se acepta como evidencia. */
@@ -70,8 +71,5 @@ export type ResultadoInicioPagoMercadoPago =
 
 export type PagoPendienteMercadoPago = {
   tipo: "pago-pendiente";
-  numeroPedido: string;
-  token: string;
-  pedidoCancelado?: true;
 };
 export type ResultadoConfirmacionTransferencia = import("./pedidos").ResultadoCheckout | PagoPendienteMercadoPago;

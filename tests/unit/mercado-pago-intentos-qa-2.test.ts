@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 it.each(["vacio", "error", "approved", "charged_back"])(
-  "QA vuelta 2: conserva el dinero y el aviso al consultar aprobado cancelado (%s)",
+  "QA vuelta 2: conserva el dinero y libera el email al consultar aprobado cancelado (%s)",
   async (respuesta) => {
     let abierto = true;
     mocks.rpc.mockImplementation(async (nombre: string, args: Record<string, unknown>) => {
@@ -54,9 +54,7 @@ it.each(["vacio", "error", "approved", "charged_back"])(
     const resultado = await buscarPagoPendienteMercadoPago("qa@example.com");
     expect(fetcher).toHaveBeenCalledTimes(conPago ? 2 : 1);
     expect(mocks.rpc.mock.calls.some(([nombre]) => nombre === "mp_vencer_intento_sin_pago")).toBe(false);
-    expect(resultado).toEqual(respuesta === "charged_back" ? null : {
-      tipo: "pago-pendiente", numeroPedido: "LB-99002", token, pedidoCancelado: true,
-    });
+    expect(resultado).toBeNull();
     if (conPago) expect(mocks.rpc).toHaveBeenCalledWith("mp_registrar_pago", expect.objectContaining({
       p_payment_id: "990002", p_status: respuesta,
     }));
@@ -73,7 +71,6 @@ it.each([null, "", "javascript:alert(1)", "+54 11 5555 0123"])(
   "QA vuelta 2: WhatsApp inválido (%s) deriva a contacto sin enlace externo",
   (numeroWhatsApp) => {
     const html = renderToStaticMarkup(createElement(AvisoPagoEnCurso, {
-      pago: { tipo: "pago-pendiente", numeroPedido: "LB-99002", token, pedidoCancelado: true },
       numeroWhatsApp, plantillaGeneral: "Consulta",
     }));
     expect(html).toContain('href="/contacto"');
@@ -83,17 +80,16 @@ it.each([null, "", "javascript:alert(1)", "+54 11 5555 0123"])(
   },
 );
 
-it("QA vuelta 2: codifica la plantilla y el pedido sin enviar el token público por WhatsApp", () => {
+it("QA vuelta 2: codifica la plantilla sin enviar el pedido ni el token público por WhatsApp", () => {
   const plantilla = 'Hola & consulta #1?\n<script>alert("prueba")</script>';
   const html = renderToStaticMarkup(createElement(AvisoPagoEnCurso, {
-    pago: { tipo: "pago-pendiente", numeroPedido: "LB-99002", token, pedidoCancelado: true },
     numeroWhatsApp: "541155550123", plantillaGeneral: plantilla,
   }));
   const enlaces = [...html.matchAll(/href="([^"]+)"/g)].map((enlace) => enlace[1]);
   const whatsapp = new URL(enlaces.find((enlace) => enlace.startsWith("https://wa.me/"))!);
   expect(whatsapp.hostname).toBe("wa.me");
   expect(whatsapp.pathname).toBe("/541155550123");
-  expect(whatsapp.searchParams.get("text")).toBe(plantilla + "\nPedido LB-99002");
+  expect(whatsapp.searchParams.get("text")).toBe(plantilla);
   expect(whatsapp.toString()).not.toContain(token);
   expect(html).not.toContain("<script>");
   expect(html).toContain('target="_blank" rel="noopener noreferrer"');

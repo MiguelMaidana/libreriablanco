@@ -35,20 +35,20 @@ const pendiente = { tipo: "pago-pendiente", numeroPedido: "LB-1015", token: "ped
 beforeEach(() => vi.resetAllMocks());
 
 it.each([confirmarPedidoAction, iniciarPagoMercadoPagoAction])(
-  "devuelve solo el número y token del pago en curso para el email validado",
+  "omite número y token del pago en curso para el email validado",
   async (accion) => {
     mocks.pendiente.mockResolvedValue(pendiente);
-    await expect(accion({ email: " CLIENTE@example.com " })).resolves.toEqual(pendiente);
+    await expect(accion({ email: " CLIENTE@example.com " })).resolves.toEqual({ tipo: "pago-pendiente" });
     expect(mocks.pendiente).toHaveBeenCalledWith("cliente@example.com");
     expect(mocks.confirmar).not.toHaveBeenCalled();
     expect(mocks.iniciar).not.toHaveBeenCalled();
   },
 );
 
-it("recupera el pedido en curso si el bloqueo transaccional aparece después de la consulta", async () => {
+it.each([confirmarPedidoAction, iniciarPagoMercadoPagoAction])("oculta el pedido ante conflicto transaccional", async (accion) => {
   mocks.pendiente.mockResolvedValueOnce(null).mockResolvedValueOnce(pendiente);
   mocks.confirmar.mockResolvedValue({ tipo: "error" });
-  await expect(confirmarPedidoAction({ email: "cliente@example.com" })).resolves.toEqual(pendiente);
+  await expect(accion({ email: "cliente@example.com" })).resolves.toEqual({ tipo: "pago-pendiente" });
 });
 
 it("muestra el retiro para un pago aprobado de Mercado Pago sin instrucciones de transferencia", async () => {
