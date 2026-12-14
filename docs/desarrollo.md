@@ -280,3 +280,15 @@ Ambientes, bases, variables por ambiente, reglas para no romper producción y op
 ## Pendientes para producción
 
 El pase requiere ARCA productivo (certificado y punto de venta web services propio), Mercado Pago real, Resend verificado y activación de correo al cliente, plan de migraciones y traslado de datos, revisión jurídica de textos, Data Fiscal real, AAIP, aprobación contable de comprobantes/otros tributos/domicilio del receptor A y cotejo de feriados 2027. Ver [Infraestructura](infraestructura.md#pendientes-para-producción). Las pruebas locales no reemplazan esa preparación.
+
+## Capturas de pantalla (documentación y video)
+
+Las capturas de `docs/capturas/` se regeneran con datos ficticios, solo en la base local:
+
+1. `pnpm exec supabase db reset` (carga `supabase/seed.sql`).
+2. `docker exec -i supabase_db_libreria-blanco psql -U postgres -v ON_ERROR_STOP=1 -q < supabase/capturas/datos-demo.sql`
+   (pedidos en distintos estados, facturas A y B simuladas, marca en caja, devolución, arrepentimiento y queja).
+3. `pnpm build` y `pnpm exec playwright test -c playwright.capturas.config.ts` (servidor de producción, idioma es-AR,
+   CUIT y punto de venta de ejemplo para la vista previa; no llama a ARCA ni envía correos).
+
+El script no limpia la base: es de demostración. Para volver a los tests, repetir el paso 1.
