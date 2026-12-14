@@ -304,7 +304,7 @@ test("ORD-UI-06: permiso de solo lectura oculta acciones y campos privados", asy
   await expect(page.getByRole("heading", { name: "Datos fiscales informados al comprar" })).toBeVisible();
   await expect(page.getByText("Tipo de documento: CUIT")).toBeVisible();
   await expect(page.getByText("Número de documento: 20304050607")).toBeVisible();
-  await expect(page.getByText("Condición frente al IVA: RESPONSABLE_INSCRIPTO")).toBeVisible();
+  await expect(page.getByText("Condición frente al IVA: Responsable inscripto")).toBeVisible();
   await expect(page.getByText("Razón social: Cliente Fiscal E2E")).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "IVA histórico" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "10.5%" })).toBeVisible();
