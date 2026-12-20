@@ -333,12 +333,16 @@ export async function listarPedidosCliente(customerId: string, pagina = 1): Prom
 
 export async function leerConfiguracionAdmin(): Promise<ConfiguracionAdmin> {
   const admin = crearClienteAdmin();
-  const { data, error } = await admin.from("settings").select("version,store_name,branch_name,address,phone,email,opening_hours,facebook_url,instagram_url,whatsapp_number,whatsapp_general_template,pickup_text,whatsapp_proof_template,whatsapp_shipping_template,transfer_alias,transfer_cbu,transfer_holder,transfer_bank,transfer_instructions,purchase_enabled,hero_title,hero_subtitle,hero_button_text,hero_button_href").eq("id", 1).single();
+  const { data, error } = await admin.from("settings").select("version,store_name,branch_name,address,phone,email,opening_hours,facebook_url,instagram_url,whatsapp_number,chilavert_branch_name,chilavert_address,chilavert_phone,chilavert_opening_hours,chilavert_whatsapp_number,murguiondo_maps_url,chilavert_maps_url,whatsapp_general_template,pickup_text,whatsapp_proof_template,whatsapp_shipping_template,transfer_alias,transfer_cbu,transfer_holder,transfer_bank,transfer_instructions,purchase_enabled,hero_title,hero_subtitle,hero_button_text,hero_button_href").eq("id", 1).single();
   if (error || !data) throw new Error(`No se pudo leer la configuración (${error?.code ?? "sin fila"})`);
   const d = data as Record<string, unknown>;
   return { version: Number(d.version), storeName: String(d.store_name), branchName: d.branch_name as string | null, address: d.address as string | null,
     phone: d.phone as string | null, email: d.email as string | null, openingHours: d.opening_hours as string | null, facebookUrl: d.facebook_url as string | null,
-    instagramUrl: d.instagram_url as string | null, whatsappNumber: d.whatsapp_number as string | null, whatsappGeneralTemplate: String(d.whatsapp_general_template), pickupText: String(d.pickup_text),
+    instagramUrl: d.instagram_url as string | null, whatsappNumber: d.whatsapp_number as string | null,
+    chilavertBranchName: d.chilavert_branch_name as string | null, chilavertAddress: d.chilavert_address as string | null,
+    chilavertPhone: d.chilavert_phone as string | null, chilavertOpeningHours: d.chilavert_opening_hours as string | null,
+    chilavertWhatsappNumber: d.chilavert_whatsapp_number as string | null, murguiondoMapsUrl: d.murguiondo_maps_url as string | null,
+    chilavertMapsUrl: d.chilavert_maps_url as string | null, whatsappGeneralTemplate: String(d.whatsapp_general_template), pickupText: String(d.pickup_text),
     whatsappProofTemplate: String(d.whatsapp_proof_template), whatsappShippingTemplate: String(d.whatsapp_shipping_template), transferAlias: d.transfer_alias as string | null,
     transferCbu: d.transfer_cbu as string | null, transferHolder: d.transfer_holder as string | null, transferBank: d.transfer_bank as string | null,
     transferInstructions: d.transfer_instructions as string | null, purchaseEnabled: Boolean(d.purchase_enabled), heroTitle: d.hero_title as string | null,

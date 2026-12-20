@@ -442,9 +442,9 @@ export function FormularioCheckout({
 
         <section aria-labelledby="titulo-retiro" className="rounded-lg border border-border bg-card p-4">
           <h2 id="titulo-retiro" className="font-heading text-lg font-bold">
-            Retiro en el local
+            Retiro en Sucursal Murguiondo
           </h2>
-          {address ? <p className="mt-2 text-sm">{address}</p> : null}
+          <p className="mt-2 text-sm">Retiro en Sucursal Murguiondo{address?.trim() ? ` — ${address.trim()}` : ""}</p>
           {openingHours ? <p className="text-sm text-muted-foreground">{openingHours}</p> : null}
           <p className="mt-2 text-sm text-muted-foreground">{pickupText}</p>
           {urlConsultaEnvio ? (

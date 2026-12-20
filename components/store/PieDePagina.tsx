@@ -26,7 +26,11 @@ export function PieDePagina({ config,legal }: { legal?:Identidad|null; config: C
   const hrefTel = hrefTelefono(telefono);
   const facebook = urlHttpsSegura(config?.facebook_url);
   const instagram = urlHttpsSegura(config?.instagram_url);
-  const hayContacto = Boolean(config?.address || telefono || config?.opening_hours);
+  const direccionChilavert = config?.chilavert_address?.trim() || null;
+  const nombreChilavert = config?.chilavert_branch_name?.trim() || null;
+  // Chilavert solo se publica con nombre y dirección; nunca se presenta como retiro.
+  const mostrarChilavert = Boolean(nombreChilavert && direccionChilavert);
+  const hayContacto = Boolean(config?.address || telefono || config?.opening_hours || mostrarChilavert);
   const hayRedes = Boolean(facebook || instagram);
 
   return (
@@ -55,7 +59,12 @@ export function PieDePagina({ config,legal }: { legal?:Identidad|null; config: C
           <div>
             <p className="font-heading font-semibold">Contacto</p>
             <ul className="mt-3 space-y-2 text-sm text-background/80">
-              {config?.address ? <li>{config.address}</li> : null}
+              {config?.address ? (
+                <li>
+                  <span className="block font-medium text-background">{config.branch_name} · sucursal central</span>
+                  {config.address}
+                </li>
+              ) : null}
               {telefono ? (
                 <li>
                   {hrefTel ? (
@@ -68,6 +77,12 @@ export function PieDePagina({ config,legal }: { legal?:Identidad|null; config: C
                 </li>
               ) : null}
               {config?.opening_hours ? <li>{config.opening_hours}</li> : null}
+              {mostrarChilavert ? (
+                <li>
+                  <span className="block font-medium text-background">{nombreChilavert}</span>
+                  {direccionChilavert}
+                </li>
+              ) : null}
             </ul>
           </div>
         ) : null}

@@ -1,6 +1,7 @@
 import { validarDocumento, validarEmail, validarTelefono, validarTexto, validarTextoOpcional, validarTextoOpcionalMultilinea, validarUuid, esObjeto } from "@/lib/validations/campos";
 import type { DatosFiscalesClienteAdmin, EstadoPedidoAdmin, FiltroArrepentimientos, FiltroPedidos } from "@/types/admin-pedidos";
 import { esNumeroWhatsApp } from "@/utils/whatsapp";
+import { esUrlMapsValida, normalizarUrlMaps } from "@/utils/maps";
 import type { ResultadoValidacion } from "@/lib/validations/admin";
 import type { CondicionFiscal, TipoDocumento } from "@/types/pedidos";
 
@@ -162,11 +163,20 @@ export function validarSeccionConfiguracion(entrada: unknown): ResultadoValidaci
   const bruto = entrada.datos;
   const datos: DatosSeccionConfiguracion = {};
   if (seccion === "contacto") {
-    for (const clave of ["storeName", "branchName", "address", "phone", "email", "openingHours", "facebookUrl", "instagramUrl", "whatsappNumber"] as const) {
-      datos[clave] = textoSeccion(bruto, clave, clave, clave === "address" || clave === "openingHours" ? 500 : 180, errores, clave === "address" || clave === "openingHours");
+    for (const clave of ["storeName", "branchName", "address", "phone", "email", "openingHours", "facebookUrl", "instagramUrl", "whatsappNumber", "chilavertBranchName", "chilavertAddress", "chilavertPhone", "chilavertOpeningHours", "chilavertWhatsappNumber"] as const) {
+      const multilinea = ["address", "openingHours", "chilavertAddress", "chilavertOpeningHours"].includes(clave);
+      datos[clave] = textoSeccion(bruto, clave, clave, multilinea ? 500 : 180, errores, multilinea);
+    }
+    if (datos.address === null) errores.address = "Ingresá la dirección de la sucursal central.";
+    for (const clave of ["murguiondoMapsUrl", "chilavertMapsUrl"] as const) {
+      const valor = normalizarUrlMaps(typeof bruto[clave] === "string" ? bruto[clave] : null);
+      datos[clave] = valor;
+      if (valor && !esUrlMapsValida(valor)) errores[clave] = "Ingresá un enlace seguro de Google Maps válido.";
     }
     if (datos.storeName === null) errores.storeName = "Ingresá el nombre del comercio.";
     const whatsappNumber = datos.whatsappNumber;
+    const chilavertWhatsapp = datos.chilavertWhatsappNumber;
+    if (typeof chilavertWhatsapp === "string" && chilavertWhatsapp && !esNumeroWhatsApp(chilavertWhatsapp)) errores.chilavertWhatsappNumber = "Ingresá un WhatsApp con código de país y solo números.";
     if (typeof whatsappNumber === "string" && whatsappNumber && !esNumeroWhatsApp(whatsappNumber)) errores.whatsappNumber = "Ingresá un WhatsApp con código de país y solo números.";
     const emailValue = datos.email;
     if (typeof emailValue === "string" && emailValue) {

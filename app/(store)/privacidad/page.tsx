@@ -36,6 +36,9 @@ export default async function Privacidad() {
         sus propias condiciones. No recibimos los datos de tu tarjeta. Comunicamos a ARCA los datos
         necesarios para facturar. Si usás WhatsApp, el intercambio pasa por ese servicio.
       </p>
+      <p>
+        Al cargar el mapa embebido en la página de Contacto, Google Maps recibe datos de conexión del visitante.
+      </p>
       <h2>Almacenamiento en tu dispositivo</h2>
       <p>
         El carrito se conserva en el almacenamiento local del navegador. Borrar los datos del sitio

@@ -95,3 +95,30 @@ it.each(["BANK_TRANSFER", "MERCADO_PAGO"] as const)("M-01 y M-02 idioma y saludo
   expect(interno.text).toContain("maría josé péRez");
   expect(datos.nombre).toBe("maría josé");
 });
+
+describe("retiro en Sucursal Murguiondo (correo al cliente)", () => {
+  const direccionConHtml = "Calle <b>1</b> & Co (ejemplo)";
+
+  it.each(["BANK_TRANSFER", "MERCADO_PAGO"] as const)("retiro al cliente: texto aprobado y dirección escapada en HTML y texto (%s)", medioPago => {
+    const mail = crearEmailPedido({ ...pedido, medioPago }, { ...config, address: direccionConHtml }, "cliente");
+    expect(mail.text).toContain(`Retiro en Sucursal Murguiondo — ${direccionConHtml}`);
+    expect(mail.html).toContain("Retiro en Sucursal Murguiondo — Calle &lt;b&gt;1&lt;/b&gt; &amp; Co (ejemplo)");
+    expect(mail.html).not.toContain("<b>1</b>");
+  });
+
+  it.each(["BANK_TRANSFER", "MERCADO_PAGO"] as const)("retiro sin dirección: dice exactamente «Retiro en Sucursal Murguiondo» sin guion colgante (%s)", medioPago => {
+    for (const address of [null, "", "   "]) {
+      const mail = crearEmailPedido({ ...pedido, medioPago }, { ...config, address }, "cliente");
+      for (const salida of [mail.text, mail.html]) {
+        expect(salida).toContain("Retiro en Sucursal Murguiondo");
+        expect(salida).not.toMatch(/Retiro en Sucursal Murguiondo\s*—/);
+      }
+    }
+  });
+
+  it.each(["BANK_TRANSFER", "MERCADO_PAGO"] as const)("sin Chilavert en el correo al cliente (%s)", medioPago => {
+    const mail = crearEmailPedido({ ...pedido, medioPago }, { ...config, address: "Calle Uno 1 (ejemplo)" }, "cliente");
+    expect(mail.html).not.toMatch(/chilavert/i);
+    expect(mail.text).not.toMatch(/chilavert/i);
+  });
+});

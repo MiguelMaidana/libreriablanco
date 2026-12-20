@@ -126,7 +126,7 @@ test.describe("CA-05, CA-06 y CA-10 compra completa", () => {
     await expect(transferencia).toContainText(TRANSFERENCIA_EJEMPLO.bank);
     await expect(transferencia).toContainText(TRANSFERENCIA_EJEMPLO.instructions);
 
-    const retiro = page.getByRole("region", { name: "Retiro en el local" });
+    const retiro = page.getByRole("region", { name: "Retiro en Sucursal Murguiondo" });
     await expect(retiro).toContainText(SETTINGS_EJEMPLO.address);
     await expect(retiro).toContainText(SETTINGS_EJEMPLO.openingHours);
     await expect(retiro).toContainText(TEXTOS_COMPRA.textoRetiro);
@@ -526,7 +526,7 @@ test.describe("CA-11 y CA-12 datos de transferencia y textos configurables", () 
       await page.goto(`/compra-exitosa?token=${token}`);
       const comprobante = page.getByRole("link", { name: "Enviar comprobante por WhatsApp" });
       expect(textoDeWhatsApp(await comprobante.getAttribute("href"))).toBe(`Comprobante del pedido ${numero} por ${total} (prueba)`);
-      const retiro = page.getByRole("region", { name: "Retiro en el local" });
+      const retiro = page.getByRole("region", { name: "Retiro en Sucursal Murguiondo" });
       await expect(retiro).toContainText("Texto de retiro de prueba");
       const envio = retiro.getByRole("link", { name: "Consultanos por WhatsApp" });
       expect(textoDeWhatsApp(await envio.getAttribute("href"))).toBe(`Consulta de envío de prueba (pedido ${numero})`);

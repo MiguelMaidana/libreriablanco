@@ -78,6 +78,7 @@ export default defineConfig({
             "**/mercado-pago-admin.spec.ts",
             "**/cancelaciones-devoluciones.spec.ts",
             "**/sin-configuracion.spec.ts",
+            "**/sucursales-informativas.spec.ts",
           ],
         },
         {
@@ -161,6 +162,8 @@ export default defineConfig({
           "notificaciones-mail",
           "notificaciones-mail-concurrencia",
           "cumplimiento-legal",
+          // Escribe `settings` (sucursales y enlaces de Maps): serie, con servidor propio (E2E_FRESH_SERVER=1).
+          "sucursales-informativas",
         ].map((spec, indice, specs) => ({
           name: `mutaciones-${spec}`,
           use: { ...devices["Desktop Chrome"] },

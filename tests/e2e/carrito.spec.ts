@@ -131,7 +131,7 @@ test.describe("CA-04 /checkout (sin enviar)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Finalizar compra");
 
     await expect(page.getByLabel(/direcci[oó]n/i)).toHaveCount(0);
-    const retiro = page.getByRole("region", { name: "Retiro en el local" });
+    const retiro = page.getByRole("region", { name: "Retiro en Sucursal Murguiondo" });
     await expect(retiro).toContainText(SETTINGS_EJEMPLO.address);
     await expect(retiro).toContainText(SETTINGS_EJEMPLO.openingHours);
     await expect(retiro).toContainText(TEXTOS_COMPRA.textoRetiro);

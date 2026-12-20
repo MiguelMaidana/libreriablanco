@@ -75,6 +75,13 @@ export type ConfiguracionAdmin = {
   facebookUrl: string | null;
   instagramUrl: string | null;
   whatsappNumber: string | null;
+  chilavertBranchName: string | null;
+  chilavertAddress: string | null;
+  chilavertPhone: string | null;
+  chilavertOpeningHours: string | null;
+  chilavertWhatsappNumber: string | null;
+  murguiondoMapsUrl: string | null;
+  chilavertMapsUrl: string | null;
   whatsappGeneralTemplate: string;
   pickupText: string;
   whatsappProofTemplate: string;
