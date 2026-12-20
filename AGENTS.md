@@ -7,7 +7,7 @@
 > Esta seccion se copia tal cual en el AGENTS.md del proyecto. La leen Claude (via `CLAUDE.md` -> `@AGENTS.md`),
 > Codex y GitHub Copilot al abrir cada sesion.
 
-Este repo usa el **TSOFT AI Dev Kit v5**: desarrollo con agentes y aprobacion humana en cada paso.
+Este repo usa el **TSOFT AI Dev Kit v6**: desarrollo con agentes y aprobacion humana en cada paso.
 
 - **Paso 0 - relevar la feature:** skill `relevar-feature` -> `docs-features/<feature>/task.md` aprobado.
   (Claude `/relevar-feature <f>` · Codex `$relevar-feature <f>` · Copilot: agente `tsoft-dev`).
@@ -40,6 +40,19 @@ Reglas que valen en cualquier sesion de este repo, aunque no se use el orquestad
    Si el gate frena, se corrige el codigo o se avisa.
 7. **Un permiso negado no se rodea:** no se reintenta el comando con variantes (otro formato, otro shell, encadenado,
    envuelto en `node -e` o en un script). A la segunda negativa se frena y se explica que permiso hace falta.
+8. **El QA es cruzado:** lo hace otro agente o cuenta que el desarrollo, en sesion limpia y contra la task (no contra los
+   tests del desarrollador). Los tests que escribe el QA son del QA: el desarrollador no los cambia.
+9. **Regresion completa antes de integrar, por chica que sea la correccion:** `node tsoft-kit/scripts/regresion.mjs correr`
+   (en primer plano, todas las tandas; la configuracion en `tsoft-dev/regresion/config.json` la arma `regresion.mjs detectar`
+   y la revisa una persona).
+10. **Correcciones despues de integrar = modo ajuste:** `node tsoft-kit/scripts/ajuste.mjs nuevo <id> ...` (problema, causa,
+    correccion, QA cruzado, regresion sobre el commit y entrada en `docs/registro-cambios.md`). Si cambia alcance, modelo de
+    datos, contratos externos o permisos, no es un ajuste: vuelve al flujo completo.
+11. **El plan firmado no se edita:** el desarrollador escribe solo en «## Ejecucion» de `design.md`; cualquier otro cambio
+    necesita una firma nueva del IA Maker.
+12. **Datos y entorno de prueba:** nadie resetea una base sin preguntarle al IA Maker (puede tener su revision manual).
+    Los E2E se ejecutan antes de entregar; si no se pudieron correr, se declaran "E2E NO EJECUTADOS". Cada corrida limpia
+    solo los datos que creo.
 
 ---
 
@@ -221,6 +234,8 @@ No configurado: pendiente de decision del IA Maker (skill `tsoft-quality-gate-ts
 ## Lo que nunca se debe hacer
 
 - No commitear ni documentar tokens, passwords, connection strings, hosts privados o datos reales.
+- Datos reales de clientes o personas (razon social, CUIT, domicilios, mails) solo en la configuracion del ambiente; en
+  codigo, tests y documentacion van datos de ejemplo marcados "(ejemplo)".
 - No modificar contratos publicos de request/response como efecto secundario de otra feature.
 - No separar tienda y admin en dos aplicaciones, ni crear microservicios o un backend aparte.
 - No exponer `SUPABASE_SERVICE_ROLE_KEY` ni claves de Mercado Pago/ARCA en el cliente; no llamar a ARCA desde el navegador. La service role solo se nombra en `lib/supabase/admin.ts` y nunca la importa un Client Component.
