@@ -45,9 +45,18 @@ describe("validaciones del backoffice de pedidos", () => {
   });
 
   it("valida mensajes, marcadores, CBU, URL segura y secciones de compra independientes", () => {
-    const base = { version: 2, datos: { storeName: "Librería", branchName: "Centro", address: "", phone: "", email: "", openingHours: "", facebookUrl: "https://example.test/fb", instagramUrl: "", whatsappNumber: "5491155551234" } };
+    const base = { version: 2, datos: { storeName: "Librería", branchName: "Centro", address: "Av. Ejemplo 123 (ejemplo)", phone: "", email: "", openingHours: "", facebookUrl: "https://example.test/fb", instagramUrl: "", whatsappNumber: "5491155551234" } };
     expect(validarSeccionConfiguracion({ ...base, seccion: "contacto" }).ok).toBe(true);
     expect(validarSeccionConfiguracion({ ...base, seccion: "contacto", datos: { ...base.datos, facebookUrl: "javascript:alert(1)" } }).ok).toBe(false);
+    expect(validarSeccionConfiguracion({ ...base, seccion: "contacto", datos: { ...base.datos, address: "   " } })).toMatchObject({ ok: false, errores: { address: expect.any(String) } });
+    expect(validarSeccionConfiguracion({ ...base, seccion: "contacto", datos: { ...base.datos, murguiondoMapsUrl: " HTTPS://WWW.GOOGLE.COM/maps/place/ejemplo " } }))
+      .toMatchObject({ ok: true, datos: { datos: { murguiondoMapsUrl: "https://www.google.com/maps/place/ejemplo" } } });
+    for (const url of ["https://www.google.com/maps/place/ejemplo", "https://maps.app.goo.gl/codigoEjemplo"]) {
+      expect(validarSeccionConfiguracion({ ...base, seccion: "contacto", datos: { ...base.datos, chilavertMapsUrl: url } }).ok).toBe(true);
+    }
+    for (const url of ["https://nombre@www.google.com/maps/place/ejemplo", "https://www.google.com:444/maps/place/ejemplo", "http://www.google.com/maps/place/ejemplo", "https://www.google.com.evil/maps/place/ejemplo", "https://www.google.com/search?q=ejemplo", "javascript:alert(1)"]) {
+      expect(validarSeccionConfiguracion({ ...base, seccion: "contacto", datos: { ...base.datos, murguiondoMapsUrl: url } }).ok, url).toBe(false);
+    }
     const mensajes = { whatsappGeneralTemplate: "Hola", pickupText: "Retiro", whatsappProofTemplate: "Pedido {pedido} · {total}", whatsappShippingTemplate: "Consulta" };
     expect(validarSeccionConfiguracion({ version: 1, seccion: "mensajes", datos: mensajes }).ok).toBe(true);
     expect(validarSeccionConfiguracion({ version: 1, seccion: "mensajes", datos: { ...mensajes, whatsappProofTemplate: "{unknown}" } }).ok).toBe(false);

@@ -68,7 +68,8 @@ export function crearEmailPedido(pedido: PedidoMail, config: ConfiguracionComerc
   const nombre = `${pedido.nombre} ${pedido.apellido}`.trim();
   const link = audiencia === "interno" ? enlacePedido(pedido) : null;
   const transferencia = pedido.medioPago === "BANK_TRANSFER";
-  const retiro = ["Mercado Pago procesa el pago. Coordiná el retiro una vez aprobado.", config.address ?? "", config.openingHours ?? ""].filter(Boolean);
+  const direccionRetiro = config.address?.trim() ? `Retiro en Sucursal Murguiondo — ${config.address.trim()}` : "Retiro en Sucursal Murguiondo";
+  const retiro = ["Mercado Pago procesa el pago. Coordiná el retiro una vez aprobado.", direccionRetiro, config.openingHours ?? ""].filter(Boolean);
   const whatsapp = audiencia === "cliente" && transferencia ? enlaceWhatsApp(config, pedido) : null;
   const saludo = nombre.replace(/(^|\s)\p{L}/gu, (inicial) => inicial.toLocaleUpperCase("es-AR"));
   const heading = audiencia === "interno" ? `Nuevo pedido ${pedido.numero}` : `Gracias por tu compra, ${saludo}`;
@@ -77,7 +78,7 @@ export function crearEmailPedido(pedido: PedidoMail, config: ConfiguracionComerc
     <h2 style="font-size:16px;color:#dc2626">Datos para transferir</h2>
     <p>${[config.transferBank, config.transferAlias ? `Alias: ${config.transferAlias}` : null, config.transferCbu ? `CBU/CVU: ${config.transferCbu}` : null, config.transferHolder ? `Titular: ${config.transferHolder}` : null, config.transferInstructions].filter((valor): valor is string => valor !== null).map(escaparHtml).join("<br>") || "La librería te compartirá los datos para transferir."}</p>
     <h2 style="font-size:16px;color:#dc2626">Comprobante y retiro</h2>
-    <p>Enviá el comprobante por WhatsApp para coordinar el retiro.${whatsapp ? ` <a href="${escaparHtml(whatsapp)}">Enviar comprobante por WhatsApp</a>` : ""}<br>${escaparHtml(config.address ?? "")}<br>${escaparHtml(config.openingHours ?? "")}<br>${escaparHtml(textoComercio(config.pickupText, pedido))}</p>`;
+    <p>Enviá el comprobante por WhatsApp para coordinar el retiro.${whatsapp ? ` <a href="${escaparHtml(whatsapp)}">Enviar comprobante por WhatsApp</a>` : ""}<br>${escaparHtml(direccionRetiro)}<br>${escaparHtml(config.openingHours ?? "")}<br>${escaparHtml(textoComercio(config.pickupText, pedido))}</p>`;
   const base = audiencia === "cliente" ? urlBase() : null;
   const legales = base ? [
     ["Términos y condiciones",new URL("/terminos-y-condiciones",base).href],
@@ -88,7 +89,7 @@ export function crearEmailPedido(pedido: PedidoMail, config: ConfiguracionComerc
   if (audiencia === "interno") lines.push("", `Comprador: ${nombre}`, `Email: ${pedido.email}`, `Teléfono: ${pedido.telefono}`,
     ...(pedido.factura.tipoDocumento ? [`Factura: ${pedido.factura.tipoDocumento} ${pedido.factura.numeroDocumento ?? ""}`, `Condición fiscal: ${pedido.factura.condicionFiscal ?? ""}`, `Razón social: ${pedido.factura.razonSocial ?? ""}`] : []), ...(link ? ["", `Ver pedido: ${link}`] : []));
   else if (!transferencia) lines.push("", ...retiro);
-  else lines.push("", "Datos para transferir", config.transferBank ?? "", config.transferAlias ? `Alias: ${config.transferAlias}` : "", config.transferCbu ? `CBU/CVU: ${config.transferCbu}` : "", config.transferHolder ? `Titular: ${config.transferHolder}` : "", config.transferInstructions ?? "", "", "Comprobante y retiro", "Enviá el comprobante por WhatsApp para coordinar el retiro.", ...(whatsapp ? [`Enviar comprobante por WhatsApp: ${whatsapp}`] : []), config.address ?? "", config.openingHours ?? "", textoComercio(config.pickupText, pedido));
+  else lines.push("", "Datos para transferir", config.transferBank ?? "", config.transferAlias ? `Alias: ${config.transferAlias}` : "", config.transferCbu ? `CBU/CVU: ${config.transferCbu}` : "", config.transferHolder ? `Titular: ${config.transferHolder}` : "", config.transferInstructions ?? "", "", "Comprobante y retiro", "Enviá el comprobante por WhatsApp para coordinar el retiro.", ...(whatsapp ? [`Enviar comprobante por WhatsApp: ${whatsapp}`] : []), direccionRetiro, config.openingHours ?? "", textoComercio(config.pickupText, pedido));
   for (const [texto,url] of legales) lines.push(texto+" · "+url);
   return { subject: audiencia === "interno" ? `Nuevo pedido — ${pedido.numero}` : `Confirmación de tu pedido ${pedido.numero}`, html, text: lines.filter((line, index) => line || lines[index - 1]).join("\n") };
 }

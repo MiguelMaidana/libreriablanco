@@ -298,3 +298,23 @@ Fecha de preparación. La secuencia técnica sigue a la corrección de numeraci�
 - [ ] Local descartable — fecha ____ · responsable ____
 - [ ] Preview con staging — fecha ____ · responsable ____
 - [ ] Producción con autorización independiente — fecha ____ · responsable ____
+
+## 2026-12-20 · sucursales-informativas
+
+Propósito. Publicar Chilavert (informativa) junto a Murguiondo (central y único retiro) en contacto y pie, con mapa embebido sin clave y «Cómo llegar»; dejar explícito el retiro en Murguiondo en checkout, compra exitosa y correo. Plan en `tsoft-dev/sucursales-informativas/design.md`. Responsable humano por ambiente; Preview/staging antes de Production. Sin seed, variables ni paquetes nuevos.
+
+**Orden crítico:** la migración debe estar aplicada y verificada en el ambiente **antes** de integrar o desplegar el código que lee las columnas nuevas; de lo contrario la tienda no puede leer `settings`.
+
+| Orden | Artefacto | Depende de | Resultado esperado y verificación |
+|---|---|---|---|
+| 1 | [Guía, pasos previos](2026-12-20-sucursales-informativas/01-aplicar-y-validar.md) | Historial hasta 20261215165000 | Dirección real de Murguiondo cargada y verificada con el formulario vigente, antes de migrar. |
+| 2 | [Migración única](../supabase/migrations/20261220120000_sucursales_informativas.sql) | Paso 1 | Aplicada una sola vez: 7 columnas nullable, validador de enlaces y RPC con la misma firma; sin escritura pública. |
+| 3 | [Guía, verificación de la ventana](2026-12-20-sucursales-informativas/01-aplicar-y-validar.md) | Migración | Con el formulario anterior, dirección vacía muestra el mensaje genérico amigable y no cambia fila ni versión. |
+| 4 | Integrar y desplegar el código | Pasos 2 y 3 confirmados en ese ambiente | Solo cuando la migración del ambiente está confirmada. |
+| 5 | [Guía, verificación posterior](2026-12-20-sucursales-informativas/01-aplicar-y-validar.md) | Despliegue | Contacto, pie, retiro, mapas con `sandbox="allow-scripts allow-same-origin"` y `referrerPolicy="no-referrer"`, y «Cómo llegar», en móvil y escritorio. |
+
+Rollback: sin pérdida de datos; las columnas son aditivas. Cualquier corrección va como migración nueva (ver la guía).
+
+- [ ] Local de pruebas — 1 dirección cargada · 2 migración · 3 mensaje amigable · 4 código · 5 verificación — fecha ____ · responsable ____
+- [ ] Preview con staging — 1 dirección cargada · 2 migración · 3 mensaje amigable · 4 código · 5 verificación — fecha ____ · responsable ____
+- [ ] Producción con autorización independiente — 1 dirección cargada · 2 migración · 3 mensaje amigable · 4 código · 5 verificación — fecha ____ · responsable ____

@@ -66,6 +66,13 @@ export type ConfiguracionTienda = {
   facebook_url: string | null;
   instagram_url: string | null;
   whatsapp_number: string | null;
+  chilavert_branch_name: string | null;
+  chilavert_address: string | null;
+  chilavert_phone: string | null;
+  chilavert_opening_hours: string | null;
+  chilavert_whatsapp_number: string | null;
+  murguiondo_maps_url: string | null;
+  chilavert_maps_url: string | null;
   whatsapp_general_template: string;
   hero_title: string;
   hero_subtitle: string;

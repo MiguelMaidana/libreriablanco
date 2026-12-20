@@ -176,7 +176,21 @@ export async function restaurarSettings(): Promise<void> {
     // Columnas de admin-pedidos (valores por defecto de la migración).
     whatsapp_general_template: "Hola, quería hacer una consulta.",
     purchase_enabled: true,
+    // Columnas de sucursales-informativas: el seed no carga Chilavert ni enlaces manuales.
+    chilavert_branch_name: null,
+    chilavert_address: null,
+    chilavert_phone: null,
+    chilavert_opening_hours: null,
+    chilavert_whatsapp_number: null,
+    murguiondo_maps_url: null,
+    chilavert_maps_url: null,
   });
+  const restauradas = await rest("servicio", "GET", "settings?select=chilavert_branch_name,chilavert_address,chilavert_phone,chilavert_opening_hours,chilavert_whatsapp_number,murguiondo_maps_url,chilavert_maps_url&id=eq.1");
+  expect(restauradas.status, "leer columnas de sucursales").toBe(200);
+  const fila = (Array.isArray(restauradas.json) ? restauradas.json[0] : null) as Record<string, unknown> | null;
+  for (const columna of ["chilavert_branch_name", "chilavert_address", "chilavert_phone", "chilavert_opening_hours", "chilavert_whatsapp_number", "murguiondo_maps_url", "chilavert_maps_url"]) {
+    expect(fila?.[columna], `restaurar settings.${columna}`).toBeNull();
+  }
   const mail = await rest("servicio", "PATCH", "mail_notification_settings?id=eq.1", {
     notification_email: null,
     customer_email_enabled: false,

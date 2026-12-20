@@ -8,6 +8,7 @@ import { CampoFormulario } from "@/components/shared/CampoFormulario";
 import { useAdvertirSalida } from "@/components/admin/useAdvertirSalida";
 import type { ConfiguracionAdmin } from "@/types/admin-pedidos";
 import type { DatosSeccionConfiguracion, SeccionConfiguracion } from "@/lib/validations/admin-pedidos";
+import { normalizarUrlMaps } from "@/utils/maps";
 
 type Props = { inicial: ConfiguracionAdmin; puedeEditar: boolean };
 type ClaveTexto = Exclude<keyof ConfiguracionAdmin, "version" | "purchaseEnabled">;
@@ -40,7 +41,13 @@ export function FormularioConfiguracion({ inicial, puedeEditar }: Props) {
     evento.preventDefault();
     setMensajes((actual) => ({ ...actual, [seccion]: undefined }));
     const valores: DatosSeccionConfiguracion = {};
-    for (const clave of claves) valores[clave] = datos[clave];
+    for (const clave of claves) {
+      const valor = seccion === "contacto" && (clave === "murguiondoMapsUrl" || clave === "chilavertMapsUrl")
+        ? normalizarUrlMaps(datos[clave])
+        : datos[clave];
+      valores[clave] = valor;
+      if (seccion === "contacto" && (clave === "murguiondoMapsUrl" || clave === "chilavertMapsUrl")) cambiarTexto(clave, valor ?? "");
+    }
     if (seccion === "compra") valores.purchaseEnabled = datos.purchaseEnabled;
     iniciar(async () => {
       const resultado = await guardarConfiguracionAction({ version: datos.version, seccion, datos: valores });
@@ -75,7 +82,7 @@ export function FormularioConfiguracion({ inicial, puedeEditar }: Props) {
     );
   }
 
-  const contacto: ClaveTexto[] = ["storeName", "branchName", "address", "phone", "email", "openingHours", "facebookUrl", "instagramUrl", "whatsappNumber"];
+  const contacto: ClaveTexto[] = ["storeName", "branchName", "address", "phone", "email", "openingHours", "facebookUrl", "instagramUrl", "whatsappNumber", "chilavertBranchName", "chilavertAddress", "chilavertPhone", "chilavertOpeningHours", "chilavertWhatsappNumber", "murguiondoMapsUrl", "chilavertMapsUrl"];
   const mensajesKeys: ClaveTexto[] = ["whatsappGeneralTemplate", "pickupText", "whatsappProofTemplate", "whatsappShippingTemplate"];
   const transferencia: ClaveTexto[] = ["transferAlias", "transferCbu", "transferHolder", "transferBank", "transferInstructions"];
   const portada: ClaveTexto[] = ["heroTitle", "heroSubtitle", "heroButtonText", "heroButtonHref"];
@@ -85,12 +92,22 @@ export function FormularioConfiguracion({ inicial, puedeEditar }: Props) {
       {!puedeEditar ? <p className="text-sm text-muted-foreground">Podés consultar la configuración, pero no modificarla.</p> : null}
       {formulario("contacto", "Contacto y sucursal", <>
         {campo("storeName", "Nombre del comercio")}
+        <h3 className="font-heading text-base font-bold">Sucursal central · Murguiondo</h3>
         {campo("branchName", "Nombre de la sucursal")}
         {campo("address", "Dirección", true)}
         <div className="grid gap-4 sm:grid-cols-2">{campo("phone", "Teléfono", false, "tel")}{campo("email", "Email", false, "email")}</div>
         {campo("openingHours", "Horarios de atención", true)}
-        <div className="grid gap-4 sm:grid-cols-2">{campo("facebookUrl", "URL de Facebook")}{campo("instagramUrl", "URL de Instagram")}</div>
         {campo("whatsappNumber", "WhatsApp con código de país, solo números", false, "tel")}
+        {campo("murguiondoMapsUrl", "Enlace manual de Google Maps (opcional)")}
+        <p className="text-sm text-muted-foreground">Pegá un enlace seguro de Google Maps. Si queda vacío, se generan las indicaciones desde la dirección.</p>
+        <h3 className="mt-3 font-heading text-base font-bold">Sucursal informativa · Chilavert</h3>
+        {campo("chilavertBranchName", "Nombre de la sucursal")}
+        {campo("chilavertAddress", "Dirección", true)}
+        <div className="grid gap-4 sm:grid-cols-2">{campo("chilavertPhone", "Teléfono", false, "tel")}{campo("chilavertWhatsappNumber", "WhatsApp con código de país, solo números", false, "tel")}</div>
+        {campo("chilavertOpeningHours", "Horarios de atención", true)}
+        {campo("chilavertMapsUrl", "Enlace manual de Google Maps (opcional)")}
+        <p className="text-sm text-muted-foreground">Chilavert se publica solo cuando tiene nombre y dirección; no ofrece retiro de pedidos.</p>
+        <div className="grid gap-4 sm:grid-cols-2">{campo("facebookUrl", "URL de Facebook")}{campo("instagramUrl", "URL de Instagram")}</div>
       </>, contacto)}
 
       {formulario("mensajes", "Mensajes y textos de WhatsApp", <>

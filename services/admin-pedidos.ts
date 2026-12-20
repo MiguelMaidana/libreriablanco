@@ -216,7 +216,7 @@ export async function guardarConfiguracion(entrada: unknown): Promise<ResultadoO
       p_section: validacion.datos.seccion, p_data: validacion.datos.datos });
     if (error) throw error;
     if (typeof version !== "number") throw new Error("admin_respuesta_invalida");
-    revalidatePath("/"); revalidatePath("/carrito"); revalidatePath("/checkout"); revalidatePath("/compra-exitosa"); revalidatePath("/admin/configuracion");
+    revalidatePath("/"); revalidatePath("/contacto"); revalidatePath("/carrito"); revalidatePath("/checkout"); revalidatePath("/compra-exitosa"); revalidatePath("/admin/configuracion");
     return { ok: true, version, mensaje: "La sección de configuración quedó guardada." };
   } catch (error) { return capturar(error); }
 }

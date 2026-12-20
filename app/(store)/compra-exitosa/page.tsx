@@ -63,8 +63,8 @@ export default async function CompraExitosaPage({ searchParams }: { searchParams
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
         <EstadoPagoMercadoPago inicial={estadoPago} />
         <section aria-labelledby="titulo-retiro" className="rounded-lg border border-border bg-card p-4">
-          <h2 id="titulo-retiro" className="font-heading text-lg font-bold">Retiro en el local</h2>
-          {address ? <p className="mt-2">{address}</p> : null}
+          <h2 id="titulo-retiro" className="font-heading text-lg font-bold">Retiro en Sucursal Murguiondo</h2>
+          <p className="mt-2">Retiro en Sucursal Murguiondo{address?.trim() ? ` — ${address.trim()}` : ""}</p>
           {openingHours ? <p className="text-muted-foreground">{openingHours}</p> : null}
           <p className="mt-2 text-muted-foreground">
             Retirás en el local una vez aprobado el pago. Te avisamos por WhatsApp cuándo podés acercarte.
@@ -131,9 +131,9 @@ export default async function CompraExitosaPage({ searchParams }: { searchParams
 
       <section aria-labelledby="titulo-retiro" className="rounded-lg border border-border bg-card p-4">
         <h2 id="titulo-retiro" className="font-heading text-lg font-bold">
-          Retiro en el local
+          Retiro en Sucursal Murguiondo
         </h2>
-        {address ? <p className="mt-2">{address}</p> : null}
+        <p className="mt-2">Retiro en Sucursal Murguiondo{address?.trim() ? ` — ${address.trim()}` : ""}</p>
         {openingHours ? <p className="text-muted-foreground">{openingHours}</p> : null}
         <p className="mt-2 text-muted-foreground">{pickupText}</p>
         {urlConsultaEnvio ? (
