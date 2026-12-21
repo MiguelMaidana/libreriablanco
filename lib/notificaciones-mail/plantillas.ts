@@ -1,6 +1,7 @@
 import type { ConfiguracionComercialMail, PedidoMail } from "@/types/notificaciones-mail";
 import { mensajeComprobante } from "@/utils/plantillas";
 import { armarUrlWhatsApp } from "@/utils/whatsapp";
+import { validarSiteUrl } from "@/lib/site-url";
 
 type Audiencia = "interno" | "cliente";
 type EmailArmado = { subject: string; html: string; text: string };
@@ -30,14 +31,7 @@ export function formatearRemitente(nombre: string, email: string): string {
 }
 
 function urlBase(): URL | null {
-  const crudo = process.env.SITE_URL;
-  if (!crudo) return null;
-  try {
-    const url = new URL(crudo);
-    if (url.username || url.password || url.search || url.hash) return null;
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) return null;
-    return url;
-  } catch { return null; }
+  return validarSiteUrl(process.env.SITE_URL);
 }
 
 export function origenSiteUrlValido(): boolean {

@@ -2,8 +2,10 @@ import Link from "next/link";
 import { leyendaAAIP } from "@/lib/content/legales";
 import { identidadPublica } from "@/services/legales-datos";
 import { obtenerConfiguracion } from "@/services/configuracion";
+import type { Metadata, ResolvingMetadata } from "next";
+import { imagenOpenGraphPadre, metadataPagina } from "@/lib/seo/metadatos";
 
-export const metadata = { title: "Política de privacidad" };
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> { return metadataPagina({ entorno: { vercelEnv: process.env.VERCEL_ENV, siteUrl: process.env.SITE_URL }, ruta: "/privacidad", titulo: "Política de privacidad", descripcion: "Cómo Librería Blanco protege y utiliza los datos personales de sus clientes." , imagenGenerica: await imagenOpenGraphPadre(parent) }); }
 export default async function Privacidad() {
   const [legal, config] = await Promise.all([identidadPublica(), obtenerConfiguracion()]);
   return (

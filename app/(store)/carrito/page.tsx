@@ -8,6 +8,7 @@ import { armarUrlWhatsApp } from "@/utils/whatsapp";
 export const metadata: Metadata = {
   title: "Carrito",
   description: "Revisá los productos de tu carrito antes de finalizar la compra.",
+  robots: { index: false, follow: true },
 };
 
 export default async function CarritoPage() {

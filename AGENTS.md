@@ -142,6 +142,7 @@ Tomadas de la spec (seccion 65); se confirman con la primera feature:
 - Errores: el usuario nunca ve errores tecnicos crudos (mensaje amigable en espanol); el detalle tecnico va al log del servidor.
 - Logging: sin secretos ni datos personales completos de clientes.
 - UI: mobile-first, accesible (HTML semantico, labels, foco, alt), admin "cero capacitacion" (spec secciones 10 y 38).
+- JSON-LD: `dangerouslySetInnerHTML` se permite únicamente en `components/seo/JsonLd.tsx`, y siempre recibe `serializarJsonLd(datos)` para escapar `<`.
 
 ---
 

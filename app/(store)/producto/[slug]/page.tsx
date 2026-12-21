@@ -1,5 +1,5 @@
 import { PrecioNeto } from "@/components/store/PrecioNeto";
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DatosNoDisponibles } from "@/components/shared/DatosNoDisponibles";
@@ -11,22 +11,40 @@ import type { Variante } from "@/types/catalogo";
 import { formatearPrecio } from "@/utils/formato";
 import { urlImagenProducto } from "@/utils/storage";
 import { esNumeroWhatsApp } from "@/utils/whatsapp";
+import { metadataPagina, descripcionProducto, imagenOpenGraphPadre } from "@/lib/seo/metadatos";
+import { jsonLdBreadcrumb, jsonLdProducto } from "@/lib/seo/json-ld";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { urlAbsolutaSeo } from "@/lib/seo/site-url";
+import { cache } from "react";
+
+const leerImagenes = cache(obtenerImagenesProducto);
+const leerVariantes = cache(obtenerVariantes);
 
 // Sin `loading.tsx` ni `Suspense` en esta ruta: un fallback inicia el streaming y el 404 pasaría a 200.
 
 type Props = { params: Promise<{ slug: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: Props, parent: ResolvingMetadata): Promise<Metadata> {
   const { slug } = await params;
-  const resultado = await obtenerProductoPorSlug(slug);
-  if (resultado.ok) {
-    if (!resultado.data) notFound();
-    return {
-      title: resultado.data.name,
-      description: resultado.data.description ?? `${resultado.data.name} en Librería Blanco.`,
-    };
-  }
-  return { title: "Producto" };
+  const [resultado, config] = await Promise.all([obtenerProductoPorSlug(slug), obtenerConfiguracion()]);
+  if (!resultado.ok) return metadataPagina({ entorno: { vercelEnv: process.env.VERCEL_ENV, siteUrl: process.env.SITE_URL }, ruta: `/producto/${encodeURIComponent(slug)}`, titulo: "Producto", descripcion: "Ficha de producto de Librería Blanco.", imagenGenerica: await imagenOpenGraphPadre(parent), noindex: true });
+  if (!resultado.data) notFound();
+  const producto = resultado.data;
+  const [imagenes, variantes] = await Promise.all([
+    leerImagenes(producto.id),
+    producto.has_variants ? leerVariantes(producto.id) : Promise.resolve(null),
+  ]);
+  const imagen = imagenes.ok ? urlImagenProducto(imagenes.data[0]?.path ?? producto.image_path) : null;
+  return metadataPagina({
+    entorno: { vercelEnv: process.env.VERCEL_ENV, siteUrl: process.env.SITE_URL },
+    ruta: `/producto/${encodeURIComponent(producto.slug)}`,
+    titulo: `${producto.name} — ${producto.category_name} | Librería Blanco`,
+    tituloAbsoluto: true,
+    descripcion: descripcionProducto(producto.name, producto.category_name, producto.description),
+    imagen,
+    imagenGenerica: imagen ? null : await imagenOpenGraphPadre(parent),
+    noindex: !config.ok || !imagenes.ok || (variantes !== null && !variantes.ok),
+  });
 }
 
 export default async function ProductoPage({ params }: Props) {
@@ -38,13 +56,13 @@ export default async function ProductoPage({ params }: Props) {
 
   let variantes: Variante[] = [];
   if (producto.has_variants) {
-    const respuesta = await obtenerVariantes(producto.id);
+    const respuesta = await leerVariantes(producto.id);
     if (!respuesta.ok) return <DatosNoDisponibles href={`/producto/${encodeURIComponent(slug)}`} />;
     variantes = respuesta.data;
   }
 
   // Galería: las fotos de `product_images`; si no hay filas, la foto principal (`image_path`) como respaldo.
-  const imagenes = await obtenerImagenesProducto(producto.id);
+  const imagenes = await leerImagenes(producto.id);
   if (!imagenes.ok) return <DatosNoDisponibles href={`/producto/${encodeURIComponent(slug)}`} />;
   const fotos: FotoGaleria[] = [];
   const rutas = imagenes.data.length > 0 ? imagenes.data : producto.image_path ? [{ path: producto.image_path, alt_text: null, sort_order: 0 }] : [];
@@ -52,6 +70,19 @@ export default async function ProductoPage({ params }: Props) {
     const url = urlImagenProducto(imagen.path);
     if (url) fotos.push({ url, alt: imagen.alt_text?.trim() || producto.name });
   }
+
+  const imagenPrincipal = fotos[0]?.url ?? null;
+  const entornoSeo = { vercelEnv: process.env.VERCEL_ENV, siteUrl: process.env.SITE_URL };
+  const urlInicio = urlAbsolutaSeo(entornoSeo, "/") ?? "/";
+  const urlTienda = urlAbsolutaSeo(entornoSeo, "/tienda") ?? "/tienda";
+  const urlProducto = urlAbsolutaSeo(entornoSeo, `/producto/${encodeURIComponent(producto.slug)}`) ?? `/producto/${producto.slug}`;
+  const datosProducto = jsonLdProducto(producto, imagenPrincipal, urlProducto);
+  const migas = jsonLdBreadcrumb([
+    { nombre: "Inicio", url: urlInicio },
+    { nombre: "Tienda", url: urlTienda },
+    { nombre: producto.category_name, url: urlAbsolutaSeo(entornoSeo, `/tienda?categoria=${encodeURIComponent(producto.category_slug)}`) ?? urlTienda },
+    { nombre: producto.name, url: urlProducto },
+  ]);
 
   const numeroWhatsApp = esNumeroWhatsApp(config.data.whatsapp_number) ? config.data.whatsapp_number : null;
   const datosEditoriales = [
@@ -62,6 +93,8 @@ export default async function ProductoPage({ params }: Props) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 sm:py-8">
+      <JsonLd datos={datosProducto} />
+      <JsonLd datos={migas} />
       <Link href="/tienda" className="inline-block py-1 font-semibold text-primary hover:underline">
         ← Volver a la tienda
       </Link>
