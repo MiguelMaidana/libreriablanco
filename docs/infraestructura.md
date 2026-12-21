@@ -39,7 +39,7 @@ Las carga el responsable (Vercel → Settings → Environment Variables, o `.env
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública, acceso con RLS | Producción | Staging | Local |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave privada, solo servidor en `lib/supabase/admin.ts` | Producción, Sensitive | Staging, Sensitive | Local |
 | `RESEND_API_KEY` | Envío de mails desde servidor | Según versión desplegada | Pruebas permitidas por Resend | Opcional para probar correo |
-| `SITE_URL` | Origen canónico de enlaces del correo; HTTPS salvo loopback | Según versión desplegada | Origen del Preview | Origen local |
+| `SITE_URL` | Origen canónico del sitio: enlaces del correo y URLs absolutas de SEO; HTTPS salvo loopback, sin subruta, consulta ni fragmento | Origen real del dominio (obligatorio para indexar) | Origen del Preview | Origen local |
 | `ARCA_CUIT`, `ARCA_PUNTO_VENTA`, `ARCA_EMISOR_CONDICION` | Emisor fiscal | Requiere plan productivo | Homologación | Datos ficticios para vista previa |
 | `ARCA_CERTIFICATE_PEM`, `ARCA_PRIVATE_KEY_PEM` | Credenciales WSAA, solo servidor | Requiere plan productivo | Homologación | Solo con prueba autorizada |
 | `MP_TEST_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | API y firma de Mercado Pago, secretos de servidor | Sin habilitación de cobro real | Vendedor de prueba y firma webhook | No necesarios para suites simuladas |
@@ -47,6 +47,16 @@ Las carga el responsable (Vercel → Settings → Environment Variables, o `.env
 | `MP_WEBHOOK_URL`, `MP_RETURN_URL_BASE` | URLs HTTPS públicas de webhook y retorno | Sin habilitación de cobro real | Preview público autorizado | Localhost no recibe el webhook externo |
 
 Sin las variables necesarias de ARCA la facturación informa falta de configuración; sin las de Mercado Pago la opción queda deshabilitada; sin `RESEND_API_KEY` no se envían mails (la compra funciona igual). Cambiar variables en Vercel requiere un nuevo deployment. Los endpoints de ARCA del código son de homologación: cargar credenciales distintas no habilita producción. Con `APP_USR-`, Mercado Pago verifica que el vendedor tenga etiqueta `test_user`.
+
+### SITE_URL y SEO por ambiente
+
+Desde la feature `seo-base`, `SITE_URL` también define las canónicas, Open Graph, `robots.txt` y el sitemap. Vercel aporta `VERCEL_ENV`.
+
+- **Production:** `SITE_URL` debe ser el origen real del sitio (el dominio canónico, sin subruta). Solo con `VERCEL_ENV=production` y una URL válida las páginas son indexables, `robots.txt` permite la tienda (bloquea `/admin`, `/api`, `/carrito`, `/checkout` y `/compra-exitosa`) y anuncia el sitemap, y `/sitemap.xml` devuelve el XML. Con la variable faltante o inválida, `robots.txt` bloquea todo y `/sitemap.xml` responde 503: corregirla y generar un deployment nuevo antes de habilitar la indexación.
+- **Preview:** nunca es indexable aunque tenga una URL válida: las páginas llevan `noindex`, `robots.txt` bloquea todo y `/sitemap.xml` responde 404.
+- **Local:** `noindex`, `robots.txt` bloqueando todo y sitemap 404. Para las pruebas E2E de SEO, `SITE_URL` debe estar cargada localmente con un origen localhost válido (ver [Desarrollo local](desarrollo.md)).
+
+Los cambios de variables en Vercel requieren un nuevo deployment. La guía de verificación por ambiente está en [build/2026-12-20-seo-base/01-configurar-site-url.md](../build/2026-12-20-seo-base/01-configurar-site-url.md).
 
 ## Operaciones frecuentes
 
@@ -66,6 +76,8 @@ Sin las variables necesarias de ARCA la facturación informa falta de configurac
 12. `20261215165000_qa_legal.sql`.
 
 El SQL vive únicamente en `supabase/migrations/`; la secuencia completa está en [Documentación técnica](DOCUMENTACION_TECNICA.md#82-secuencia-sql-vigente). Aplicación y validación funcional son pasos diferentes: completar las comprobaciones de [cancelaciones/devoluciones](../build/2026-12-12-cancelaciones-devoluciones/02-validar-circuito.md) y del manifiesto que no tengan evidencia. El responsable debe reconciliar sus casillas con este parte operativo; esta sesión no las modifica. No aplicar estas migraciones en Production, cuya base conserva el esquema anterior.
+
+**Migración `20261220120000_sucursales_informativas.sql` (sucursales informativas):** no figura en el parte de staging de arriba; su estado por ambiente se registra en el manifiesto de build y se verifica contra el historial real. El orden en cada ambiente (Preview/staging antes de Production) es: 1) cargar y verificar la dirección real de Murguiondo en `/admin/configuracion`; 2) verificar el historial de migraciones; 3) aplicar la migración una sola vez (sin seed, por el responsable autorizado); 4) confirmar columnas y privilegios; 5) recién entonces integrar y desplegar el código. Si el código nuevo se despliega sin la migración, la tienda muestra «datos no disponibles» en todas las páginas. Guía completa: [build/2026-12-20-sucursales-informativas/01-aplicar-y-validar.md](../build/2026-12-20-sucursales-informativas/01-aplicar-y-validar.md).
 
 **Aplicar migraciones a staging** (después de cada feature con migración nueva):
 
@@ -132,6 +144,7 @@ Después verificar nuevamente los rangos e iniciar Supabase. No borrar exclusion
 | 2026-12-08 | Creado Supabase `libreriablanco-staging` (el responsable definió la contraseña). Aplicadas las 12 migraciones de `rehacer` y el seed de ejemplo; `migration list` local = remoto. |
 | 2026-12-14 | Parte anterior del IA Maker: staging con 19 migraciones, hasta `20261215150000_mp_pago_tras_rechazo`; Preview desde `rehacer`. Registro histórico previo a esta entrega. |
 | 2026-12-14 | Parte de entrega de esta sesión: staging con 26 migraciones hasta `20261215165000_qa_legal`; documentación contrastada con `eeaeb4e`. Sin nueva consulta remota. |
+| 2026-12-20 | Documentadas las features `sucursales-informativas` (migración 27, `20261220120000`) y `seo-base` (`SITE_URL` por ambiente). Sin consulta a Vercel ni Supabase remotos: la aplicación de la migración y la carga de `SITE_URL` por ambiente quedan **a confirmar** por el responsable. |
 
 ## Pendientes para producción
 

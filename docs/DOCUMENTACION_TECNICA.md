@@ -28,6 +28,7 @@ El comprador no crea una cuenta. Supabase Auth se utiliza para el personal admin
 | Área | Capacidades implementadas |
 |---|---|
 | Tienda | Inicio, categorías, búsqueda, filtros, orden, paginación, detalle y galería, contacto y preguntas frecuentes. |
+| Sucursales y SEO | Murguiondo (central y único retiro) y Chilavert (informativa) en contacto y pie, con mapa y «Cómo llegar»; metadatos, canonical, Open Graph, JSON-LD, `robots.txt` y sitemap según ambiente. |
 | Compra | Carrito persistente en navegador, checkout como invitado, datos fiscales opcionales, creación idempotente, confirmación por token y botón de arrepentimiento. |
 | Catálogo administrativo | Productos, categorías, variantes de un atributo, fotos, precios, ofertas, costos privados, historial e importación CSV. |
 | Operación | Estados e historial de pedidos, clientes, atención de arrepentimientos, devoluciones, métricas y pausa de compras. |
@@ -105,6 +106,7 @@ Los datos faltantes o los errores esperados se traducen a estados amigables. Los
 | `/compra-exitosa?token=...` | Proyección mínima del pedido y pago; no permite consultar por número correlativo. |
 | `/arrepentimiento` | Registro de solicitud y entrega de constancia. |
 | `/manifest.webmanifest` | Manifest de instalación de la tienda. El Route Handler responde el JSON; el enlace se declara únicamente en metadata del layout `(store)`. |
+| `/robots.txt`, `/sitemap.xml`, `/opengraph-image` | Generados en servidor. `robots.txt` y el sitemap dependen de `VERCEL_ENV` y `SITE_URL` (ver 5.14); `/sitemap.xml` responde 404 fuera de producción. La imagen social genérica sale de `app/(store)/opengraph-image.tsx`. |
 | `/admin/login`, `/admin/cambiar-contrasena`, `/admin/salir` | Autenticación y ciclo de contraseña administrativa. |
 | `/admin/productos`, `/admin/categorias`, `/admin/productos/planilla` | Gestión de catálogo, precios, fotos e importación. |
 | `/admin/pedidos`, `/admin/clientes`, `/admin/arrepentimientos`, `/admin/devoluciones`, `/admin/configuracion` | Operación comercial. |
@@ -131,7 +133,7 @@ Las tablas de negocio viven en `public`, con nombres en inglés y `snake_case`. 
 | `product_image_uploads` | Reservas de subida por administrador/sesión, path generado, verificación del objeto y cola de descarte. Estados `PENDING` y `DELETE`. |
 | `product_costs` | Un costo interno por producto; separado físicamente de la tabla pública de productos. |
 | `product_price_history` | Cambios por campo de precio, oferta y costo, con valor anterior, nuevo, responsable y fecha. |
-| `settings` | Fila única `id = 1`: identidad y contacto del comercio, portada, textos de WhatsApp/retiro, transferencia, pausa de compra y versión. Su contenido es de lectura pública. |
+| `settings` | Fila única `id = 1`: identidad y contacto del comercio (Murguiondo en las columnas originales), siete columnas opcionales de sucursales (datos de Chilavert y enlaces manuales de Maps; ver 5.13), portada, textos de WhatsApp/retiro, transferencia, pausa de compra y versión. Su contenido es de lectura pública. |
 
 SKU y nombre de categoría tienen índices únicos normalizados. Las alícuotas admitidas son `21`, `10.5` y `0`, con `21` como valor predeterminado. La tienda no muestra el IVA del producto. El costo nunca se agrega a `products`: esa tabla admite lectura anónima directa y no sería suficiente omitir una columna en la interfaz.
 
@@ -530,6 +532,34 @@ El plazo de respuesta se calcula desde el día siguiente en horario argentino: 1
 
 Las acciones de quejas y arrepentimiento programan con `after()` el despacho de `services/constancias.ts`: copia literal de queja o código de arrepentimiento. Usa Resend y remitente configurado, sin depender del interruptor comercial de correo al cliente. `legal_receipts` distingue pending/sending/uncertain/failed/accepted; exige reintento manual, con espera de cinco minutos para pending/sending y verificación de no aceptación para sending/uncertain. Hay un límite conjunto de cinco envíos por hora/destinatario; los ingresos excedidos conservan el fallo de envío. Aceptación no garantiza entrega y no hay worker automático de recuperación. Revisar bandejas tras interrupciones. El código de arrepentimiento se presenta de inmediato; la comunicación dentro de 24 horas requiere seguimiento operativo.
 
+### 5.13. Sucursales informativas
+
+La fila única `settings` sigue siendo la fuente: no hay tabla de sucursales, selector de retiro, sucursal en pedidos ni permisos nuevos. Las columnas originales (`branch_name`, `address`, `phone`, `opening_hours`, `whatsapp_number`) representan Murguiondo. La migración `20261220120000_sucursales_informativas.sql` agrega siete columnas `text` nullable: `chilavert_branch_name`, `chilavert_address`, `chilavert_phone`, `chilavert_opening_hours`, `chilavert_whatsapp_number`, `murguiondo_maps_url` y `chilavert_maps_url`. Heredan la RLS de lectura pública de `settings`; no se otorga escritura a `anon` ni `authenticated`.
+
+Restricciones: nombre y teléfono de Chilavert hasta 180 caracteres, dirección y horarios hasta 500, WhatsApp de 8 a 15 dígitos y enlaces de Maps válidos según `public.is_valid_maps_url(text)`. Esa función (solo `service_role` puede ejecutarla) acepta únicamente HTTPS, hasta 500 caracteres, sin espacios ni caracteres de control, sin segmentos de punto (`.`, `..`, `%2e`), con los hosts `google.com`, `www.google.com`, `maps.google.com`, `google.com.ar` o `www.google.com.ar` y ruta `/maps/…`, o bien `maps.app.goo.gl/<código>`. No normaliza.
+
+La misma regla vive en tres capas que deben coincidir: `utils/maps.ts` (`esUrlMapsValida`, usada en validación de formulario y al renderizar), el CHECK de cada columna de enlace y la RPC. `normalizarUrlMaps` recorta espacios y pasa a minúsculas esquema y host antes de validar, y se aplica al guardar en el formulario y la acción, no en la base. `admin_settings_update` conserva firma, bloqueo de fila, versión, auditoría y privilegios (solo `service_role`); en la sección `contacto` exige dirección de Murguiondo no vacía (`admin_datos_invalidos`), valida los enlaces y escribe las claves nuevas solo si llegan en `p_data` (un formulario anterior no las envía y no borra datos cargados; un `null` explícito borra el dato opcional).
+
+Presentación: `/contacto` y el pie muestran Murguiondo siempre y Chilavert solo con nombre y dirección. El mapa embebido se construye siempre desde la dirección (`urlMapaEmbebido`, `https://www.google.com/maps?q=<dirección>&output=embed`, sin clave) en un `iframe` con `title` propio, `loading="lazy"`, `sandbox="allow-scripts allow-same-origin"` y `referrerPolicy="no-referrer"`. «Cómo llegar» usa `urlComoLlegarMaps`: el enlace manual revalidado al renderizar o, si falta o es inválido, `https://www.google.com/maps/dir/?api=1&destination=<dirección>`. Sin dirección no hay mapa ni enlace. Checkout, `/compra-exitosa` y las plantillas de correo (HTML y texto) rotulan el retiro como «Retiro en Sucursal Murguiondo», con la dirección solo si existe. `/privacidad` informa a Google Maps como tercero. `services/admin-pedidos.ts` revalida `/contacto` al guardar la configuración.
+
+Si se agrega una Content-Security-Policy, debe permitir `frame-src https://www.google.com`. El endpoint `maps?q=…&output=embed` no tiene contrato oficial verificado: la ubicación real del mapa se confirma manualmente por ambiente (ver la guía de build); «Cómo llegar» no depende del iframe.
+
+### 5.14. SEO base
+
+`SITE_URL` es el origen canónico: `lib/site-url.ts` (`validarSiteUrl`, compartido con los correos) exige HTTPS salvo `localhost` o `127.0.0.1`, sin credenciales, consulta ni fragmento; `lib/seo/site-url.ts` además exige ruta raíz y construye las URLs absolutas sin incluir valores en los errores. La indexación se habilita solo con `VERCEL_ENV=production` y `SITE_URL` válida; en desarrollo, Preview o con la URL inválida todo queda con `noindex`. Un Preview no indexa aunque tenga una URL válida, y los cambios de variables requieren un deployment nuevo.
+
+| Pieza | Comportamiento |
+|---|---|
+| `app/layout.tsx` | `metadataBase` (si la URL es válida), título con plantilla y `robots` según ambiente. |
+| `lib/seo/metadatos.ts` | Metadatos por página: título, descripción, canonical absoluta, Open Graph y Twitter. En el catálogo solo `/tienda` sin filtros y cada categoría visible son indexables; búsqueda, orden y paginación usan `noindex` con canonical a la tienda limpia o a la categoría. La raíz usa el origen sin barra final. |
+| `lib/seo/json-ld.ts`, `components/seo/JsonLd.tsx` | `Product`/`Offer` (precio efectivo del servidor, `InStock`/`OutOfStock`), `BreadcrumbList` y `Store` con los datos disponibles de Murguiondo (nombre, dirección, teléfono; sin horarios ni Chilavert). `JsonLd.tsx` es el único lugar autorizado para `dangerouslySetInnerHTML` y siempre recibe `serializarJsonLd(datos)`, que escapa `<` (excepción registrada en `AGENTS.md`). |
+| `app/robots.ts` | Fuera de producción o sin URL válida: `Disallow: /`, sin línea Sitemap. En producción: permite la tienda, bloquea `/admin`, `/api`, `/carrito`, `/checkout` y `/compra-exitosa` y anuncia el sitemap absoluto. |
+| `app/sitemap.xml/route.ts`, `services/seo-sitemap.ts` | Route Handler (en lugar de `app/sitemap.ts`) para devolver estados explícitos: 200 con XML en producción, 404 fuera de producción y 503 (con error registrado) si la configuración o la lectura fallan. Lee categorías y `catalog_products` con el cliente anónimo y RLS, pagina de a 500 y escapa el XML. Incluye inicio, tienda, categorías (`/tienda?categoria=<slug>`), productos listados y las seis páginas informativas. |
+| `app/(store)/opengraph-image.tsx` | Imagen social genérica (1200 × 630); las fichas usan su foto principal si existe. |
+| `app/admin/layout.tsx`, `carrito`, `checkout`, `compra-exitosa`, `components/shared/DatosNoDisponibles.tsx` | `noindex` en el panel, el flujo de compra y los estados de error de datos. |
+
+No agrega dependencias ni migraciones. El sitemap refleja las lecturas disponibles al pedirlo: no hay caché persistente ni actualización manual.
+
 ## 6. Integraciones y configuración
 
 Los nombres siguientes describen el contrato del código; los valores se cargan por ambiente fuera del repositorio. [Infraestructura](infraestructura.md) registra responsables, separación entre Production/Preview/local y pendientes operativos. No se deben copiar claves, certificados, contraseñas ni valores reales a documentación o logs.
@@ -540,7 +570,8 @@ Los nombres siguientes describen el contrato del código; los valores se cargan 
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Pública | Acceso sujeto a RLS y Auth. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Servidor, secreta | Operaciones privadas mediante `lib/supabase/admin.ts`. |
 | `RESEND_API_KEY` | Servidor, secreta | Envío de avisos por Resend. |
-| `SITE_URL` | Servidor | Origen canónico de enlaces del correo; HTTPS salvo loopback local. |
+| `SITE_URL` | Servidor | Origen canónico de enlaces del correo y base de las URLs absolutas de SEO (canonical, Open Graph, `robots.txt`, sitemap). HTTPS salvo loopback local; sin subruta, consulta ni fragmento. En Production debe ser el origen real del sitio. |
+| `VERCEL_ENV` | Servidor (la define Vercel) | Distingue Production de Preview; solo `production` habilita la indexación y el sitemap. |
 | `ARCA_CUIT` | Servidor | Identidad fiscal del emisor. |
 | `ARCA_PUNTO_VENTA` | Servidor | Punto de venta usado al reservar y emitir. |
 | `ARCA_EMISOR_CONDICION` | Servidor | Responsable inscripto o monotributista; el código usa responsable inscripto por defecto. |
@@ -609,8 +640,10 @@ Los fixtures crean recursos ficticios propios, usan emails de prueba y limpian s
 | Variable de prueba | Efecto |
 |---|---|
 | `E2E_PORT` | Selecciona el puerto del servidor. |
-| `E2E_FRESH_SERVER=1` | Evita reutilizar un proceso ya abierto. |
+| `E2E_FRESH_SERVER=1` | Evita reutilizar un proceso ya abierto. Es necesario para `sucursales-informativas.spec.ts`, que escribe `settings` y corre en serie, al final de la cadena de mutaciones, con servidor propio. |
 | `E2E_SIN_CONFIG=1` | Selecciona la suite sin configuración, servida con `next start`; requiere copia limpia sin variables de Supabase ni archivos de entorno locales. |
+
+`tests/e2e/seo-base.spec.ts` corre en el proyecto `chromium` y necesita `SITE_URL` cargada localmente con un origen localhost válido (sin leer ni imprimir `.env*`); si falta o es inválida, el E2E de SEO se declara «E2E NO EJECUTADOS» y la regresión no se considera verde aunque la tanda termine sin fallas. Las combinaciones de `VERCEL_ENV` y `SITE_URL` se cubren con Vitest (`tests/unit/seo-*.test.ts`) mediante argumentos inyectados.
 
 La prueba sin configuración debe realizarse en una copia aislada para no retirar configuración del entorno habitual. La revisión visual y de teclado de los flujos afectados complementa las suites, especialmente tienda móvil/escritorio, tablas administrativas y representación fiscal.
 
@@ -624,7 +657,7 @@ Las variables de Supabase deben pertenecer al ámbito correcto de Vercel. La con
 
 ### 8.2. Secuencia SQL vigente
 
-El orden válido lo determinan los nombres de las migraciones y sus dependencias, no las fechas de las carpetas de build. Actualmente hay 26 archivos SQL:
+El orden válido lo determinan los nombres de las migraciones y sus dependencias, no las fechas de las carpetas de build. Actualmente hay 27 archivos SQL:
 
 | Orden | Migración | Cambio principal |
 |---|---|---|
@@ -654,8 +687,11 @@ El orden válido lo determinan los nombres de las migraciones y sus dependencias
 | 24 | `20261215163000_cumplimiento_legal.sql` | Identidad, calendario, quejas, constancias y permisos. |
 | 25 | `20261215164000_datos_emisor.sql` | Datos comerciales del emisor. |
 | 26 | `20261215165000_qa_legal.sql` | Límite transaccional de altas y copia del emisor en facturas. |
+| 27 | `20261220120000_sucursales_informativas.sql` | Siete columnas opcionales de sucursales en `settings`, `is_valid_maps_url` y reemplazo de `admin_settings_update` (misma firma y privilegios). |
 
 El SQL vive únicamente en [supabase/migrations](../supabase/migrations). [build/manifest.md](../build/manifest.md) referencia archivos, orden, verificaciones y pasos manuales de Auth, Storage, configuración e integraciones. No se deben copiar migraciones a `/build` ni modificar una migración ya aplicada como método de actualización de ambientes; los cambios posteriores requieren una migración correctiva revisada.
+
+La migración 27 es aditiva, pero el código que la acompaña selecciona las columnas nuevas de `settings`: sin la migración, la tienda no puede leer la configuración y muestra «datos no disponibles». El código anterior tolera las columnas nuevas. Por eso, en cada ambiente (Preview/staging antes de Production), el orden es: cargar y verificar la dirección real de Murguiondo con el formulario vigente (el código nuevo rechaza guardar contacto sin ella), aplicar la migración una sola vez, confirmar columnas y privilegios y recién entonces integrar y desplegar el código. La secuencia completa y la verificación posterior están en [build/2026-12-20-sucursales-informativas/01-aplicar-y-validar.md](../build/2026-12-20-sucursales-informativas/01-aplicar-y-validar.md). Esta documentación no certifica en qué ambientes está aplicada: se verifica el registro real de migraciones.
 
 El responsable revisa el destino y las migraciones pendientes, inspecciona el dry-run del procedimiento de infraestructura, aplica sin seed y verifica estructura, RLS y privilegios. Después configura variables, despliega la versión compatible y realiza los recorridos de validación del paquete correspondiente. Solo el responsable registra las ejecuciones por ambiente en el manifiesto.
 
@@ -690,6 +726,9 @@ Con datos reales, una reversión no consiste en borrar tablas, pedidos, intentos
 | Token público sin vencimiento | La posesión del enlace permite consultar la proyección acotada. No debe ampliarse con datos privados. |
 | Supabase Free | Capacidad, pausas y recuperación dependen del plan. El pase productivo necesita una estrategia explícita de respaldo/recuperación; el código no implementa backups propios. |
 | Observabilidad y gate | Hay logs de servidor y suites de pruebas. No está configurado un quality gate de formato/análisis/hooks ni una consola general de auditoría o entrega de correos. |
+| Mapa embebido sin contrato oficial | `maps?q=…&output=embed` no figura en la documentación de Google: la ubicación del mapa se confirma a mano por ambiente. «Cómo llegar» queda como respaldo y no se reemplaza la solución sin aprobación. |
+| Sucursal informativa sin modelo propio | Chilavert no tiene tabla, ni retiro, ni sucursal en pedidos; no hay selector. Un modelo multisucursal requeriría una feature nueva. |
+| Indexación dependiente del ambiente | Sin `SITE_URL` válida o fuera de Production, la tienda queda `noindex` y sin sitemap. El sistema no acredita el alta en Search Console ni en Google Business Profile. |
 
 ## 10. Glosario
 
@@ -708,8 +747,12 @@ Con datos reales, una reversión no consiste en borrar tablas, pedidos, intentos
 | Preferencia | Configuración del checkout externo asociada a un intento de Mercado Pago. |
 | Webhook | Solicitud del proveedor al servidor para notificar un recurso; debe verificarse antes de aplicar cambios. |
 | `after()` | Ejecución posterior a la respuesta dentro del ciclo de vida disponible de Next.js; no es una cola durable. |
+| JSON-LD | Datos estructurados (`Product`, `BreadcrumbList`, `Store`) que se incrustan en la página para buscadores. |
+| Canonical | URL preferida de una página, absoluta desde `SITE_URL`, que evita indexar variantes con filtros. |
 
 ## 11. Fuentes y mantenimiento
+
+Las secciones 5.13 y 5.14 se contrastaron con el código de las features sucursales-informativas (`08b947e`) y seo-base (`f578e0a`).
 
 La descripción se contrastó con servicios, tipos, rutas, configuración de pruebas, las 26 migraciones y el historial integrado en `rehacer` hasta `eeaeb4e`. El estado remoto de staging proviene del parte operativo de la sesión del IA Maker; no se usaron credenciales ni conexiones remotas. Las tasks conservan sus requisitos aprobados como historia del alcance y agregan un estado de implementación separado.
 

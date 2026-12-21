@@ -72,13 +72,13 @@ En mobile, el total y la acción de confirmación permanecen en una barra inferi
 
 Un intento sin pago asociado puede liberarse después de 30 minutos, una vez consultado Mercado Pago y comprobado que no tiene pagos. Los pedidos cancelados no bloquean nuevas compras del mismo email; sus cobros pendientes o posteriores quedan para revisión administrativa. La espera por sí sola no borra un cobro.
 
-Si el catálogo cambió, la tienda informa qué producto quitó por falta de disponibilidad o qué precio actualizó. El comprador revisa el nuevo resumen y vuelve a confirmar. El retiro se coordina con el local. El envío, cuando se necesita, se consulta por WhatsApp.
+Si el catálogo cambió, la tienda informa qué producto quitó por falta de disponibilidad o qué precio actualizó. El comprador revisa el nuevo resumen y vuelve a confirmar. El retiro se hace en la Sucursal Murguiondo: el checkout lo indica como «Retiro en Sucursal Murguiondo» con su dirección, sin selector de sucursal. El envío, cuando se necesita, se consulta por WhatsApp.
 
 ![Checkout con datos, opción de factura y medios de pago](capturas/tienda-checkout.png)
 
 ### Compra exitosa y estado del pago
 
-Con transferencia, la pantalla muestra el número y total del pedido, los datos bancarios disponibles y el acceso **Enviar comprobante por WhatsApp**. Si faltan los datos bancarios, indica que se comparten por WhatsApp. Conviene guardar el número de pedido y usarlo al coordinar el retiro. Si ya está pagado o cancelado, deja de ofrecer datos e instrucciones para transferir de nuevo.
+Con transferencia, la pantalla muestra el número y total del pedido, los datos bancarios disponibles y el acceso **Enviar comprobante por WhatsApp**. Si faltan los datos bancarios, indica que se comparten por WhatsApp. Conviene guardar el número de pedido y usarlo al coordinar el retiro, que se indica como «Retiro en Sucursal Murguiondo» (con la dirección si está cargada; si no, solo ese texto). El mismo texto figura en el correo al comprador, cuando está habilitado. Si ya está pagado o cancelado, deja de ofrecer datos e instrucciones para transferir de nuevo.
 
 Con Mercado Pago, la pantalla muestra el estado conocido por la tienda. **Estamos verificando tu pago** indica que todavía se espera la validación. **Pago aprobado** confirma el resultado. Si el pago falla o se rechaza, la pantalla puede ofrecer **Reintentar pago** sobre el mismo pedido. También puede informar una devolución o un contracargo en revisión.
 
@@ -90,7 +90,9 @@ Volver de Mercado Pago no acredita por sí solo el cobro: la tienda consulta al 
 
 ### Contacto
 
-La página reúne los datos publicados del comercio, como sucursal, dirección, horarios, teléfono, email y accesos a las redes o a WhatsApp que estén configurados. Sirve para consultar por un pedido, la disponibilidad de un artículo o la coordinación de un envío.
+La página muestra las dos sucursales de Librería Blanco. **Murguiondo** aparece primero, identificada como sucursal central y único punto de retiro de los pedidos online. **Chilavert** se muestra solo como local físico, con su dirección, teléfono y horarios: no participa de pedidos, retiros ni envíos, y solo se publica si tiene nombre y dirección cargados. Los datos vacíos (teléfono, horarios, WhatsApp) no generan renglones. Cada sucursal con dirección incluye un mapa de Google, que se arma a partir de la dirección y no requiere clave, y el enlace **Cómo llegar**, que abre las indicaciones en una pestaña nueva y sigue disponible aunque el mapa no cargue. Si una sucursal no tiene dirección, no se muestra mapa ni enlace. También se publican los demás datos configurados del comercio, como email y accesos a las redes o a WhatsApp. Sirve para consultar por un pedido, la disponibilidad de un artículo o la coordinación de un envío.
+
+El pie de página repite las direcciones de ambas sucursales, con Murguiondo como central. La política de privacidad informa que Google Maps recibe datos de conexión del visitante al cargar el mapa de Contacto.
 
 ![Página de contacto con datos de la sucursal](capturas/tienda-contacto.png)
 
@@ -113,6 +115,12 @@ El **BOTÓN DE ARREPENTIMIENTO** está visible desde el inicio, también en celu
 La librería puede pausar la creación de pedidos desde el panel. El público puede seguir consultando el catálogo y conserva el carrito en su navegador. La tienda avisa que el comercio pausó las compras y que se puede volver a intentar más tarde. Si falta la configuración necesaria para comprar, también puede mostrar un aviso de indisponibilidad y remitir a teléfono o email.
 
 ![Aviso de compra pausada en la tienda](capturas/tienda-compra-pausada.png)
+
+### Búsqueda y enlaces compartidos
+
+En el sitio de producción, cada página pública tiene título, descripción y dirección propia (canónica). Al compartir un enlace de la tienda, de una categoría o de un producto, las redes y aplicaciones de mensajería muestran una vista previa con título, descripción e imagen: la foto principal en las fichas y una imagen genérica con el logo y el nombre del comercio en el resto. Los buscadores reciben además los datos de cada producto (precio y si está disponible o sin disponibilidad) y los de la sucursal Murguiondo (nombre, dirección y teléfono, sin horarios ni datos de Chilavert).
+
+La tienda publica un mapa del sitio con el inicio, la tienda, las categorías visibles, los productos publicados y las páginas de contacto, preguntas frecuentes, privacidad, términos, arrepentimiento y libro de quejas. El panel, el carrito, el checkout y la compra exitosa no se indexan, y tampoco las búsquedas, ordenamientos y páginas de la tienda: solo la tienda sin filtros y cada categoría. Fuera de producción (por ejemplo, un Preview) la tienda queda marcada para que los buscadores no la indexen y no publica mapa del sitio. Que el sitio de producción se indexe depende de que el responsable técnico configure la dirección del sitio (`SITE_URL`); ver [Infraestructura](infraestructura.md). Esta función no da de alta el sitio en Google Search Console ni en Google Business Profile.
 
 ## 3. Panel administrativo
 
@@ -220,7 +228,7 @@ Cada sección se guarda por separado. Usá **Guardar sección** al terminar de e
 
 | Sección | Qué administra el equipo |
 | --- | --- |
-| Contacto y sucursal | Nombre del comercio y de la sucursal, dirección, horarios, teléfono, email público, redes y WhatsApp con código de país. |
+| Contacto y sucursal | Datos de Murguiondo (nombre del comercio y de la sucursal, **dirección obligatoria**, horarios, teléfono, email público, redes y WhatsApp con código de país), datos opcionales de Chilavert (nombre, dirección, teléfono, horarios y WhatsApp) y un enlace manual opcional de Google Maps para cada sucursal, que solo reemplaza el destino de «Cómo llegar». |
 | Mensajes y textos de WhatsApp | Mensaje general, coordinación de retiro y mensajes para comprobante y envío. Las plantillas habilitadas pueden incorporar el número y el total con `{pedido}` y `{total}`. |
 | Datos para transferencia | Alias, CBU, titular, banco e instrucciones adicionales. |
 | Portada de la tienda | Título, texto de apoyo, etiqueta del botón y destino interno. |
