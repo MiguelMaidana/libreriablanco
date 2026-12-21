@@ -318,3 +318,17 @@ Rollback: sin pérdida de datos; las columnas son aditivas. Cualquier correcció
 - [ ] Local de pruebas — 1 dirección cargada · 2 migración · 3 mensaje amigable · 4 código · 5 verificación — fecha ____ · responsable ____
 - [ ] Preview con staging — 1 dirección cargada · 2 migración · 3 mensaje amigable · 4 código · 5 verificación — fecha ____ · responsable ____
 - [ ] Producción con autorización independiente — 1 dirección cargada · 2 migración · 3 mensaje amigable · 4 código · 5 verificación — fecha ____ · responsable ____
+
+## 2026-12-20 · seo-base
+
+Propósito: configurar `SITE_URL` como origen canónico en local, Preview y Production, y verificar canónicas, tarjetas sociales, `robots.txt`, sitemap y datos estructurados del local. No agrega migraciones ni dependencias. `SITE_URL` inválida en Production bloquea el rastreo y deja el sitemap en 5xx. El responsable humano configura y valida cada ambiente.
+
+| Orden | Artefacto | Tipo | Propósito | Depende de | Resultado esperado | Validación |
+|-------|-----------|------|-----------|------------|--------------------|------------|
+| 1 | `build/2026-12-20-seo-base/01-configurar-site-url.md` | Paso manual | Configurar `SITE_URL`, comprobar comportamiento por ambiente y confirmar que `settings.id = 1` corresponde a Murguiondo | Código SEO desplegado y configuración de tienda vigente | Canónicas y tarjetas usan el origen configurado; preview y desarrollo no se indexan; sitemap de producción contiene solo rutas públicas | Seguir la guía 01 en local, Preview y Production; registrar resultados sin valores reales |
+
+- [ ] Local de pruebas — fecha: ____ · responsable: ____
+- [ ] Preview — fecha: ____ · responsable: ____
+- [ ] Production — fecha: ____ · responsable: ____
+
+Rollback: no hay cambios de esquema ni datos persistidos por SEO. Si se revierte la aplicación, retirar la versión que incorpora estos endpoints y metadatos; conservar `SITE_URL`, que también se usa para los correos.

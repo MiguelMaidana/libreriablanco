@@ -2,8 +2,10 @@ import Link from "next/link";
 import { identidadPublica } from "@/services/legales-datos";
 import { obtenerConfiguracion } from "@/services/configuracion";
 import { plazoRevocacion } from "@/lib/content/legales";
+import type { Metadata, ResolvingMetadata } from "next";
+import { imagenOpenGraphPadre, metadataPagina } from "@/lib/seo/metadatos";
 
-export const metadata = { title: "Términos y condiciones" };
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> { return metadataPagina({ entorno: { vercelEnv: process.env.VERCEL_ENV, siteUrl: process.env.SITE_URL }, ruta: "/terminos-y-condiciones", titulo: "Términos y condiciones", descripcion: "Condiciones para comprar y utilizar los servicios de Librería Blanco." , imagenGenerica: await imagenOpenGraphPadre(parent) }); }
 export default async function Terminos() {
   const [legal, config] = await Promise.all([identidadPublica(), obtenerConfiguracion()]);
   return (

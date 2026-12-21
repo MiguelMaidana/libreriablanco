@@ -10,6 +10,7 @@ import { armarUrlWhatsApp } from "@/utils/whatsapp";
 export const metadata: Metadata = {
   title: "Finalizar compra",
   description: "Completá tus datos, elegí cómo pagar y coordiná el retiro en el local.",
+  robots: { index: false, follow: true },
 };
 
 export default async function CheckoutPage() {

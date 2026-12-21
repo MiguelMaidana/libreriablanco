@@ -294,9 +294,18 @@ describe("código de la tienda: restricciones de AGENTS.md", () => {
     }
   });
 
-  it("NEXT_PUBLIC_WHATSAPP_NUMBER y dangerouslySetInnerHTML están prohibidos en todos los archivos, admin.ts incluido", () => {
+  it("NEXT_PUBLIC_WHATSAPP_NUMBER está prohibido y dangerouslySetInnerHTML solo se usa en JsonLd", () => {
+    const rutaJsonLd = join(raiz, "components", "seo", "JsonLd.tsx");
+    expect(existsSync(rutaJsonLd)).toBe(true);
     for (const ruta of archivos) {
-      expect(readFileSync(ruta, "utf8"), ruta).not.toMatch(/NEXT_PUBLIC_WHATSAPP_NUMBER|dangerouslySetInnerHTML/);
+      const contenido = readFileSync(ruta, "utf8");
+      expect(contenido, ruta).not.toMatch(/NEXT_PUBLIC_WHATSAPP_NUMBER/);
+      if (resolve(ruta) === resolve(rutaJsonLd)) {
+        expect((contenido.match(/dangerouslySetInnerHTML/g) ?? []).length, ruta).toBe(1);
+        expect(contenido, ruta).toMatch(/dangerouslySetInnerHTML=\{\{\s*__html:\s*serializarJsonLd\(datos\)\s*\}\}/);
+      } else {
+        expect(contenido, ruta).not.toMatch(/dangerouslySetInnerHTML/);
+      }
     }
   });
 

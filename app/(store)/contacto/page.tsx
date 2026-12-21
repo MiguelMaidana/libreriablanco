@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
+import { imagenOpenGraphPadre, metadataPagina } from "@/lib/seo/metadatos";
 import { BotonWhatsApp } from "@/components/shared/BotonWhatsApp";
 import { DatosNoDisponibles } from "@/components/shared/DatosNoDisponibles";
 import { identidadPublica } from "@/services/legales-datos";
@@ -7,10 +8,17 @@ import { hrefTelefono } from "@/utils/enlaces-seguros";
 import { urlComoLlegarMaps, urlMapaEmbebido } from "@/utils/maps";
 import { armarUrlWhatsApp, esNumeroWhatsApp, mensajeConsultaGeneral } from "@/utils/whatsapp";
 
-export const metadata: Metadata = {
-  title: "Contacto",
-  description: "Dirección, teléfono, horarios y WhatsApp de Librería Blanco.",
-};
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+  const config = await obtenerConfiguracion();
+  return metadataPagina({
+    entorno: { vercelEnv: process.env.VERCEL_ENV, siteUrl: process.env.SITE_URL },
+    ruta: "/contacto",
+    titulo: "Contacto",
+    descripcion: "Dirección, teléfonos, horarios y WhatsApp de las sucursales de Librería Blanco en Villa Lugano.",
+    imagenGenerica: await imagenOpenGraphPadre(parent),
+    noindex: !config.ok,
+  });
+}
 
 const EMAIL_VALIDO = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 

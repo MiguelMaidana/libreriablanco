@@ -44,6 +44,7 @@ for (const ruta of RUTAS) {
     }
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("No pudimos cargar esta página");
+    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(page.getByRole("banner")).toBeVisible();
     await expect(page.getByTestId("barra-informativa")).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();
@@ -72,6 +73,7 @@ test("inicio mobile sin configuración conserva arrepentimiento y barra de cuatr
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("No pudimos cargar esta página");
+  await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   const nav = page.getByTestId("navegacion-inferior");
   await expect(nav).toBeVisible();
   await expect(nav.locator("a,button")).toHaveCount(4);

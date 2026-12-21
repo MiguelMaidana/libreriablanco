@@ -102,7 +102,7 @@ test.describe("CA-06 detalle, variantes y WhatsApp", () => {
 
   test("el título de la pestaña lleva el nombre del producto", async ({ page }) => {
     await page.goto(`/producto/${PRODUCTOS.rivadavia.slug}`);
-    await expect(page).toHaveTitle(`${PRODUCTOS.rivadavia.nombre} | Librería Blanco`);
+    await expect(page).toHaveTitle("Cuaderno Rivadavia A4 — Cuadernos | Librería Blanco");
   });
 });
 

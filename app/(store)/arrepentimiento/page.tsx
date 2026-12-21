@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { plazoRevocacion } from "@/lib/content/legales";
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { DatosNoDisponibles } from "@/components/shared/DatosNoDisponibles";
 import { FormularioArrepentimiento } from "@/components/store/FormularioArrepentimiento";
 import { obtenerConfiguracionCompra } from "@/services/configuracion-compra";
+import { imagenOpenGraphPadre, metadataPagina } from "@/lib/seo/metadatos";
 
-export const metadata: Metadata = {
-  title: "Botón de arrepentimiento",
-  description: "Solicitá la revocación de tu compra y recibí un código de constancia.",
-};
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+  const config = await obtenerConfiguracionCompra();
+  return metadataPagina({ entorno: { vercelEnv: process.env.VERCEL_ENV, siteUrl: process.env.SITE_URL }, ruta: "/arrepentimiento", titulo: "Botón de arrepentimiento", descripcion: "Solicitá la revocación de tu compra y recibí un código de constancia.", imagenGenerica: await imagenOpenGraphPadre(parent), noindex: !config.ok });
+}
 
 export default async function ArrepentimientoPage() {
   const config = await obtenerConfiguracionCompra();
