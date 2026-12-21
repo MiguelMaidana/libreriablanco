@@ -239,10 +239,23 @@ Los cambios se guardan por sección. Revisá el mensaje de confirmación de cada
 ### Comercio, transferencia, mails y pausa de compras
 
 1. **Qué ves:** **Configuración** reúne contacto, sucursal, mensajes de WhatsApp, transferencia, portada, disponibilidad de compra y correo.
-2. **Qué hacés:** revisá nombre, dirección de retiro, horarios y canales públicos. En transferencia, completá alias, CBU, titular, banco e instrucciones con los datos validados por la librería. En correo, definí casilla privada y remitente con el responsable.
+2. **Qué hacés:** revisá nombre, dirección de retiro (obligatoria), horarios y canales públicos. En transferencia, completá alias, CBU, titular, banco e instrucciones con los datos validados por la librería. En correo, definí casilla privada y remitente con el responsable.
 3. **Qué pasa después:** la tienda usa los datos guardados. Si la casilla privada queda vacía, los avisos internos van al email público. Habilitá el correo al cliente solo cuando el responsable confirme dominio y remitente verificados.
 
 ![Configuración comercial](capturas/admin-configuracion-comercio.png)
+
+### Sucursales (Murguiondo y Chilavert) y enlaces de Google Maps
+
+La tienda tiene dos locales, pero **Murguiondo es la sucursal central y el único punto de retiro de los pedidos online**. Chilavert se muestra solo como información: no se elige al comprar ni recibe pedidos.
+
+1. **Qué ves:** en **Configuración**, sección **Contacto y sucursal**, los datos de Murguiondo (los que ya estaban cargados), los de Chilavert (nombre, dirección, teléfono, horarios y WhatsApp) y un campo **Enlace manual de Google Maps (opcional)** para cada local.
+2. **Qué hacés:**
+   - Mantené completa la **dirección de Murguiondo**: ahora es obligatoria y no se puede guardar la sección sin ella. De esa dirección salen el texto de retiro, el mapa y «Cómo llegar».
+   - Para publicar Chilavert, completá al menos **nombre y dirección**; teléfono, horarios y WhatsApp son opcionales. Si falta el nombre o la dirección, Chilavert no aparece en la tienda. Para dejar de mostrarla, vaciá alguno de esos dos campos y guardá.
+   - El enlace manual de Google Maps es opcional. Pegá un enlace de Google Maps (`https://…`, por ejemplo uno copiado con **Compartir** desde Google Maps). Si lo dejás vacío, «Cómo llegar» se arma solo a partir de la dirección. El enlace manual solo cambia el destino de «Cómo llegar»: el mapa de la página siempre sale de la dirección. Los espacios sobrantes y las mayúsculas en el comienzo del enlace se corrigen al guardar; si el enlace no es de Google Maps, aparece «Ingresá un enlace seguro de Google Maps válido.»
+   - Guardá con **Guardar sección**.
+3. **Qué pasa después:** `/contacto` y el pie de página muestran las direcciones, y el checkout, la compra exitosa y el correo al comprador dicen «Retiro en Sucursal Murguiondo».
+4. **Qué revisar:** abrí `/contacto` desde el celular y la computadora y comprobá que el mapa muestra el lugar correcto y que **Cómo llegar** abre las indicaciones al local correcto. Si el mapa no carga o ubica mal la dirección, avisá al responsable técnico: «Cómo llegar» sigue funcionando. No cargues datos de ejemplo como si fueran reales.
 
 Para pausar, desmarcá **Habilitar nuevas compras** y guardá la sección. El catálogo sigue visible y el carrito se conserva. Para reanudar, volvé a marcarla y guardá. La pausa no cancela pedidos ni pagos que ya se iniciaron.
 
@@ -363,10 +376,11 @@ Esta lista se completa con la librería y los responsables técnico, contable y 
 2. **Mercado Pago real:** preparar las credenciales y la habilitación de cobros reales con el responsable. La integración actual está limitada a pruebas.
 3. **Mails:** verificar dominio y remitente propios en Resend, probar entrega y recién después encender el mail al cliente. Probar también constancias legales.
 4. **Pase de datos y sistema:** aprobar el plan para pasar a producción, con migraciones, respaldo, recuperación y revisión de pedidos, catálogo y usuarios. Aplicar el plan sin datos de prueba.
-5. **Datos del comercio:** reemplazar todos los **(ejemplo)**, revisar transferencia, contactos, horarios e identificación y cargar el Data Fiscal real del dominio.
+5. **Datos del comercio:** reemplazar todos los **(ejemplo)**, revisar transferencia, contactos, horarios, las direcciones de Murguiondo y Chilavert e identificación y cargar el Data Fiscal real del dominio.
 6. **Revisión jurídica:** aprobar términos, privacidad y atención de reclamos. Gestionar la inscripción de la base ante AAIP y revisar el tratamiento de datos con proveedores.
 7. **Revisión contable:** confirmar formato de facturas, IVA, otros tributos, domicilio del receptor en Factura A y criterio para marcas manuales. El sistema todavía no incorpora ese domicilio ni notas de crédito.
 8. **Calendario:** cotejar los feriados del año en curso y de 2027, incluidos traslados, y confirmar la revisión anual en el panel.
 9. **Equipo:** asignar responsables y permisos para pagos, devoluciones, quejas, arrepentimientos y facturación. Hacer un recorrido de compra y atención desde celular y computadora en el ambiente de prueba autorizado.
+10. **Buscadores y enlaces compartidos:** el responsable técnico configura `SITE_URL` con el dominio real en Production y comprueba que `/robots.txt` y `/sitemap.xml` respondan como corresponde; los Preview nunca se indexan. Después, la librería revisa cómo se ve un enlace compartido de la tienda y de un producto. El alta en Google Search Console y en Google Business Profile se gestiona aparte.
 
 Para preparar el pase, el responsable puede consultar [Infraestructura](infraestructura.md#pendientes-para-producción) y el [manifiesto de build](../build/manifest.md).

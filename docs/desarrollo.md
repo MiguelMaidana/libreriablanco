@@ -147,7 +147,7 @@ La revisión documental no ejecuta servicios externos. Para validar cambios de a
 - Legal: altas limitadas/deduplicadas de quejas, vencimiento provisional y cotejo anual, registro de fecha real de respuesta, constancias con estados y reenvío controlado, identidad/Data Fiscal validado e `issuer_snapshot` inmutable. Las facturas históricas sin copia usan datos vigentes.
 - Recorrido visual en celular y escritorio, teclado y foco del diálogo, primer acceso al BOTÓN DE ARREPENTIMIENTO sin scroll, enlaces legales y comprobantes A/B con QR, IVA contenido, exento y centavos.
 
-No hay variables nuevas para control fiscal ni cumplimiento legal. Se reutilizan los nombres de ARCA, Resend y `SITE_URL`. Los agentes no leen archivos `.env*`; el responsable configura los valores por ambiente. La guía de preparación de [cumplimiento legal](../build/2026-12-14-cumplimiento-legal/01-validacion-manual.md) y la de [control fiscal](../build/2026-12-15-factura-a-control-fiscal/01-validacion.md) detallan los pasos humanos; no ejecutarlos como parte de una prueba local.
+No hay variables nuevas para control fiscal ni cumplimiento legal. Se reutilizan los nombres de ARCA, Resend y `SITE_URL` (que también alimenta el SEO). Los agentes no leen archivos `.env*`; el responsable configura los valores por ambiente. La guía de preparación de [cumplimiento legal](../build/2026-12-14-cumplimiento-legal/01-validacion-manual.md) y la de [control fiscal](../build/2026-12-15-factura-a-control-fiscal/01-validacion.md) detallan los pasos humanos; no ejecutarlos como parte de una prueba local.
 
 ### Panel de administración
 
@@ -183,6 +183,12 @@ hasta 500 filas y 512 KB, con vista previa antes de confirmar). Las filas con er
 | `E2E_PORT` | Puerto del servidor de los e2e (por defecto 3000). |
 | `E2E_FRESH_SERVER=1` | No reutiliza un servidor ya levantado: arranca uno nuevo. |
 | `E2E_SIN_CONFIG=1` | Modo sin configuración: solo corre `sin-configuracion.spec.ts` contra `next start`; exige que `.env.local` y las variables de Supabase estén ausentes. |
+
+**Regresión con las features de sucursales y SEO:**
+- Correr los E2E con `E2E_FRESH_SERVER=1` (y `--workers=1`): `sucursales-informativas.spec.ts` escribe `settings` (sucursales y enlaces de Maps) y corre en serie, con servidor propio, al final de la cadena de mutaciones; no debe reutilizar un servidor ya abierto.
+- Tener `SITE_URL` cargada localmente (`.env.local`, que el responsable completa; los agentes no lo leen) con un origen localhost válido, por ejemplo el del `E2E_PORT` en uso. `seo-base.spec.ts` la necesita; si falta o es inválida, el E2E de SEO se declara «E2E NO EJECUTADOS» y la regresión no se considera verde aunque la tanda `e2e-chromium` termine sin fallas.
+- Localmente `VERCEL_ENV` no está definida, así que las páginas salen con `noindex` y `/sitemap.xml` responde 404. Para ver el XML de producción se inicia temporalmente `next dev` con `VERCEL_ENV=production` y `SITE_URL` localhost solo en ese proceso, como indica la [guía de SEO](../build/2026-12-20-seo-base/01-configurar-site-url.md).
+- Las pruebas pgTAP de la migración de sucursales están en `supabase/tests/database/sucursales-informativas.test.sql`; la base local debe tener aplicada la migración `20261220120000` (`supabase migration up --local`, sin reset).
 
 **Guarda "solo base local":** `playwright.config.ts` carga `.env.local` (si existe) y, antes de levantar el servidor y de
 correr cualquier spec, aborta si `NEXT_PUBLIC_SUPABASE_URL` no apunta exactamente a `127.0.0.1` o `localhost` (o falta o no es
@@ -223,7 +229,8 @@ Cerrar esa terminal al terminar para no conservar los flags en las pruebas habit
 
 ```text
 app/                  -> App Router: layout.tsx y globals.css (aquí viven los tokens de diseño)
-app/(store)/          -> portal público: layout común, inicio, tienda, producto/[slug], contacto, faq, carrito, checkout, compra-exitosa y arrepentimiento
+app/(store)/          -> portal público: layout común, inicio, tienda, producto/[slug], contacto (sucursales y mapas), faq, carrito, checkout, compra-exitosa, arrepentimiento y opengraph-image
+app/robots.ts, app/sitemap.xml/  -> robots.txt y sitemap según VERCEL_ENV y SITE_URL (lib/seo/, lib/site-url.ts, components/seo/JsonLd.tsx)
 app/not-found.tsx     -> 404 global con la estructura de la tienda
 components/           -> shared (íconos, botones, campos de formulario, selector de cantidad) y store (encabezado, footer, tarjetas, filtros, panel de compra, carrito, checkout...)
 services/             -> lógica y acceso a datos de catálogo, compra, administración, métricas, devoluciones, ARCA, Mercado Pago y correo
@@ -258,6 +265,8 @@ La notificación de pedido nuevo usa Resend en el servidor. `RESEND_API_KEY` es 
 En local, el responsable toma los nombres de variables de `.env.local.example`, completa su `.env.local` ignorado por git y reinicia el servidor de desarrollo después de cambiar esos valores. No compartas ni copies los valores a documentación, chat, código o logs. Los agentes no leen archivos `.env*`.
 
 En Vercel, el responsable carga `RESEND_API_KEY` como variable secreta de servidor y define `SITE_URL` con el origen público canónico para Preview y Production según corresponda. Luego crea un deployment nuevo o redeploya para que la aplicación reciba los cambios. No habilites el correo al cliente mientras no haya dominio propio y remitente verificados en Resend.
+
+`SITE_URL` también es la base de las URLs absolutas de SEO (canónicas, Open Graph, `robots.txt` y sitemap): en Production debe ser el origen real del sitio; Preview y local nunca se indexan. Ver [Infraestructura](infraestructura.md#site_url-y-seo-por-ambiente).
 
 Después de aplicar `supabase/migrations/20261212120000_notificaciones_mail.sql` mediante el procedimiento de [`build/2026-12-08-notificaciones-mail/01-aplicar-migracion.md`](../build/2026-12-08-notificaciones-mail/01-aplicar-migracion.md), una persona con permisos `SETTINGS:VIEW` puede consultar la sección «Notificaciones por email» de `/admin/configuracion`; para editar hace falta `SETTINGS:EDIT`. La casilla privada recibe los avisos internos. Si queda vacía, se usa el email público del comercio en `settings`; un destinatario inválido se omite. El remitente y el interruptor de cliente se guardan en la misma sección. El cliente inicia apagado; tras verificación operativa del dominio y remitente, una persona autorizada puede seleccionar el remitente verificado y habilitarlo. Seguí [`02-configurar-resend-y-validar.md`](../build/2026-12-08-notificaciones-mail/02-configurar-resend-y-validar.md) para la comprobación manual por ambiente, sin enviar pruebas a compradores reales.
 

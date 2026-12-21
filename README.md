@@ -21,9 +21,10 @@ Documentación revisada al **14/12/2026** contra `rehacer` (`eeaeb4e`). Staging 
 - Ficha de producto con variantes (p. ej. rayado / cuadriculado) y disponibilidad.
 - Carrito persistente y checkout como invitado, con solicitud opcional de factura A (CUIT validado, razón social y condición fiscal).
 - Pago por transferencia (comprobante por WhatsApp) o Mercado Pago Checkout Pro.
-- Contacto, preguntas frecuentes, términos y privacidad (borradores), identificación del proveedor, Data Fiscal y enlaces de reclamos.
+- Contacto con las dos sucursales (Murguiondo, central y único punto de retiro online; Chilavert, informativa) con mapa y «Cómo llegar», preguntas frecuentes, términos y privacidad (borradores), identificación del proveedor, Data Fiscal y enlaces de reclamos.
 - BOTÓN DE ARREPENTIMIENTO visible desde el inicio, constancia por pantalla y correo, precio sin impuestos nacionales y modo "compra pausada".
 - Navegación inferior mobile, acciones de compra persistentes y manifest para agregar la tienda a inicio según el navegador; sin modo offline.
+- SEO base: metadatos, canónicas, Open Graph, JSON-LD, `robots.txt` y sitemap (indexación solo en producción con `SITE_URL` válida).
 
 **Panel de administración** (`/admin`)
 - Acceso con contraseña temporal y cambio obligatorio; usuarios y roles con permisos por módulo y acción.
