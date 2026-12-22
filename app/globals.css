@@ -37,7 +37,23 @@
   body {
     --nav-mobile-height: calc(4rem + env(safe-area-inset-bottom));
     --accion-mobile-height: 4.5rem;
-    --teclado-offset: 0px;
+  }
+
+  /* Teclado virtual abierto (lo marca NavegacionInferior): sin barra de accesos y con la barra de acción
+     (total + botón, CA-06) apoyada en el borde inferior de lo visible, medido con visualViewport. */
+  body[data-teclado="abierto"] .navegacion-inferior {
+    display: none;
+  }
+
+  body[data-teclado="abierto"] .barra-accion-mobile {
+    top: var(--fondo-visible, 100dvh);
+    bottom: auto;
+    transform: translateY(-100%);
+    padding-bottom: .5rem;
+  }
+
+  body[data-teclado="abierto"] .store-main :is(input, select, textarea, [role="alert"]) {
+    scroll-margin-bottom: calc(var(--accion-mobile-height) + 1rem);
   }
 
   .store-main {
@@ -49,7 +65,7 @@
     position: fixed;
     z-index: 55;
     inset-inline: 0;
-    bottom: calc(var(--nav-mobile-height) + var(--teclado-offset));
+    bottom: var(--nav-mobile-height);
     display: flex;
     min-height: var(--accion-mobile-height);
     align-items: center;

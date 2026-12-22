@@ -26,6 +26,24 @@ function IconoMenu() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[26px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
 }
 
+const TIPOS_SIN_TECLADO = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
+
+function esCampoDeTexto(elemento: Element | null): elemento is HTMLElement {
+  if (elemento instanceof HTMLTextAreaElement) return true;
+  if (elemento instanceof HTMLInputElement) return !TIPOS_SIN_TECLADO.has(elemento.type);
+  return elemento instanceof HTMLElement && elemento.isContentEditable;
+}
+
+/** Si el campo en edición quedó debajo de la barra de acción (iOS lo ubica justo sobre el teclado), lo sube. */
+function mantenerCampoVisible(fondoVisible: number) {
+  const campo = document.activeElement;
+  if (!esCampoDeTexto(campo)) return;
+  const barra = document.querySelector<HTMLElement>("[data-mobile-action]");
+  const limite = barra && barra.offsetParent !== null ? barra.getBoundingClientRect().top : fondoVisible;
+  const exceso = campo.getBoundingClientRect().bottom + 12 - limite;
+  if (exceso > 0) window.scrollBy({ top: exceso });
+}
+
 export function NavegacionInferior({ config }: { config: ConfiguracionTienda | null }) {
   const pathname = usePathname();
   const carrito = useCarrito();
@@ -60,22 +78,46 @@ export function NavegacionInferior({ config }: { config: ConfiguracionTienda | n
     return () => window.removeEventListener("keydown", cerrarConEscape);
   }, [abierto]);
 
+  // Teclado virtual (CA-06): mientras está abierto se oculta esta barra de accesos y la barra de acción
+  // (total + botón) queda pegada al borde inferior de lo visible. Se posiciona con `top` medido desde
+  // `visualViewport` (offsetTop + height) porque en iOS `innerHeight` no refleja el teclado ni la barra de Safari,
+  // y desplazar con `bottom` dejaba las barras flotando por encima del campo en edición.
   useEffect(() => {
     const viewport = window.visualViewport;
-    const actualizarOffsetTeclado = () => {
-      const diferencia = viewport ? window.innerHeight - viewport.height - viewport.offsetTop : 0;
-      const offset = window.innerWidth < 768 && diferencia > 100 ? diferencia : 0;
-      document.body.style.setProperty("--teclado-offset", `${offset}px`);
+    const tactil = window.matchMedia("(pointer: coarse)");
+    let cuadro = 0;
+    const actualizar = () => {
+      const cuerpo = document.body;
+      const fondoVisible = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const tecladoMedido = viewport ? window.innerHeight - viewport.height > 100 : false;
+      const editando = esCampoDeTexto(document.activeElement) && tactil.matches;
+      if (window.innerWidth < 768 && (tecladoMedido || editando)) {
+        cuerpo.dataset.teclado = "abierto";
+        cuerpo.style.setProperty("--fondo-visible", `${fondoVisible}px`);
+        cancelAnimationFrame(cuadro);
+        cuadro = requestAnimationFrame(() => mantenerCampoVisible(fondoVisible));
+      } else {
+        delete cuerpo.dataset.teclado;
+        cuerpo.style.removeProperty("--fondo-visible");
+      }
     };
-    actualizarOffsetTeclado();
-    viewport?.addEventListener("resize", actualizarOffsetTeclado);
-    viewport?.addEventListener("scroll", actualizarOffsetTeclado);
-    window.addEventListener("resize", actualizarOffsetTeclado);
+    // Al pasar de un campo a otro, el foco queda un instante en <body>: se mide en el cuadro siguiente.
+    const alCambiarFoco = () => requestAnimationFrame(actualizar);
+    actualizar();
+    viewport?.addEventListener("resize", actualizar);
+    viewport?.addEventListener("scroll", actualizar);
+    window.addEventListener("resize", actualizar);
+    document.addEventListener("focusin", alCambiarFoco);
+    document.addEventListener("focusout", alCambiarFoco);
     return () => {
-      viewport?.removeEventListener("resize", actualizarOffsetTeclado);
-      viewport?.removeEventListener("scroll", actualizarOffsetTeclado);
-      window.removeEventListener("resize", actualizarOffsetTeclado);
-      document.body.style.removeProperty("--teclado-offset");
+      cancelAnimationFrame(cuadro);
+      viewport?.removeEventListener("resize", actualizar);
+      viewport?.removeEventListener("scroll", actualizar);
+      window.removeEventListener("resize", actualizar);
+      document.removeEventListener("focusin", alCambiarFoco);
+      document.removeEventListener("focusout", alCambiarFoco);
+      delete document.body.dataset.teclado;
+      document.body.style.removeProperty("--fondo-visible");
     };
   }, []);
 
@@ -104,7 +146,7 @@ export function NavegacionInferior({ config }: { config: ConfiguracionTienda | n
           </div>
         </div>
       ) : null}
-      <nav aria-label="Navegación principal mobile" data-testid="navegacion-inferior" className="fixed inset-x-0 bottom-[var(--teclado-offset)] z-[60] flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-card-hover md:hidden">
+      <nav aria-label="Navegación principal mobile" data-testid="navegacion-inferior" className="navegacion-inferior fixed inset-x-0 bottom-0 z-[60] flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-card-hover md:hidden">
         <ul className="mx-auto flex min-h-16 w-full max-w-xl items-stretch">
           {accesos.map(({ id, texto, href, icono }) => (
             <li key={id} className="min-w-0 flex-1">

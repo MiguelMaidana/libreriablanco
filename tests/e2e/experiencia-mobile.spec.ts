@@ -118,11 +118,23 @@ test.describe("experiencia mobile a 360 px", () => {
         formulario.dataset.enviosQa = String(Number(formulario.dataset.enviosQa) + 1);
       });
     });
+    const nav = page.getByTestId("navegacion-inferior");
+    await expect(nav).toBeVisible();
     await page.getByLabel("Email").focus();
     await expect(accion).toBeVisible();
-    const email = await page.locator("#email").boundingBox();
-    const barraCaja = await barra.boundingBox();
-    expect(email && barraCaja && email.y + email.height <= barraCaja.y).toBe(true);
+    // Ajuste teclado-tapa-campos-mobile: editando un campo se oculta la barra de accesos; total y botón siguen.
+    await expect(page.locator("body")).toHaveAttribute("data-teclado", "abierto");
+    await expect(nav).toBeHidden();
+    await expect(barra.getByTestId("total-checkout-mobile")).toBeVisible();
+    await expect.poll(async () => {
+      const email = await page.locator("#email").boundingBox();
+      const barraCaja = await barra.boundingBox();
+      return Boolean(email && barraCaja && email.y + email.height <= barraCaja.y);
+    }).toBe(true);
+    await page.locator("#email").blur();
+    await expect(nav).toBeVisible();
+    await expect(page.locator("body")).not.toHaveAttribute("data-teclado", "abierto");
+    await page.getByLabel("Email").focus();
     await expect(page.locator("#email")).toHaveCSS("font-size", "16px");
     await accion.click();
     await expect(page.locator("#checkout-form")).toHaveAttribute("data-envios-qa", "1");
