@@ -11,5 +11,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/unit/**/*.test.ts"],
+    // Varios tests recorren todos los archivos del repo (reglas de AGENTS.md, tokens, migraciones):
+    // con la máquina cargada superaban los 5 s por defecto y daban fallas falsas en la regresión.
+    testTimeout: 30_000,
   },
 });
