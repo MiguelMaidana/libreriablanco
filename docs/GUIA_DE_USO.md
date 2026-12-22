@@ -2,7 +2,7 @@
 
 Para la dueña de la librería y su equipo. Usá esta guía con el panel abierto y seguí los pasos de la tarea que necesitás hacer.
 
-Revisada el 14/12/2026. Los datos comerciales que ves en las capturas son **(ejemplo)**.
+Revisada el 22/12/2026. Los datos comerciales que ves en las capturas son **(ejemplo)**.
 
 La tienda reconstruida está en pruebas. Antes de abrirla al público, completá la [lista de preparación](#12-pendientes-antes-de-abrir-al-público). Que un pedido figure pagado en pruebas no significa que hayas cobrado dinero real.
 
@@ -257,6 +257,12 @@ La tienda tiene dos locales, pero **Murguiondo es la sucursal central y el únic
 3. **Qué pasa después:** `/contacto` y el pie de página muestran las direcciones, y el checkout, la compra exitosa y el correo al comprador dicen «Retiro en Sucursal Murguiondo».
 4. **Qué revisar:** abrí `/contacto` desde el celular y la computadora y comprobá que el mapa muestra el lugar correcto y que **Cómo llegar** abre las indicaciones al local correcto. Si el mapa no carga o ubica mal la dirección, avisá al responsable técnico: «Cómo llegar» sigue funcionando. No cargues datos de ejemplo como si fueran reales.
 
+![Contacto y sucursal: Murguiondo (central) y Chilavert (informativa)](capturas/admin-configuracion-sucursales.png)
+
+![Página de contacto con las dos sucursales, sus mapas y «Cómo llegar»](capturas/tienda-contacto.png)
+
+![Pie de página con las dos sucursales](capturas/tienda-pie.png)
+
 Para pausar, desmarcá **Habilitar nuevas compras** y guardá la sección. El catálogo sigue visible y el carrito se conserva. Para reanudar, volvé a marcarla y guardá. La pausa no cancela pedidos ni pagos que ya se iniciaron.
 
 ### Identificación y datos de facturación
@@ -314,13 +320,15 @@ En Roles, revisá qué acciones necesita cada tarea: ver, crear, editar, anular,
 
 ![Finalizar la compra](capturas/tienda-checkout.png)
 
+![Retiro en Sucursal Murguiondo, tal como lo ve el cliente al finalizar la compra](capturas/tienda-checkout-retiro.png)
+
 ![Datos requeridos para factura A](capturas/tienda-checkout-factura-a.png)
 
 ![Términos y condiciones](capturas/tienda-terminos.png)
 
 ![Política de privacidad](capturas/tienda-privacidad.png)
 
-Con transferencia recibe el número de pedido, los datos para pagar y el acceso para mandar el comprobante por WhatsApp. Con Mercado Pago continúa al pago externo y vuelve a consultar el estado. El retiro se coordina con el comercio; los envíos se consultan por WhatsApp.
+Con transferencia recibe el número de pedido, los datos para pagar y el acceso para mandar el comprobante por WhatsApp. Con Mercado Pago continúa al pago externo y vuelve a consultar el estado. El retiro es siempre en la Sucursal Murguiondo (el checkout, la compra exitosa y el mail muestran «Retiro en Sucursal Murguiondo» con la dirección); los envíos se consultan por WhatsApp.
 
 ![Pedido por transferencia](capturas/tienda-compra-transferencia.png)
 

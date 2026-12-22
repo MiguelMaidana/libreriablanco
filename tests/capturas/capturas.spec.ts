@@ -4,7 +4,7 @@ import { abrirFactura, completarDatos, lineaDe, sembrarCarrito } from "../e2e/he
 import { rest } from "../e2e/helpers/supabase-local";
 
 // Genera docs/capturas/*.png con los datos de supabase/capturas/datos-demo.sql. No limpia: es una base de demostración.
-const DESTINO = "docs/capturas/";
+const DESTINO = process.env.CAPTURAS_DESTINO ?? "docs/capturas/";
 const ID = (n: string) => `dd000000-0000-4000-8000-0000000002${n.slice(-2)}`;
 
 async function foto(page: Page, nombre: string, opciones: { completa?: boolean } = {}) {
@@ -38,6 +38,19 @@ test("tienda", async ({ page, browser }) => {
   await foto(page, "tienda-libro-de-quejas");
   await page.goto("/arrepentimiento");
   await foto(page, "tienda-arrepentimiento");
+  // Sucursales: /contacto con Murguiondo y Chilavert (mapas embebidos) y el pie de página.
+  // Ventana alta: los mapas (iframes con carga diferida) quedan visibles y cargados en la captura completa.
+  await page.setViewportSize({ width: 1366, height: 2300 });
+  await page.goto("/contacto");
+  for (const mapa of await page.locator("iframe").all()) {
+    await mapa.scrollIntoViewIfNeeded();
+    await mapa.contentFrame().locator("body *").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(3000);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await foto(page, "tienda-contacto", { completa: true });
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await fotoDe(page.locator("footer").last(), "tienda-pie");
 
   const movil = await browser.newContext({ ...devices["iPhone 13"], locale: "es-AR" });
   const telefono = await movil.newPage();
@@ -53,6 +66,7 @@ test("tienda", async ({ page, browser }) => {
   await cliente.goto("/checkout");
   await completarDatos(cliente, { nombre: "Ana", apellido: "Gómez", email: "ana.gomez@cliente.example", telefono: "11 5555-1001" });
   await foto(cliente, "tienda-checkout", { completa: true });
+  await fotoDe(cliente.locator('section[aria-labelledby="titulo-retiro"]'), "tienda-checkout-retiro");
   await abrirFactura(cliente);
   await cliente.getByLabel("CUIT").fill("30712345678");
   await cliente.getByLabel("Condición fiscal").selectOption("RESPONSABLE_INSCRIPTO");
@@ -124,6 +138,7 @@ test("panel", async ({ page }) => {
 
   await page.goto("/admin/configuracion");
   await foto(page, "admin-configuracion-comercio");
+  await fotoDe(page.locator('form[aria-labelledby="titulo-contacto"]'), "admin-configuracion-sucursales");
   const legal = page.getByRole("heading", { name: /legal|identificación|emisor/i }).first();
   if (await legal.count()) await fotoDe(seccion(page, /legal|identificación|emisor/i), "admin-configuracion-legal");
   const feriados = page.getByRole("heading", { name: /feriad|calendario|días no hábiles/i }).first();

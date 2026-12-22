@@ -109,4 +109,9 @@ insert into public.complaints(submission_id,full_name,document,phone,email,messa
  'Fui a retirar mi pedido el sábado a las 12 y el local estaba cerrado, aunque la web decía que abría hasta las 13.',
  now()-interval '1 day');
 
+-- Segunda sucursal (informativa) para las capturas de /contacto, pie y Configuración.
+update public.settings set chilavert_branch_name='Sucursal Chilavert',
+ chilavert_address='Av. Chilavert 6000, Villa Lugano, CABA (ejemplo)', chilavert_phone='+54 11 5555-0200 (ejemplo)',
+ chilavert_opening_hours='Lunes a sábados de 9 a 13 (ejemplo)', chilavert_whatsapp_number='541155550200';
+
 commit;
