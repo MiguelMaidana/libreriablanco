@@ -24,7 +24,7 @@ export default defineConfig({
     env: { RESEND_API_KEY: "", ARCA_CUIT: "20123456786", ARCA_PUNTO_VENTA: "1", ARCA_EMISOR_CONDICION: "RESPONSABLE_INSCRIPTO" },
     command: `npx next start -p ${puerto}`,
     url: `http://localhost:${puerto}`,
-    reuseExistingServer: false,
+    reuseExistingServer: true,
     timeout: 120_000,
   },
 });
