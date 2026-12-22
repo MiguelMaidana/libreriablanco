@@ -29,9 +29,10 @@ function IconoMenu() {
 const TIPOS_SIN_TECLADO = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
 
 function esCampoDeTexto(elemento: Element | null): elemento is HTMLElement {
-  if (elemento instanceof HTMLTextAreaElement) return true;
-  if (elemento instanceof HTMLInputElement) return !TIPOS_SIN_TECLADO.has(elemento.type);
-  return elemento instanceof HTMLElement && elemento.isContentEditable;
+  if (!(elemento instanceof HTMLElement) || elemento.inputMode === "none") return false;
+  if (elemento instanceof HTMLTextAreaElement) return !elemento.readOnly;
+  if (elemento instanceof HTMLInputElement) return !elemento.readOnly && !TIPOS_SIN_TECLADO.has(elemento.type);
+  return elemento.isContentEditable;
 }
 
 /** Si el campo en edición quedó debajo de la barra de acción (iOS lo ubica justo sobre el teclado), lo sube. */
@@ -39,7 +40,8 @@ function mantenerCampoVisible(fondoVisible: number) {
   const campo = document.activeElement;
   if (!esCampoDeTexto(campo)) return;
   const barra = document.querySelector<HTMLElement>("[data-mobile-action]");
-  const limite = barra && barra.offsetParent !== null ? barra.getBoundingClientRect().top : fondoVisible;
+  // La barra es `position: fixed`: `offsetParent` siempre es null; se mide por sus cajas (vacías si está oculta).
+  const limite = barra && barra.getClientRects().length > 0 ? barra.getBoundingClientRect().top : fondoVisible;
   const exceso = campo.getBoundingClientRect().bottom + 12 - limite;
   if (exceso > 0) window.scrollBy({ top: exceso });
 }
@@ -85,7 +87,18 @@ export function NavegacionInferior({ config }: { config: ConfiguracionTienda | n
   useEffect(() => {
     const viewport = window.visualViewport;
     const tactil = window.matchMedia("(pointer: coarse)");
-    let cuadro = 0;
+    const cuadros = new Set<number>();
+    const enCuadroSiguiente = (tarea: () => void) => {
+      const id = requestAnimationFrame(() => {
+        cuadros.delete(id);
+        tarea();
+      });
+      cuadros.add(id);
+    };
+    const cancelarCuadros = () => {
+      cuadros.forEach((id) => cancelAnimationFrame(id));
+      cuadros.clear();
+    };
     const actualizar = () => {
       const cuerpo = document.body;
       const fondoVisible = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
@@ -94,15 +107,16 @@ export function NavegacionInferior({ config }: { config: ConfiguracionTienda | n
       if (window.innerWidth < 768 && (tecladoMedido || editando)) {
         cuerpo.dataset.teclado = "abierto";
         cuerpo.style.setProperty("--fondo-visible", `${fondoVisible}px`);
-        cancelAnimationFrame(cuadro);
-        cuadro = requestAnimationFrame(() => mantenerCampoVisible(fondoVisible));
+        cancelarCuadros();
+        enCuadroSiguiente(() => mantenerCampoVisible(fondoVisible));
       } else {
+        cancelarCuadros();
         delete cuerpo.dataset.teclado;
         cuerpo.style.removeProperty("--fondo-visible");
       }
     };
     // Al pasar de un campo a otro, el foco queda un instante en <body>: se mide en el cuadro siguiente.
-    const alCambiarFoco = () => requestAnimationFrame(actualizar);
+    const alCambiarFoco = () => enCuadroSiguiente(actualizar);
     actualizar();
     viewport?.addEventListener("resize", actualizar);
     viewport?.addEventListener("scroll", actualizar);
@@ -110,7 +124,7 @@ export function NavegacionInferior({ config }: { config: ConfiguracionTienda | n
     document.addEventListener("focusin", alCambiarFoco);
     document.addEventListener("focusout", alCambiarFoco);
     return () => {
-      cancelAnimationFrame(cuadro);
+      cancelarCuadros();
       viewport?.removeEventListener("resize", actualizar);
       viewport?.removeEventListener("scroll", actualizar);
       window.removeEventListener("resize", actualizar);

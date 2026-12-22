@@ -134,6 +134,29 @@ test.describe("experiencia mobile a 360 px", () => {
     await page.locator("#email").blur();
     await expect(nav).toBeVisible();
     await expect(page.locator("body")).not.toHaveAttribute("data-teclado", "abierto");
+
+    // Campo que arranca debajo de la barra de acción (como lo deja iOS, justo sobre el teclado): se sube por encima.
+    // 480 px simula el alto que queda visible con el teclado abierto.
+    const alto = 480;
+    await page.setViewportSize({ width: 360, height: alto });
+    const campoInicial = await page.locator("#email").evaluate((campo, altoVista) => {
+      window.scrollBy(0, campo.getBoundingClientRect().bottom - (altoVista - 20));
+      const caja = campo.getBoundingClientRect();
+      (campo as HTMLInputElement).focus({ preventScroll: true });
+      return caja.bottom;
+    }, alto);
+    expect(campoInicial).toBeGreaterThan(alto - 100); // arranca dentro de la zona que ocupa la barra de acción
+    await expect(page.locator("body")).toHaveAttribute("data-teclado", "abierto");
+    await expect.poll(async () => {
+      const campo = await page.locator("#email").boundingBox();
+      const barraCaja = await barra.boundingBox();
+      return Boolean(campo && barraCaja && campo.y >= 0 && campo.y + campo.height <= barraCaja.y);
+    }).toBe(true);
+    for (const elemento of [barra.getByTestId("total-checkout-mobile"), accion]) {
+      const caja = await elemento.boundingBox();
+      expect(caja && caja.y >= 0 && caja.y + caja.height <= alto).toBe(true);
+    }
+    await page.locator("#email").blur();
     await page.getByLabel("Email").focus();
     await expect(page.locator("#email")).toHaveCSS("font-size", "16px");
     await accion.click();
